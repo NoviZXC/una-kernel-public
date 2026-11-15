@@ -46,5 +46,15 @@ all: $(filter assets,$(MAKECMDGOALS))
 all assets: $(filter clean,$(MAKECMDGOALS))
 all clean assets:
 	@$(MAKE) -r -f generated/simulator/gcc/Makefile -s $(MFLAGS) $(extra_make_flags) $@ -C "$(application_path)"
+	@# UNA Watch housings for SDK/Simulator/WatchHAL.hpp (F4 cycles them).
+	@# Each file is tested, so a Skins folder with none copies nothing, as
+	@# the MSVS build does; a copy that fails stops the build. Needs a POSIX
+	@# shell, like the generated Makefile.
+	@skins="$(application_path)/../../../SDK/Utilities/Simulator/Skins"; \
+	if [ "$@" = all ] && [ -d "$$skins" ]; then \
+		for f in "$$skins"/landscape_*.png; do \
+			if [ -e "$$f" ]; then cp "$$f" "$(application_path)/build/bin/" || exit 1; fi; \
+		done; \
+	fi
 endif
 
