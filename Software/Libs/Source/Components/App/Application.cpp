@@ -1877,6 +1877,12 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
             }
 
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+
+            // So the Glances screen hears of it now rather than at its next
+            // poll. After the completion, so the app is not kept waiting.
+            if (mLifeCycleCb && mBase) {
+                mLifeCycleCb->onGlanceUpdate(mBase);
+            }
         } break;
 
         case SDK::MessageType::REQUEST_WIDGET_START: {
