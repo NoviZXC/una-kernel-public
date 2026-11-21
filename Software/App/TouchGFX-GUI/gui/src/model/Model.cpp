@@ -473,16 +473,6 @@ uint32_t Model::getPosNotificationListUid()
     return mMenuPosition.notificationListUid;
 }
 
-void Model::setPosMenuGlances(uint16_t p)
-{
-    mMenuPosition.glances = p;
-}
-
-uint16_t Model::getPosMenuGlances()
-{
-    return mMenuPosition.glances;
-}
-
 void Model::setPosMenuBleFCC(uint16_t p)
 {
     mMenuPosition.bleFCC = p;

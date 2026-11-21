@@ -12,8 +12,11 @@ public:
     virtual void setupScreen();
     virtual void tearDownScreen();
 
-    void setPositionId(uint16_t id);
-    uint16_t getPositionId();
+    /// The selected item by identity (App::GlanceListOrder), not by place.
+    void selectGlance(uint32_t id);
+    /// For the next visit: the selected item, or the one selectGlance() asked
+    /// for if no list has had it yet (MenuGlances::getGlanceToRemember()).
+    uint32_t getSelectedGlance();
 
     void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum);
     void updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list);
