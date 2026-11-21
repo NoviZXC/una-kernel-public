@@ -272,7 +272,11 @@
 */
 
 
-#define FF_FS_LOCK		10
+/* Opening Glances starts every glance app at once, and each app's service is
+/  read from its own .uapp file while the logger keeps the syslog file open,
+/  so this leaves room for the glances, the logger and a workout or app file
+/  at the same time. Each entry is 16 bytes. */
+#define FF_FS_LOCK		20
 /* The option FF_FS_LOCK switches file lock function to control duplicated file open
 /  and illegal operation to open objects. This option must be 0 when FF_FS_READONLY
 /  is 1.
