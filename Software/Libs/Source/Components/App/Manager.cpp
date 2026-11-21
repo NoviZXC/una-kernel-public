@@ -772,20 +772,43 @@ std::vector<App::GlanceData> Manager::getGlancesData()
                 result.push_back(app.mLastGlance.expand(app.getName(), app.getSrvPID()));
                 break;
 
-            case App::GlanceSource::kPlaceholder: {
+            case App::GlanceSource::kPlaceholder:
                 // Its name and nothing else: the row is there from the first
                 // list, so the list does not grow as the apps report.
-                App::GlanceData d {};
-                snprintf(d.altname, sizeof(d.altname), "%s", app.getName());
-                d.pid = app.getSrvPID();
-                result.push_back(std::move(d));
-            } break;
+                result.push_back(glancePlaceholder(app));
+                break;
 
             case App::GlanceSource::kOmit:
                 break;
         }
     }
     return result;
+}
+
+std::vector<App::GlanceData> Manager::getGlancesAtRest()
+{
+    std::vector<App::GlanceData> result;
+    for (auto &app : mApps) {
+        if (!app.isType(App::Type::kGlance)) {
+            continue;
+        }
+        if (App::SelectGlanceAtRest(app.mLastGlance.valid()) == App::GlanceSource::kCached) {
+            result.push_back(app.mLastGlance.expand(app.getName(), app.getSrvPID()));
+        } else {
+            result.push_back(glancePlaceholder(app));
+        }
+    }
+    return result;
+}
+
+// The same row on both paths, so the list the GUI keeps from boot and the
+// first list of a visit name and order each app the same way.
+App::GlanceData Manager::glancePlaceholder(const App::Application &app)
+{
+    App::GlanceData d {};
+    snprintf(d.altname, sizeof(d.altname), "%s", app.getName());
+    d.pid = app.getSrvPID();
+    return d;
 }
 
 void Manager::autoRun()
