@@ -155,6 +155,27 @@ private:
     /// GLANCE Frame tick timer
     OS::Timer<Manager> mGlanceTickTimer;
 
+    /// Ticks glances that are still settling (see GlanceTiming::kSettlePeriodMs).
+    /// Runs alongside the 1 Hz timer rather than in place of it, and stops
+    /// itself once no glance is settling.
+    OS::Timer<Manager> mGlanceSettleTimer;
+
+    /// Makes each decision to start or stop a glance timer one step with the
+    /// state it was made from. Apps start their glances on their own threads
+    /// while the timers stop themselves on the timer daemon. Held only around
+    /// those decisions. Taken before, never while holding, mAppLifecycleMutex.
+    OS::Mutex mGlanceTimerMutex;
+
+    /// Whether each glance timer was last started (true) or stopped (false),
+    /// under mGlanceTimerMutex. Decided from these rather than from
+    /// isRunning(): a stop called from a timer's own callback is queued until
+    /// the callback returns, and isRunning() does not see it, so a glance that
+    /// started meanwhile would find the timer running and not start it.
+    /// Start and stop commands are carried out in the order they were
+    /// queued, which is the order of the decisions made under the lock.
+    bool mGlanceTickOn = false;
+    bool mGlanceSettleOn = false;
+
     /// Guards every cross-thread deref of Application::mApp: the tick/button
     /// dispatch runs on the timer-daemon and DebounceDaemon threads while
     /// create()/destroy() run on the Backend thread. Shared by all apps.
@@ -185,9 +206,11 @@ private:
 
     void guiTickTimCb(void *arg);
     void glanceTickTimCb(void *arg);
+    void glanceSettleTimCb(void *arg);
 
     bool isGuiTimerRequired();
     bool isGlanceTimerRequired();
+    bool isGlanceSettleTimerRequired(uint32_t nowMs);
 
     // LifeCycleCallback
     virtual void onSrvStart(App::Application *app) override;

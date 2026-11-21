@@ -252,6 +252,13 @@ public:
     bool isGlanceRun() const { return mSrvState == AppPartState::GLANCE; }
 
     /**
+     * @brief   Whether the glance is running and still inside the first
+     *          GlanceTiming::kSettleWindowMs after it started, when it is
+     *          ticked faster than once a second.
+     */
+    bool isGlanceSettling(uint32_t nowMs) const;
+
+    /**
      * @brief   Whether a lifecycle request is still queued or being handled.
      */
     bool hasPendingRequests() const { return mRequestsInFlight.load() != 0; }
@@ -272,7 +279,9 @@ public:
     void onFrameTick(uint32_t timestamp);
 
 
-    void onGlanceTick(uint32_t timestamp);
+    /// @param pushTimeoutMs: how long to wait for room in the service's queue.
+    void onGlanceTick(uint32_t timestamp,
+                      uint32_t pushTimeoutMs = DualAppComm::SEND_TIMEOUT_MS);
     void onGlanceStop();
 
     void onEventButton(uint32_t timestamp, SDK::Message::EventButton::Id id, SDK::Message::EventButton::Event event);
@@ -340,8 +349,16 @@ protected:
     OS::Thread<App::AppInstance, 4*1024> mThread;
 
     uint32_t mGuiTickNumber;
-    uint32_t mGlanceTickNumber;
+
+    /// Atomic because a glance is ticked from two threads: once from its own
+    /// app thread as it starts (runGlc()), then from the timer daemon.
+    std::atomic<uint32_t> mGlanceTickNumber;
     uint32_t mStartGuiTime;
+
+    /// When the glance last started. Written on the app thread, read by the
+    /// timer daemon to decide whether the glance is still settling, hence
+    /// atomic.
+    std::atomic<uint32_t> mGlanceStartMs {0};
 
     enum class AppPartState {
         NONE,
@@ -537,6 +554,7 @@ public:
     bool isGuiRun() const;
     bool isGuiResumed() const;
     bool isGlanceRun() const;
+    bool isGlanceSettling(uint32_t nowMs) const;
 
     // Temporary for testing
     bool create();
@@ -582,6 +600,10 @@ private:
     // destroy(), closing the use-after-free window on the raw instance pointer.
     void dispatchFrameTick(uint32_t timestamp);
     void dispatchGlanceTick(uint32_t timestamp);
+
+    /// The extra tick a settling glance gets. Glances only, unlike
+    /// dispatchGlanceTick(). Returns whether the glance is still settling.
+    bool dispatchGlanceSettleTick(uint32_t timestamp);
     void dispatchButton(uint32_t timestamp,
                         SDK::Message::EventButton::Id id,
                         SDK::Message::EventButton::Event event);

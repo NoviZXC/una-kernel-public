@@ -7,6 +7,7 @@
 #include "Logger.h"
 
 #include "App/InternalKernelMessages.hpp"
+#include "App/GlanceTiming.hpp"
 
 
 #include "FileSystem.hpp"
@@ -246,6 +247,12 @@ bool Application::isGlanceRun() const
     return mApp != nullptr && mApp->isGlanceRun();
 }
 
+bool Application::isGlanceSettling(uint32_t nowMs) const
+{
+    OS::MutexCS cs(*mpLifecycleMutex);
+    return mApp != nullptr && mApp->isGlanceSettling(nowMs);
+}
+
 bool Application::create()
 {
     if (mApp != nullptr) {
@@ -371,6 +378,22 @@ void Application::dispatchGlanceTick(uint32_t timestamp)
     if (mApp != nullptr && mApp->isSrvRun()) {
         mApp->onGlanceTick(timestamp);
     }
+}
+
+bool Application::dispatchGlanceSettleTick(uint32_t timestamp)
+{
+    // Glances only: these ticks are there to get a starting glance's first
+    // value on screen, and a service that is not showing a glance has nothing
+    // to show sooner.
+    OS::MutexCS cs(*mpLifecycleMutex);
+    if (mApp == nullptr || !mApp->isGlanceSettling(timestamp)) {
+        return false;
+    }
+    // Without waiting: these run on the timer daemon, which also paces the
+    // GUI's frames, and a tick that finds the queue full has nothing to add
+    // to the messages already in it.
+    mApp->onGlanceTick(timestamp, 0);
+    return true;
 }
 
 void Application::dispatchButton(uint32_t timestamp,
@@ -816,18 +839,24 @@ void AppInstance::onFrameTick(uint32_t timestamp)
     }
 }
 
-void AppInstance::onGlanceTick(uint32_t timestamp)
+void AppInstance::onGlanceTick(uint32_t timestamp, uint32_t pushTimeoutMs)
 {
     if (isSrvRun()) {
+        const uint32_t frameNumber = mGlanceTickNumber.fetch_add(1, std::memory_order_relaxed);
         auto* msg = mMessageMgr.allocateMessage<SDK::Message::EventGlanceTick>();
         if (msg) {
             msg->timestamp = timestamp;
-            msg->frameNumber = mGlanceTickNumber;
-            mAppComm.sendToService(msg);
+            msg->frameNumber = frameNumber;
+            mAppComm.sendToService(msg, pushTimeoutMs);
             mMessageMgr.releaseMessage(msg);
         }
-        mGlanceTickNumber++;
     }
+}
+
+bool AppInstance::isGlanceSettling(uint32_t nowMs) const
+{
+    return isGlanceRun() &&
+           GlanceTiming::InSettleWindow(mGlanceStartMs.load(std::memory_order_relaxed), nowMs);
 }
 
 void AppInstance::onGlanceStop()
@@ -1248,6 +1277,11 @@ bool AppInstance::runGlc()
 
     bool result = false;
     LOG_DEBUG("[%s] Glance activating...\n", mInfo.name);
+
+    // Before the state says GLANCE, so the timer daemon never sees a running
+    // glance with the last visit's start time. Relaxed is enough even if it
+    // did: one settle tick more or less is all it could change.
+    mGlanceStartMs.store(OS::GetTimeMs(), std::memory_order_relaxed);
 
     auto* msg = mMessageMgr.allocateMessage<SDK::Message::EventGlanceStart>();
     if (msg) {
