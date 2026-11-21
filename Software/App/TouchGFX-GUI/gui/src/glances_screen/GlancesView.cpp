@@ -32,6 +32,11 @@ void GlancesView::updAppList(const std::shared_ptr<std::vector<App::GlanceData>>
     menu.updAppList(list);
 }
 
+void GlancesView::showKeptList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+{
+    menu.updAppList(list);
+}
+
 void GlancesView::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum)
 {
     menu.setNotifications(callsNum, emailsNum, msgsNum);

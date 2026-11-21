@@ -106,6 +106,14 @@ public:
      */
     std::vector<uint64_t> getAppIds(App::Type t);
 
+    /**
+     * @brief   The glance list for the Glances screen.
+     * @details One entry per glance app asked to start on this visit, chosen
+     *          by App::SelectGlance(): what it sent, what it showed last time
+     *          while it starts, or its name alone on the first visit. Entries
+     *          that are live become the app's cached values.
+     * @note    Backend thread only: it reads and writes each app's cache.
+     */
     std::vector<App::GlanceData> getGlancesData();
 
     void autoRun();
