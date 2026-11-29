@@ -139,6 +139,12 @@ bool Buzzer::play(const Note melody[], uint8_t len)
         return false;
     }
 
+    if (len == 0) {
+        // Empty melody stops playback
+        stop();
+        return true;
+    }
+
     for (uint8_t i = 0; i < len; i++) {
         if (!mQueue.push(melody[i], 100)) {
             LOG_ERROR("Failed to put note in queue\n");

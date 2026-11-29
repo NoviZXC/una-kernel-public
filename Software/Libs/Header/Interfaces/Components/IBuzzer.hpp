@@ -48,6 +48,7 @@ public:
 
     /**
      * @brief   Play melody.
+     * @note    Empty melody stops playback.
      * @param   melody: array of notes.
      * @param   len: length of the array. (Max len is skNoteQueueSize)
      * @retval  Execution status. 'true' - success, 'false' - otherwise.
