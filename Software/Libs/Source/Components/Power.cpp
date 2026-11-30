@@ -68,7 +68,14 @@ void Power::powerOff()
 void Power::reboot()
 {
     Cmd cmd {Cmd::Id::REBOOT};
-    sendToQueue(cmd, 100);
+    if (!sendToQueue(cmd, 100)) {
+        // Nothing would handle it, and the wait below would never end: restart
+        // from here instead, closing the system log first as hReboot() does.
+        if (Component::SystemLogger::isStarted()) {
+            Component::SystemLogger::GetInstance().stop();
+        }
+        Driver::System::Reset();
+    }
 
     while (true) {
         OS::Delay(1000);
