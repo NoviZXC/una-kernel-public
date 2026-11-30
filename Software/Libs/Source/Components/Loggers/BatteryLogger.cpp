@@ -233,18 +233,24 @@ void BatteryLogger::thread()
         // suspend() timed out can come after the resume() that set the flag,
         // and records ahead of it would take the flag, reopen the file, and
         // leave it to that DRIVE_OPEN to close it with nothing to reopen it.
-        const bool driveOpenOutstanding =
-                mDriveOpenDone.load() != mDriveOpenQueued.load();
-        if (!driveOpenOutstanding && mReopenPending.exchange(false)) {
-            // Closed for DRIVE_OPEN, or left open with an object the volume's
-            // remount invalidated if that suspend failed: start a new file
-            // either way.
-            mLogger.close();
-            if (!mLogger.open()) {
-                // Owed still: the next record tries again (a periodic one at
-                // the latest), so a lasting failure logs once a period.
-                LOG_ERROR("Logger reopen failed\n");
+        // The flag is taken first and the check made after it: suspend()
+        // counts its DRIVE_OPEN before resume() can set the flag, so a flag
+        // taken here is seen with that DRIVE_OPEN counted. Put back if one is
+        // outstanding.
+        if (mReopenPending.exchange(false)) {
+            if (mDriveOpenDone.load() != mDriveOpenQueued.load()) {
                 mReopenPending = true;
+            } else {
+                // Closed for DRIVE_OPEN, or left open with an object the
+                // volume's remount invalidated if that suspend failed: start
+                // a new file either way.
+                mLogger.close();
+                if (!mLogger.open()) {
+                    // Owed still: the next record tries again (a periodic one
+                    // at the latest), so a lasting failure logs once a record.
+                    LOG_ERROR("Logger reopen failed\n");
+                    mReopenPending = true;
+                }
             }
         }
 
