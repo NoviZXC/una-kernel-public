@@ -11,6 +11,7 @@
 #include "Components/CLIUtils/UtilReset.hpp"
 #include "CLI/ICommand.h"
 #include "CLI/CLIConsole.h"
+#include "Power.hpp"
 
 /**
  * @brief Construct a new Components::CliUtils::UtilReset object
@@ -111,5 +112,6 @@ void Components::CliUtils::UtilReset::execute(ICLICommand_t* cmd,
 
     WAIT(100);
 
-    NVIC_SystemReset();
+    // Through Power, which closes the system log first, as 'dev' does.
+    Power::GetInstance().reboot();
 }
