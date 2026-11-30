@@ -11,7 +11,7 @@
 #include "Components/CLIUtils/UtilReset.hpp"
 #include "CLI/ICommand.h"
 #include "CLI/CLIConsole.h"
-#include "Power.hpp"
+#include "Loggers/SystemLogger.hpp"
 
 /**
  * @brief Construct a new Components::CliUtils::UtilReset object
@@ -112,6 +112,12 @@ void Components::CliUtils::UtilReset::execute(ICLICommand_t* cmd,
 
     WAIT(100);
 
-    // Through Power, which closes the system log first, as 'dev' does.
-    Power::GetInstance().reboot();
+    // Close the system log first, as a restart through Power does. Directly
+    // rather than through Power: in test mode this runs before the Power
+    // thread has started, and the logger has not either.
+    if (Component::SystemLogger::isStarted()) {
+        Component::SystemLogger::GetInstance().stop();
+    }
+
+    NVIC_SystemReset();
 }
