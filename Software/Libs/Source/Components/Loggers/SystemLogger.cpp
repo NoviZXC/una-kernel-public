@@ -304,7 +304,9 @@ void SystemLogger::stop()
     // the writer's shutdown drain pulls the remaining buffer + marker, f_syncs
     // (final onFlushed commits the cursor) and closes the file cleanly.
     mShutdownPending = true;
-    mWriter.stop();
+    if (!mWriter.stop()) {
+        LOG_ERROR("writer still busy at stop\n");
+    }
 
     sStarted = false;
 }
