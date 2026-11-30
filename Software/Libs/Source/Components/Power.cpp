@@ -581,6 +581,13 @@ void Power::hReboot()
     LOG_DEBUG("Reboot\n");
     mObserver.notify(&StatusCallback::onPowerOff);
 
+    // As at power-off: sync and close the system log first. After a USB drive
+    // session it has just opened a new file, and a reset before its first
+    // sync leaves that file's cluster allocated with no owner.
+    if (Component::SystemLogger::isStarted()) {
+        Component::SystemLogger::GetInstance().stop();
+    }
+
     OS::Delay(10);
 
     Driver::System::Reset();
