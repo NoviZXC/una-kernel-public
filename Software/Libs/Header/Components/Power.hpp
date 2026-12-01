@@ -355,6 +355,7 @@ private:
 
     void thread();
     bool sendToQueue(const Cmd& cmd, uint32_t timeout);
+    bool workerTakesCmds() const;
 
     void hIrqPwrLine();
     void hIrqUsbLine();

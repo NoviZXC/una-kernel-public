@@ -55,10 +55,18 @@ bool Power::setChargingInhibited(bool inhibit)
     return true;
 }
 
+bool Power::workerTakesCmds() const
+{
+    // The queue exists from construction, so a push succeeds before run() has
+    // started the worker, after stop(), and on the worker itself: in each the
+    // command would never be taken.
+    return mThread.isRun() && osThreadGetId() != mThread.getId();
+}
+
 void Power::powerOff()
 {
     Cmd cmd {Cmd::Id::POWER_OFF};
-    if (!sendToQueue(cmd, 100)) {
+    if (!workerTakesCmds() || !sendToQueue(cmd, 100)) {
         // Nothing would handle it, and the wait below would never end: power
         // off from here instead, as hPowerOff() does after notifying.
         cutPower();
@@ -72,7 +80,7 @@ void Power::powerOff()
 void Power::reboot()
 {
     Cmd cmd {Cmd::Id::REBOOT};
-    if (!sendToQueue(cmd, 100)) {
+    if (!workerTakesCmds() || !sendToQueue(cmd, 100)) {
         // Nothing would handle it, and the wait below would never end: restart
         // from here instead, closing the system log first as hReboot() does.
         if (Component::SystemLogger::isStarted()) {
