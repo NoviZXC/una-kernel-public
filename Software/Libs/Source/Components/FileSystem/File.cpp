@@ -124,7 +124,13 @@ bool File::close()
 
     fr = f_close(&mFile);
 
-    if (fr != FR_OK) {
+    // FR_INVALID_OBJECT: the volume was taken away (released to the USB host)
+    // or remounted since the open, and the FIL belongs to neither. Nothing is
+    // left to close, and the remount clears its sharing slot, so it is closed;
+    // kept open, it could never be opened again.
+    if (fr == FR_INVALID_OBJECT) {
+        LOG_WARNING("File '%s' outlived its volume, dropped\n", mPath);
+    } else if (fr != FR_OK) {
         LOG_ERROR("Error closing file '%s' Err [%s]\n", mPath, ERRSTR(fr));
         return false;
     }
