@@ -58,7 +58,11 @@ bool Power::setChargingInhibited(bool inhibit)
 void Power::powerOff()
 {
     Cmd cmd {Cmd::Id::POWER_OFF};
-    sendToQueue(cmd, 100);
+    if (!sendToQueue(cmd, 100)) {
+        // Nothing would handle it, and the wait below would never end: power
+        // off from here instead, as hPowerOff() does after notifying.
+        cutPower();
+    }
 
     while (true) {
         OS::Delay(1000);
@@ -556,7 +560,11 @@ void Power::hPowerOff()
 {
     LOG_DEBUG("Power Off\n");
     mObserver.notify(&StatusCallback::onPowerOff);
+    cutPower();
+}
 
+void Power::cutPower()
+{
     // Waiting for the user to release the button
     Driver::SwTimer t(100);
     while (!t.expired()) {

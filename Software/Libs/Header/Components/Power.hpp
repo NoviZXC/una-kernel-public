@@ -359,6 +359,7 @@ private:
     void hIrqPwrLine();
     void hIrqUsbLine();
     void hPowerOff();
+    [[noreturn]] void cutPower();
     void hReboot();
     void hFuelGaugePoll();
     void hLowBatteryTimeout();
