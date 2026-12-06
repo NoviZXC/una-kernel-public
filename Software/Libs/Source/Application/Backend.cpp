@@ -520,10 +520,12 @@ void Backend::findPhoneTimCallback(void *arg)
     const bool reached = pBleCustomCommandService
             && pBleCustomCommandService->sendEventFindPhoneAlert(true);
 
+    // Recorded only once the GUI queue takes it: if the push is dropped, the
+    // next tick sees the change again and resends it, without blocking.
     const int8_t state = reached ? 1 : 0;
-    if (state != mFindPhoneReached) {
+    if (state != mFindPhoneReached
+            && sendEventToGui(B2GEvent::FindPhoneStatus {reached})) {
         mFindPhoneReached = state;
-        sendEventToGui(B2GEvent::FindPhoneStatus {reached});
     }
 }
 

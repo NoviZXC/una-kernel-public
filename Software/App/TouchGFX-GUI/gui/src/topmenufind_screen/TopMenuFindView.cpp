@@ -15,6 +15,10 @@ void TopMenuFindView::setupScreen()
     buttons.setL2(Buttons::NONE);
     buttons.setR1(Buttons::NONE);
     buttons.setR2(Buttons::WHITE);
+
+    // The designer starts the text on "RINGING". Wait for the backend to
+    // report that an alert reached a phone before showing it.
+    setPhoneReached(false);
 }
 
 void TopMenuFindView::setPhoneReached(bool phoneReached)
