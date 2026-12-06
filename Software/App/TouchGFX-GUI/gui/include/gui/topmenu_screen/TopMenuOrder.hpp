@@ -92,11 +92,13 @@ inline int16_t appIndexForId(const std::vector<App::Item> *apps, int16_t maxApps
 /**
  * @brief   Lay the top menu out.
  *
- * Alarm, Alerts, Power off, Settings, Sleep, Stopwatch, Timer, then every
- * other utility app in the order the backend gave them, which is most-used first.
- * Settings is fourth so that it lands on the arc's selected position when the
- * menu opens; if Alarm is not installed everything above Settings moves up and
- * the top of the arc is short by one.
+ * Alarm, Alerts, Power off, Settings, Sleep, Find my Phone, Stopwatch, Timer,
+ * then every other utility app in the order the backend gave them, which is
+ * most-used first. Settings is fourth so that it lands on the arc's selected
+ * position when the menu opens; if Alarm is not installed everything above
+ * Settings moves up and the top of the arc is short by one. Find my Phone goes
+ * below Settings rather than in alphabetical order for the same reason: above
+ * it, it would push Settings off the selected position.
  *
  * @param   apps: the utility app list, most-used first. May be null.
  * @param   maxApps: how many of it to consider.
@@ -138,6 +140,7 @@ inline int16_t buildOrder(const std::vector<App::Item> *apps, int16_t maxApps,
     pushFixed(ID_POWEROFF);
     pushFixed(ID_SETTINGS);
     pushFixed(ID_SLEEP);
+    pushFixed(ID_FIND_PHONE);
     pushApp(stopwatch);
     pushApp(timer);
 

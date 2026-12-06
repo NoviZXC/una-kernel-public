@@ -485,6 +485,13 @@ struct MediaControlRequest {};
 
 struct FindPhoneConfirmation {};
 
+// Whether the last Find my Phone alert reached a phone. False while no phone
+// is connected and subscribed to the watch's events; the backend keeps trying
+// once a second, so this turns true by itself when a phone comes back.
+struct FindPhoneStatus {
+    bool phoneReached;
+};
+
 struct Settings {
     WatchSettings settings;
 };
@@ -687,6 +694,7 @@ using Data = std::variant<
         MediaControlRequest,
 
         FindPhoneConfirmation,
+        FindPhoneStatus,
 
         Settings,
         SettingsLocal,
