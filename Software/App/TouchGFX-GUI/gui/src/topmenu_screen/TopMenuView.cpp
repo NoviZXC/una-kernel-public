@@ -57,6 +57,12 @@ void TopMenuView::configFixed(int16_t id, int16_t fixedId)
                 BITMAP_TOPMENU_SLEEPSMALL_ID, BITMAP_TOPMENU_SLEEPBIG_ID);
             break;
 
+        case Gui::Config::Menu::Top::ID_FIND_PHONE:
+            menu.config(id,
+                touchgfx::TypedText(T_TEXT_FIND_MY_BR_PHONE).getText(),
+                BITMAP_TOPMENU_FINDSMALL_ID, BITMAP_TOPMENU_FINDBIG_ID);
+            break;
+
         default:
             break;
     }
@@ -480,9 +486,9 @@ void TopMenuView::handleKeyEvent(uint8_t key)
                 presenter->setSleep(newState);
                 setSleep(newState);
             } break;
-//            case Gui::Config::Menu::Top::ID_FIND_PHONE:
-//                application().gotoTopMenuFindScreenNoTransition();
-//                break;
+            case Gui::Config::Menu::Top::ID_FIND_PHONE:
+                application().gotoTopMenuFindScreenNoTransition();
+                break;
 
             default:
                 if (appIdx >= 0 && mAppList != nullptr

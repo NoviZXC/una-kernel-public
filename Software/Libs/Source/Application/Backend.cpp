@@ -514,8 +514,16 @@ void Backend::bleMonitorTimCallback(void *arg)
 
 void Backend::findPhoneTimCallback(void *arg)
 {
-    if (pBleCustomCommandService) {
-        pBleCustomCommandService->sendEventFindPhoneAlert(true);
+    // The send fails while no phone is connected and subscribed to the event
+    // characteristic, so its result is what the screen shows: ringing, or
+    // waiting for a phone. Only a change is sent, not every second.
+    const bool reached = pBleCustomCommandService
+            && pBleCustomCommandService->sendEventFindPhoneAlert(true);
+
+    const int8_t state = reached ? 1 : 0;
+    if (state != mFindPhoneReached) {
+        mFindPhoneReached = state;
+        sendEventToGui(B2GEvent::FindPhoneStatus {reached});
     }
 }
 
@@ -778,6 +786,12 @@ void Backend::guiHandler(const G2BEvent::FindPhone &evt)
 {
     LOG_DEBUG("FindPhone %s\n", evt.enable ? "on" : "off");
     if (evt.enable) {
+        // The first alert goes now rather than a second from now, and tells
+        // the screen at once whether a phone is there to hear it. The timer
+        // only starts after it, so the two never run at the same time.
+        mFindPhoneReached = -1;
+        findPhoneTimCallback(nullptr);
+
         if (!mFindPhoneTimer.start(1000)) {
             sendEventToGui(B2GEvent::FindPhoneConfirmation {});
         }

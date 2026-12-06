@@ -170,6 +170,11 @@ private:
     FileSystemGuard mBleFileSystem;
     OS::Timer<Backend> mFindPhoneTimer;
 
+    /// What the GUI was last told about the Find my Phone alert reaching a
+    /// phone: 0 no, 1 yes, -1 not told yet. Only the backend thread touches it
+    /// before the timer starts and only the timer after, so it needs no lock.
+    int8_t mFindPhoneReached = -1;
+
     /// The two directions between this thread and the GUI's.
     ///
     /// Pushed with no wait; a full queue drops the event, deliberately, since

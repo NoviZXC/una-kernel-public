@@ -579,6 +579,7 @@ protected:
     void onDataEvent(const B2GEvent::MediaNowPlaying &evt);
     void onDataEvent(const B2GEvent::MediaControlRequest &evt);
     void onDataEvent(const B2GEvent::FindPhoneConfirmation &evt);
+    void onDataEvent(const B2GEvent::FindPhoneStatus &evt);
     void onDataEvent(const B2GEvent::Settings &evt);
     void onDataEvent(const B2GEvent::SettingsLocal &evt);
 

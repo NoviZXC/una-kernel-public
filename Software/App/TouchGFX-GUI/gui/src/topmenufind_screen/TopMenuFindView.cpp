@@ -1,4 +1,6 @@
 #include <gui/topmenufind_screen/TopMenuFindView.hpp>
+#include <texts/TextKeysAndLanguages.hpp>
+#include <touchgfx/hal/HAL.hpp>
 
 TopMenuFindView::TopMenuFindView()
 {
@@ -13,6 +15,26 @@ void TopMenuFindView::setupScreen()
     buttons.setL2(Buttons::NONE);
     buttons.setR1(Buttons::NONE);
     buttons.setR2(Buttons::WHITE);
+}
+
+void TopMenuFindView::setPhoneReached(bool phoneReached)
+{
+    text.invalidate();
+
+    if (phoneReached) {
+        // Back to the layout the designer gives the screen: "RINGING" through
+        // the wildcard, centred under the icon.
+        text.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_25));
+        text.setPosition(kTextX, kTextY, kTextWidth, kTextHeight);
+    } else {
+        // Two lines in a smaller face, so the area grows to fit them and is
+        // centred again under the icon.
+        text.setTypedText(touchgfx::TypedText(T_TEXT_WAITING_FOR_BR_CONNECTION));
+        text.resizeToCurrentText();
+        text.setX((HAL::DISPLAY_WIDTH - text.getWidth()) / 2);
+    }
+
+    text.invalidate();
 }
 
 void TopMenuFindView::tearDownScreen()

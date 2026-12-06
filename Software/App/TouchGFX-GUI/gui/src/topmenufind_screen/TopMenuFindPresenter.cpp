@@ -21,3 +21,8 @@ void TopMenuFindPresenter::onFindPhoneConfirmed()
 {
     model->switchToNextPriorityScreen();
 }
+
+void TopMenuFindPresenter::onFindPhoneStatus(bool phoneReached)
+{
+    view.setPhoneReached(phoneReached);
+}

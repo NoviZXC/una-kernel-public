@@ -160,7 +160,7 @@ enum Id {
     ID_SETTINGS,
     ID_ALERTS,
     ID_SLEEP,
-    //ID_FIND_PHONE,
+    ID_FIND_PHONE,
 
     ID_COUNT,   // How many entries the menu has that are not apps
 
