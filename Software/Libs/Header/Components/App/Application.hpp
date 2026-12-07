@@ -205,6 +205,13 @@ public:
      */
     virtual void onWidgetStop(App::Application *app) {}
 
+    /**
+     * @brief   Called when an app asks for sleep mode on or off.
+     * @param   app: pointer to the Application.
+     * @param   on: the state asked for.
+     */
+    virtual void onSleepModeRequest(App::Application *app, bool on) {}
+
 protected:
 
     /**

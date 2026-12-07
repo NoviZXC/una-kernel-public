@@ -505,6 +505,8 @@ private:
                 { 3, 0xA19C2A7E4F8B6D31ULL, "Alarm"     },
                 { 4, 0xA159B1C005CFD2A5ULL, "Stopwatch" },
                 { 1, 0xA1D74A3F0CFF98D3ULL, "Timer"     },
+                { 2, 0xA1BCDF96716387D9ULL, "ABC"       },
+                { 7, 0xA1CC7ACA5B341467ULL, "Nap"       },
             };
 
             const char *pinnedName = nullptr;
@@ -698,7 +700,7 @@ private:
     // fixed entry next to each other, so nothing here exercised the interleave
     // and two bugs in it reached hardware: the restored position was thrown
     // away, and the alerts mute state was lost on every open.
-    std::vector<App::Item> mApps { 6 };
+    std::vector<App::Item> mApps { 8 };
     std::vector<App::IconSet> mAppIcons {};
     App::IconRef mIconWindow[App::kIconWindowMax];
     uint8_t      mIconWindowCount = 0;

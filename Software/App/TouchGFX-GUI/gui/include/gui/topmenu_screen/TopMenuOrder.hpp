@@ -31,7 +31,7 @@ namespace Top
 {
 
 /**
- * @brief The three apps that hold fixed places in the top menu, by uapp id.
+ * @brief The apps that hold fixed places in the top menu, by uapp id.
  *
  * By id and not by name: the id is what the app is built with and does not
  * change, whereas the name is shown to the user and one day gets translated.
@@ -41,6 +41,10 @@ namespace Top
 constexpr uint64_t kAppIdAlarm     = 0xA19C2A7E4F8B6D31ULL;
 constexpr uint64_t kAppIdStopwatch = 0xA159B1C005CFD2A5ULL;
 constexpr uint64_t kAppIdTimer     = 0xA1D74A3F0CFF98D3ULL;
+
+/// The basic tools for the watch's own sensors, after Timer.
+constexpr uint64_t kAppIdAbc       = 0xA1BCDF96716387D9ULL;   ///< altimeter, barometer, compass
+constexpr uint64_t kAppIdNap       = 0xA1CC7ACA5B341467ULL;
 
 /// Menu items an order can hold. Kept in step with MenuTop::kMaxItems by a
 /// static_assert in TopMenuView.cpp -- this header cannot include MenuTop
@@ -92,8 +96,10 @@ inline int16_t appIndexForId(const std::vector<App::Item> *apps, int16_t maxApps
 /**
  * @brief   Lay the top menu out.
  *
- * Alarm, Alerts, Power off, Settings, Sleep, Stopwatch, Timer, then every
- * other utility app in the order the backend gave them, which is most-used first.
+ * Alarm, Alerts, Power off, Settings, Sleep, Stopwatch, Timer, ABC (altimeter,
+ * barometer and compass), Nap, then every other utility app in the order the backend gave
+ * them, which is most-used first. The basic tools go after Timer rather than
+ * in alphabetical order with the rest, so Settings keeps its place.
  * Settings is fourth so that it lands on the arc's selected position when the
  * menu opens; if Alarm is not installed everything above Settings moves up and
  * the top of the arc is short by one.
@@ -114,6 +120,8 @@ inline int16_t buildOrder(const std::vector<App::Item> *apps, int16_t maxApps,
     const int16_t alarm     = appIndexForId(apps, maxApps, kAppIdAlarm);
     const int16_t stopwatch = appIndexForId(apps, maxApps, kAppIdStopwatch);
     const int16_t timer     = appIndexForId(apps, maxApps, kAppIdTimer);
+    const int16_t abc       = appIndexForId(apps, maxApps, kAppIdAbc);
+    const int16_t nap       = appIndexForId(apps, maxApps, kAppIdNap);
 
     int16_t count = 0;
 
@@ -140,13 +148,16 @@ inline int16_t buildOrder(const std::vector<App::Item> *apps, int16_t maxApps,
     pushFixed(ID_SLEEP);
     pushApp(stopwatch);
     pushApp(timer);
+    pushApp(abc);
+    pushApp(nap);
 
     if (apps != nullptr) {
         const int16_t n = (static_cast<int16_t>(apps->size()) < maxApps)
                         ? static_cast<int16_t>(apps->size()) : maxApps;
 
         for (int16_t i = 0; (i < n) && (count < max); ++i) {
-            if (i == alarm || i == stopwatch || i == timer) {
+            if (i == alarm || i == stopwatch || i == timer ||
+                i == abc || i == nap) {
                 continue;   // already placed above
             }
             pushApp(i);

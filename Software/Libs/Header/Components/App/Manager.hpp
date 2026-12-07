@@ -206,6 +206,7 @@ private:
     virtual void onWidgetStart(App::Application *app) override;
     virtual void onWidgetUpdate(App::Application *app, const App::WidgetContent &content) override;
     virtual void onWidgetStop(App::Application *app) override;
+    virtual void onSleepModeRequest(App::Application *app, bool on) override;
 
     virtual void onPress(Interface::IButtons::Id id) override;
     virtual void onRelease(Interface::IButtons::Id id) override;

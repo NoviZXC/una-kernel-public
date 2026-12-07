@@ -574,6 +574,7 @@ private:
      virtual void onWidgetStart(App::Application *app) override;
      virtual void onWidgetUpdate(App::Application *app, const App::WidgetContent &content) override;
      virtual void onWidgetStop(App::Application *app) override;
+     virtual void onSleepModeRequest(App::Application *app, bool on) override;
 
      // Daily Health
      virtual void onDailyValuesChange(DailyHealth::DailyRecord record) override;
