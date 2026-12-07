@@ -136,10 +136,10 @@ void TestLCD::fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Interface::IL
 
     const uint8_t c = static_cast<uint8_t>(color);
 
-    // Write to the buffer with rotation 90 CW
+    // Upright: the panel driver applies the mounting rotation.
     for (int16_t yPos = top; yPos < bottom; ++yPos) {
         for (int16_t xPos = left; xPos < right; ++xPos) {
-            setPixelRotated(xPos, yPos, width, height, c);
+            mBuff[(yPos * width) + xPos] = c;
         }
     }
 }
@@ -147,17 +147,6 @@ void TestLCD::fillRect(uint8_t x, uint8_t y, uint8_t w, uint8_t h, Interface::IL
 void TestLCD::paint()
 {
     mLcd.write(mBuff);
-}
-
-void TestLCD::setPixelRotated(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t color)
-{
-    const int16_t bufX = y;
-    const int16_t bufY = h - 1 - x;
-
-    if ((bufX >= 0) && (bufX < w) &&
-        (bufY >= 0) && (bufY < h)) {
-        mBuff[(bufY * w) + bufX] = color;
-    }
 }
 
 }   // namespace ProdTest

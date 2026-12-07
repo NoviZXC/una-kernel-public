@@ -31,8 +31,6 @@ public:
     void paint();
 
 private:
-    void setPixelRotated(int16_t x, int16_t y, uint8_t w, uint8_t h, uint8_t color);
-
     Hardware::LS012B7DD06A mLcd;
     Backlight              mBacklight;
     uint8_t*               mBuff;
