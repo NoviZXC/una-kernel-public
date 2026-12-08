@@ -2994,7 +2994,7 @@ void Backend::onWidgetStop(App::Application *app)
     sendEventToGui(w);
 }
 
-void Backend::onSleepModeRequest(App::Application *app, bool on)
+bool Backend::onSleepModeRequest(App::Application *app, bool on)
 {
     LOG_INFO("Sleep mode %s by '%s'\n", on ? "on" : "off", app->getName());
     // Called on the app's thread. The settings belong to the backend thread,
@@ -3002,7 +3002,9 @@ void Backend::onSleepModeRequest(App::Application *app, bool on)
     // and is applied, saved and shown by the same handler.
     if (!sendEventToBackend(G2BEvent::SleepModeSet {on})) {
         LOG_WARNING("Sleep mode request dropped: queue full\n");
+        return false;
     }
+    return true;
 }
 
 // Daily Health

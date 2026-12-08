@@ -1753,10 +1753,12 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
 
             sleepMsg->wasActive = Settings::LocalManager::GetInstance().getSettings().sleep.active;
 
-            if (mLifeCycleCb && mBase) {
-                mLifeCycleCb->onSleepModeRequest(mBase, sleepMsg->on);
-            }
-            mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+            // FAIL when the backend queue would not take it, so the app does
+            // not count on a change that will never be made.
+            const bool queued = mLifeCycleCb && mBase &&
+                    mLifeCycleCb->onSleepModeRequest(mBase, sleepMsg->on);
+            mMessageMgr.signalCompletion(msg, queued ? SDK::MessageResult::SUCCESS
+                                                     : SDK::MessageResult::FAIL);
         } break;
 
         // Not gated on alertMutedFlag: muting covers alerts the watch raises at
