@@ -140,9 +140,10 @@ bool LocalManager::parse(const char*         buff,
     r.get("vibro.buttons",  settings.vibro.buttons);
     r.get("vibro.msgCalls", settings.vibro.msgCalls);
     r.get("vibro.alerts",   settings.vibro.alerts);
-    // Version 6. Absent in older files, which leaves the original strength.
-    // Read wide and checked before narrowing, so 257 is not taken as 1.
-    int32_t vibroLevel = settings.vibroLevel;
+    // Version 6. Absent in older files, which means the original strength,
+    // even when parsing over settings already in use (a file restored over
+    // USB). Read wide and checked before narrowing, so 257 is not taken as 1.
+    int32_t vibroLevel = NotificationVibration::kDefaultLevel;
     r.get("vibro.level", vibroLevel);
     settings.vibroLevel = NotificationVibration::sanitize(vibroLevel);
 
