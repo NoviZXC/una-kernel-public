@@ -72,6 +72,7 @@ TEST(NotificationVibration, OutOfRangeLevelsMeanTheDefault)
     EXPECT_EQ(NV::sanitize(6), NV::kDefaultLevel);
     EXPECT_EQ(NV::sanitize(-1), NV::kDefaultLevel);
     EXPECT_EQ(NV::sanitize(255), NV::kDefaultLevel);
+    EXPECT_EQ(NV::sanitize(257), NV::kDefaultLevel);   // not narrowed to 1 first
     EXPECT_EQ(NV::sanitize(3), 3);
 
     V::Note notes[V::skMaxNotes];

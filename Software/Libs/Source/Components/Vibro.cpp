@@ -269,8 +269,11 @@ void Vibro::playScaled(const Note melody[], uint8_t len, uint8_t loop, uint8_t g
                         : (gainPercent >= 75)  ? Gain::GAIN_75
                         : (gainPercent >= 50)  ? Gain::GAIN_50
                                                : Gain::GAIN_25;
-        if (!mDRV2625.setDigMemGain(gain)) {
+        // On failure, play nothing rather than at the last melody's strength.
+        status = mDRV2625.setDigMemGain(gain);
+        if (status == false) {
             LOG_ERROR("setDigMemGain() failed\n");
+            goto exit;
         }
     }
 
