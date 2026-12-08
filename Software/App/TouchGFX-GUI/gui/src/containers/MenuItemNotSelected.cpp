@@ -54,6 +54,19 @@ void MenuItemNotSelected::configTip(TypedTextId msgId, touchgfx::Unicode::Unicod
     mStyle = STYLE_TIP;
 }
 
+void MenuItemNotSelected::configTip(touchgfx::Unicode::UnicodeChar *msg, touchgfx::Unicode::UnicodeChar *msgTip)
+{
+    reset();
+
+    if (msg != nullptr) {
+        Unicode::snprintf(textBuffer, TEXT_SIZE, "%s", msg);
+    }
+    if (msgTip != nullptr) {
+        Unicode::snprintf(textTipBuffer, TEXTTIP_SIZE, "%s", msgTip);
+    }
+    mStyle = STYLE_TIP;
+}
+
 void MenuItemNotSelected::configIcon(BitmapId iconId, TypedTextId msgId)
 {
     reset();

@@ -15,6 +15,7 @@ void SettingsVibrationPresenter::activate()
     view.setButtons(model->getLocalSettings().vibro.buttons);
     view.setMsgCalls(model->getLocalSettings().vibro.msgCalls);
     view.setAlerts(model->getLocalSettings().vibro.alerts);
+    view.setLevel(model->getLocalSettings().vibroLevel);
 }
 
 void SettingsVibrationPresenter::deactivate()
@@ -41,4 +42,12 @@ void SettingsVibrationPresenter::saveAlerts(bool state)
     WatchSettingsLocal sett = model->getLocalSettings();
     sett.vibro.alerts = state;
     model->saveLocalSettings(sett);
+}
+
+void SettingsVibrationPresenter::saveLevel(uint8_t level)
+{
+    WatchSettingsLocal sett = model->getLocalSettings();
+    sett.vibroLevel = level;
+    model->saveLocalSettings(sett);
+    model->playNotificationVibration(level);
 }

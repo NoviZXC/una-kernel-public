@@ -27,6 +27,9 @@ void SettingsVibrationView::setupScreen()
     pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
     setMsgCalls(mMsgCalls);
 
+    // LEVEL (configured in full by setLevel())
+    setLevel(mLevel);
+
     // ALERTS
     pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_ALERTS);
     pS->configToggle(T_TEXT_ALERTS);
@@ -92,6 +95,28 @@ void SettingsVibrationView::setAlerts(bool state)
     menu.invalidate();
 }
 
+void SettingsVibrationView::setLevel(uint8_t level)
+{
+    mLevel = NotificationVibration::sanitize(level);
+
+    // "Strength" with the level under it, e.g. "3 of 5". Built at run time:
+    // the generated texts have no such label.
+    touchgfx::Unicode::UnicodeChar label[16];
+    touchgfx::Unicode::strncpy(label, "Strength", 16);
+    touchgfx::Unicode::UnicodeChar value[16];
+    touchgfx::Unicode::snprintf(value, 16, "%u of %u",
+            static_cast<unsigned>(mLevel), static_cast<unsigned>(NotificationVibration::kMaxLevel));
+
+    menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL)->configTip(label, value);
+
+    MenuItemNotSelected *pN =
+            menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL);
+    pN->configTip(label, value);
+    pN->setTipColor(Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON);
+
+    menu.invalidate();
+}
+
 void SettingsVibrationView::handleKeyEvent(uint8_t key)
 {
     if (key == Gui::Config::Button::L1) {
@@ -115,6 +140,11 @@ void SettingsVibrationView::handleKeyEvent(uint8_t key)
                 mMsgCalls = !mMsgCalls;
                 setMsgCalls(mMsgCalls);
                 presenter->saveMsgCalls(mMsgCalls);
+                break;
+            case Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL:
+                // Step 1, 2, ... 5, 1, and vibrate so the user feels the level.
+                setLevel(NotificationVibration::next(mLevel));
+                presenter->saveLevel(mLevel);
                 break;
             case Gui::Config::Menu::Top::Settings::Vibration::ID_ALERTS:
                 mAlerts = !mAlerts;

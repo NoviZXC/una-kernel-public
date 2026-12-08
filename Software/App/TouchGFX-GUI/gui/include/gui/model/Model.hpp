@@ -9,9 +9,11 @@
 #if !defined(SIMULATOR)
 #include "GuiBackendInterface.hpp"
 #include "HeapTelemetry.hpp"
+#include "NotificationVibration.hpp"
 #else // defined(SIMULATOR)
 #include "../../../../Libs/Header/Components/Shared/GuiBackendInterface.hpp"
 #include "../../../../Libs/Header/Components/Shared/HeapTelemetry.hpp"
+#include "../../../../Libs/Header/Components/Shared/NotificationVibration.hpp"
 #endif // defined(SIMULATOR)
 
 #include "gui/common/GuiConfig.hpp"
@@ -84,6 +86,11 @@ public:
     bool batteryIsLow();
     bool batteryIsShutdown();
     void batteryPlayLow();
+
+    /// Vibrate at a notification strength level (1-5): for a notification,
+    /// and as a sample while the user chooses. The backend skips it while
+    /// alerts are muted.
+    void playNotificationVibration(uint8_t level);
     void batteryMuteLow();
     bool batteryIsMuted();
 

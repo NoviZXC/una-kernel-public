@@ -241,6 +241,11 @@ void Vibro::play(uint8_t effect)
 
 void Vibro::play(const Note melody[], uint8_t len, uint8_t loop)
 {
+    playScaled(melody, len, loop, 100);
+}
+
+void Vibro::playScaled(const Note melody[], uint8_t len, uint8_t loop, uint8_t gainPercent)
+{
     if (!mIsInit || !mIsOn) {
         return;
     }
@@ -255,6 +260,19 @@ void Vibro::play(const Note melody[], uint8_t len, uint8_t loop)
     bool status = true;
 
     mDRV2625.stop();    // Stop previous melody
+
+    // Library strength for this melody; set every time, so a scaled melody
+    // never leaves the next one weaker.
+    {
+        using Gain = Hardware::DRV2625::DigMemGain;
+        const Gain gain = (gainPercent >= 100) ? Gain::GAIN_100
+                        : (gainPercent >= 75)  ? Gain::GAIN_75
+                        : (gainPercent >= 50)  ? Gain::GAIN_50
+                                               : Gain::GAIN_25;
+        if (!mDRV2625.setDigMemGain(gain)) {
+            LOG_ERROR("setDigMemGain() failed\n");
+        }
+    }
 
     for (uint8_t i = 0; i < len; i++) {
         if (melody[i].effect != Effect::NO_EFFECT) {

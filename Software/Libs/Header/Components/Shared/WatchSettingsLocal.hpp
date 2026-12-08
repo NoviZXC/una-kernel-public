@@ -241,6 +241,11 @@ struct WatchSettingsLocal {
     /// data, log streaming). Switched on the watch, in Settings > Device.
     bool developerMode = false;
 
+    // Added in version 6
+    /// How strongly phone notifications and calls vibrate, 1 (gentlest) to 5
+    /// (strongest, the original vibration). See NotificationVibration.hpp.
+    uint8_t vibroLevel = 5;
+
     /**
      * @brief Equality operator to compare two local settings configurations.
      * @param other The other SettingsLocal object to compare.
@@ -258,7 +263,8 @@ struct WatchSettingsLocal {
                 watchfaceAppId == other.watchfaceAppId &&
                 backlight == other.backlight &&
                 sleep == other.sleep &&
-                developerMode == other.developerMode);
+                developerMode == other.developerMode &&
+                vibroLevel == other.vibroLevel);
     }
 
     /**

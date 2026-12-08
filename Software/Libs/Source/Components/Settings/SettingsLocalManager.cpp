@@ -19,7 +19,8 @@
  *   "vibro":{
  *     "buttons":false,
  *     "msgCalls":false,
- *     "alerts":false
+ *     "alerts":false,
+ *     "level":5
  *   },
  *   "clock":{
  *     "format":0,
@@ -45,6 +46,7 @@
  */
 
 #include "SettingsLocalManager.hpp"
+#include "NotificationVibration.hpp"
 
 #define LOG_MODULE_PRX      "Settings.Local"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_DEBUG
@@ -138,6 +140,10 @@ bool LocalManager::parse(const char*         buff,
     r.get("vibro.buttons",  settings.vibro.buttons);
     r.get("vibro.msgCalls", settings.vibro.msgCalls);
     r.get("vibro.alerts",   settings.vibro.alerts);
+    // Version 6. Absent in older files, which leaves the original strength.
+    uint8_t vibroLevel = settings.vibroLevel;
+    r.get("vibro.level", vibroLevel);
+    settings.vibroLevel = NotificationVibration::sanitize(vibroLevel);
 
     // A file written before the clock settings existed carries no "clock" map,
     // so the defaults (24-hour, no seconds, day-before-month date order) are
@@ -250,6 +256,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("buttons", settings.vibro.buttons);
         w.add("msgCalls", settings.vibro.msgCalls);
         w.add("alerts", settings.vibro.alerts);
+        w.add("level", settings.vibroLevel);
     }
 
     {

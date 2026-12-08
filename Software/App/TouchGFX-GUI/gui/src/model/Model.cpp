@@ -569,6 +569,13 @@ void Model::batteryPlayLow()
     mBackend.sendEventToBackend(data);
 }
 
+void Model::playNotificationVibration(uint8_t level)
+{
+    G2BEvent::VibroCtrl vdata {};
+    vdata.num = NotificationVibration::pattern(level, vdata.notes, vdata.gain);
+    mBackend.sendEventToBackend(vdata);
+}
+
 void Model::batteryMuteLow()
 {
     mBattery.muted = true;
@@ -709,10 +716,7 @@ void Model::phoneNotificationPlay()
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
     if (mSettings.local.vibro.msgCalls) {
-        G2BEvent::VibroCtrl vdata {};
-        vdata.notes[0].effect = Interface::IVibro::ALERT_1000MS_100;
-        vdata.num = 1;
-        mBackend.sendEventToBackend(vdata);
+        playNotificationVibration(mSettings.local.vibroLevel);
         mNotificationVibroStarted = true;
     }
 

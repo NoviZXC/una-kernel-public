@@ -196,6 +196,7 @@ add_executable(una-host-tests
     kernel/MessagePool_test.cpp
     kernel/MotionTracker_test.cpp
     kernel/MS5837_test.cpp
+    kernel/NotificationVibration_test.cpp
     kernel/NowPlayingTracker_test.cpp
     kernel/ProfileCps_test.cpp
     kernel/ProfileCsc_test.cpp

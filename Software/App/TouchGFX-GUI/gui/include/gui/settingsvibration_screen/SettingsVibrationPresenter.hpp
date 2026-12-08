@@ -32,6 +32,8 @@ public:
     void saveButtons(bool state);
     void saveMsgCalls(bool state);
     void saveAlerts(bool state);
+    /// Save the message and call vibration level and play it as a sample.
+    void saveLevel(uint8_t level);
 
 private:
     SettingsVibrationPresenter();

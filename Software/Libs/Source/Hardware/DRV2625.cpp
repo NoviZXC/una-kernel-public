@@ -383,7 +383,7 @@ bool DRV2625::setDigMemGain(DigMemGain gain)
     if (!readReg(0x0D, reg.reg)) {
         return false;
     }
-    reg.PLAYBACK_INTERVAL = (uint8_t) gain;
+    reg.DIG_MEM_GAIN = (uint8_t) gain;
     return writeReg(0x0D, reg.reg);
 }
 

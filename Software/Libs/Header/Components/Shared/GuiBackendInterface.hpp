@@ -72,6 +72,7 @@ struct BuzzerCtrl {
 struct VibroCtrl {
     Interface::IVibro::Note notes[Interface::IVibro::skMaxNotes];
     uint8_t num;
+    uint8_t gain = 100;     ///< Library effect strength, percent: 100, 75, 50 or 25
 };
 
 struct BleStartPairing {};
