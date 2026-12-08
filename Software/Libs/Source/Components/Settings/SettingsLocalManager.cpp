@@ -142,10 +142,11 @@ bool LocalManager::parse(const char*         buff,
     r.get("vibro.alerts",   settings.vibro.alerts);
     // Version 6. Absent in older files, which means the original strength,
     // even when parsing over settings already in use (a file restored over
-    // USB). Read wide and checked before narrowing, so 257 is not taken as 1.
-    int32_t vibroLevel = NotificationVibration::kDefaultLevel;
-    r.get("vibro.level", vibroLevel);
-    settings.vibroLevel = NotificationVibration::sanitize(vibroLevel);
+    // USB). Checked as written, so 257 or 1e2 is not taken as 1.
+    std::string_view vibroLevel;
+    settings.vibroLevel = r.get("vibro.level", vibroLevel)
+            ? NotificationVibration::fromStoredText(vibroLevel)
+            : NotificationVibration::kDefaultLevel;
 
     // A file written before the clock settings existed carries no "clock" map,
     // so the defaults (24-hour, no seconds, day-before-month date order) are

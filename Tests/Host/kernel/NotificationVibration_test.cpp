@@ -88,3 +88,21 @@ TEST(NotificationVibration, StepsThroughTheLevelsAndWraps)
     EXPECT_EQ(NV::next(5), 1);
     EXPECT_EQ(NV::next(0), 1);   // out of range: the default (5), then 1
 }
+
+TEST(NotificationVibration, ReadsAStoredLevelAsWritten)
+{
+    for (char c = '1'; c <= '5'; ++c) {
+        const char text[] = {c, '\0'};
+        EXPECT_EQ(NV::fromStoredText(text), c - '0') << text;
+    }
+}
+
+TEST(NotificationVibration, AnyOtherStoredTextMeansTheDefault)
+{
+    // Valid JSON numbers a number parser would read as 1 from their first
+    // digit, out-of-range levels, and values that are not plain numbers.
+    for (const char* text : {"1e2", "1.5", "1E0", "10", "257", "0", "6", "-1",
+                             "01", "true", "null", ""}) {
+        EXPECT_EQ(NV::fromStoredText(text), NV::kDefaultLevel) << text;
+    }
+}

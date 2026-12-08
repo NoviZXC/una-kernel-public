@@ -18,6 +18,7 @@
 #define __NOTIFICATION_VIBRATION_HPP
 
 #include <cstdint>
+#include <string_view>
 
 #if !defined(SIMULATOR)
 #include "IVibro.hpp"
@@ -55,6 +56,17 @@ constexpr uint8_t sanitize(int level)
 {
     return (level < kMinLevel || level > kMaxLevel) ? kDefaultLevel
                                                     : static_cast<uint8_t>(level);
+}
+
+/// The level stored in a settings file, from the value's text exactly as
+/// written. The watch writes a single digit; anything else (257, -1, 1.5,
+/// 1e2, true) means the default, rather than whatever a number parser would
+/// make of its leading digits.
+constexpr uint8_t fromStoredText(std::string_view text)
+{
+    return (text.size() == 1 && text[0] >= '0' + kMinLevel && text[0] <= '0' + kMaxLevel)
+            ? static_cast<uint8_t>(text[0] - '0')
+            : kDefaultLevel;
 }
 
 /// The next level when the user steps through them: 1, 2, ... 5, then 1.
