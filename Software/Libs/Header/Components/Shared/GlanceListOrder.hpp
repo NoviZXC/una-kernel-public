@@ -74,6 +74,40 @@ inline uint32_t IdAtRow(const GlanceList *list, int16_t row)
     return (*list)[static_cast<size_t>(row) - 1].pid();
 }
 
+/**
+ * @brief   Visit the glances of a wheel of @p n glances, nearest row @p at
+ *          first.
+ * @details The rows are 0 (Notifications) and 1..n, in a ring, as the wheel
+ *          turns. @p visit(i) is called once for each glance i (0..n-1, at
+ *          row i + 1), by distance from @p at around the ring: that row, then
+ *          the one below and the one above, then two below and two above, and
+ *          so on. An @p at past the last row counts as Notifications.
+ *          The glances are started in this order, so when the kernel can start
+ *          only some of them, those are the ones the user sees first.
+ */
+template <class Visit>
+void ForEachNearestFirst(size_t n, size_t at, Visit visit)
+{
+    const size_t rows = n + 1;
+    if (at >= rows) {
+        at = 0;
+    }
+    auto glanceAt = [&](size_t row) {
+        if (row != 0) {
+            visit(row - 1);
+        }
+    };
+    glanceAt(at);
+    for (size_t d = 1; 2 * d <= rows; ++d) {
+        const size_t below = (at + d) % rows;
+        const size_t above = (at + rows - d) % rows;
+        glanceAt(below);
+        if (above != below) {
+            glanceAt(above);
+        }
+    }
+}
+
 } // namespace GlanceListOrder
 } // namespace App
 

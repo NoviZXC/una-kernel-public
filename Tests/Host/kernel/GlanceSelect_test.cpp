@@ -6,8 +6,9 @@
  * from the first frame, so nothing is inserted into it as the apps report and
  * the wheel does not jump. And a real value, once shown, is not swapped for a
  * placeholder and back: an app's first update is usually "---", so over a
- * cached value it waits for the second. The tests pin down both, and the ways
- * an app drops out of the list: never asked, or gone before it sent anything.
+ * cached value it waits for the second. The tests pin down both, that an app
+ * which stops without sending keeps its row, and that only an app not asked
+ * on this visit drops out of the list.
  */
 
 #include <cstdint>
@@ -91,15 +92,37 @@ TEST(GlanceSelect, AnEmptyUpdateIsNotLive)
     EXPECT_EQ(SelectGlance(in), GlanceSource::kPlaceholder);
 }
 
-// Failed to start, or exited before sending: it has nothing to show, and a
-// row for it would never fill.
-TEST(GlanceSelect, GoneBeforeReportingIsLeftOut)
+// Refused (every image slot taken) or exited before sending: the row stays,
+// with what it showed last time, so the list does not shrink and the wheel
+// does not jump. With nothing cached, its name alone.
+TEST(GlanceSelect, StoppedBeforeReportingKeepsItsLastValues)
 {
     GlanceInputs in = Starting(true);
     in.alive = false;
-    EXPECT_EQ(SelectGlance(in), GlanceSource::kOmit);
+    EXPECT_EQ(SelectGlance(in), GlanceSource::kCached);
     in.hasCache = false;
-    EXPECT_EQ(SelectGlance(in), GlanceSource::kOmit);
+    EXPECT_EQ(SelectGlance(in), GlanceSource::kPlaceholder);
+}
+
+// Sent, then stopped: what it sent went live and became its cache, and that
+// is what the row keeps.
+TEST(GlanceSelect, StoppedAfterReportingKeepsItsLastValues)
+{
+    GlanceInputs in = Reported(2, 300, true);
+    in.alive = false;
+    in.glanceRunning = false;
+    EXPECT_EQ(SelectGlance(in), GlanceSource::kCached);
+}
+
+// The list a refused app leaves is the one it would have made starting: the
+// same rows, so a refusal moves nothing on screen.
+TEST(GlanceSelect, StoppedMatchesStarting)
+{
+    for (bool cached : {false, true}) {
+        GlanceInputs stopped = Starting(cached);
+        stopped.alive = false;
+        EXPECT_EQ(SelectGlance(stopped), SelectGlance(Starting(cached)));
+    }
 }
 
 TEST(GlanceSelect, NotAskedOnThisVisitIsLeftOut)

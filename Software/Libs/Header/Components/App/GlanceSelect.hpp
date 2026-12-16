@@ -16,7 +16,7 @@ namespace App {
 enum class GlanceSource {
     kLive,          ///< what the running app last sent
     kCached,        ///< what it showed on the last visit
-    kPlaceholder,   ///< its name only: starting, and nothing to show yet
+    kPlaceholder,   ///< its name only: nothing to show yet, or ever on this visit
     kOmit,          ///< not in the list at all
 };
 
@@ -30,6 +30,7 @@ constexpr uint32_t kGlanceHoldFirstUpdateMs = 500;
 struct GlanceInputs {
     bool requested = false;        ///< asked to start its glance on this visit
     bool alive = false;            ///< instance there, service running or a request pending
+                                   ///< (not read here: a stopped app keeps its row)
     bool glanceRunning = false;    ///< in glance mode now
     uint32_t updates = 0;          ///< updates sent since its glance started
     bool hasData = false;          ///< what it sent has at least one control
@@ -42,11 +43,12 @@ struct GlanceInputs {
  * @details
  *  - Live once it has sent something, except that its first update waits up
  *    to kGlanceHoldFirstUpdateMs behind a cached value.
- *  - While it is still starting: its cached values, or its name alone on the
- *    first visit after boot, so the list has its full length from the start
- *    and nothing is inserted into it later.
- *  - Left out once it is plainly not going to show anything: it was not asked
- *    on this visit, or it stopped (failed to start, exited) before sending.
+ *  - Otherwise its cached values, or its name alone if it has never shown
+ *    any: while it starts, so the list has its full length from the start and
+ *    nothing is inserted into it later; and if it stops without sending (the
+ *    kernel refused to start it, for one, when every image slot was taken),
+ *    so its row keeps the values it showed last time instead of vanishing.
+ *  - Left out only if it was not asked on this visit.
  */
 inline GlanceSource SelectGlance(const GlanceInputs &in)
 {
@@ -61,10 +63,7 @@ inline GlanceSource SelectGlance(const GlanceInputs &in)
         return GlanceSource::kLive;
     }
 
-    if (in.alive) {
-        return in.hasCache ? GlanceSource::kCached : GlanceSource::kPlaceholder;
-    }
-    return GlanceSource::kOmit;
+    return in.hasCache ? GlanceSource::kCached : GlanceSource::kPlaceholder;
 }
 
 /**

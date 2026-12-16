@@ -996,7 +996,8 @@ bool Model::appStart(uint32_t pid, Gui::Config::AppLaunchOrigin origin)
 
 bool Model::appGlancesStart()
 {
-    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{});
+    // Where the screen opens: the glances nearest it are started first.
+    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{ getGlancesSelected() });
 }
 
 bool Model::appGlancesStop()

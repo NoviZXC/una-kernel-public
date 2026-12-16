@@ -1186,7 +1186,7 @@ void Backend::guiHandler(const G2BEvent::UserAppGlancesStart &evt)
     mGlancesOpen.store(true);
 
     App::Manager& appmgr = App::Manager::GetInstance();
-    appmgr.startGlances();
+    appmgr.startGlances(App::Sorter(mSettings.glances), evt.nearPid);
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppGlancesStop &evt)

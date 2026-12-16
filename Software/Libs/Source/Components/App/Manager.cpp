@@ -13,6 +13,9 @@
 #include "App/IconPool.hpp"
 #include "App/GlanceTiming.hpp"
 #include "App/GlanceSelect.hpp"
+#include "App/AppSorter.hpp"
+#include "Shared/GlanceListOrder.hpp"
+#include "Shared/NothrowVec.hpp"
 
 #include <algorithm>
 #include <string>
@@ -773,7 +776,8 @@ uint32_t Manager::getGlancesData(App::GlanceList::Builder &out)
                 break;
 
             case App::GlanceSource::kCached:
-                // Starting or gone: the row keeps what it showed last time.
+                // Starting, refused or gone: the row keeps what it showed
+                // last time.
                 out.push(app.mLastGlance);
                 break;
 
@@ -853,14 +857,48 @@ void Manager::stopAll()
 // which the header says nothing about. Every app carrying the legacy bit would
 // be started on every visit to the glances screen and left to release itself by
 // code that was never written for the case.
-void Manager::startGlances()
+//
+// The order matters when there is not room for every glance: the image slots
+// go to the apps that load first, and an app asked earlier tends to load
+// earlier. Nearest first, the ones refused tend to be those furthest round the
+// wheel from where the user is.
+void Manager::startGlances(const App::Sorter &order, uint32_t nearPid)
 {
     LOG_INFO("Start all glances\n");
+
+    App::NothrowVec<App::Application *> glances;
+    if (!glances.reserve(mApps.size())) {
+        LOG_WARNING("Glances started in install order: no memory to sort them\n");
+        for (auto &app : mApps) {
+            if (app.getType() == App::Type::kGlance) {
+                app.runGlance();
+            }
+        }
+        return;
+    }
+
     for (auto &app : mApps) {
         if (app.getType() == App::Type::kGlance) {
-            app.runGlance();
+            glances.push_back(&app);
         }
     }
+
+    // The wheel's order: the same sort as the lists, by the same names.
+    order.sort(glances.begin(), glances.end(), [](App::Application *app) -> std::string_view {
+        return std::string_view{app->getName()};
+    });
+
+    size_t at = 0;    // Notifications, and where an app no longer there leaves the user
+    for (size_t i = 0; i < glances.size(); ++i) {
+        if (nearPid != App::GlanceListOrder::kNotifications && glances[i]->getSrvPID() == nearPid) {
+            at = i + 1;
+            break;
+        }
+    }
+
+    App::GlanceListOrder::ForEachNearestFirst(glances.size(), at, [&](size_t i) {
+        glances[i]->runGlance();
+    });
 }
 
 // Every app rather than the one that reported: the reports are coalesced into

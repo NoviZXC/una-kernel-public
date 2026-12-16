@@ -24,6 +24,8 @@
 namespace App
 {
 
+class Sorter;
+
 /**
  * @brief Central application manager on the kernel side.
  *
@@ -143,7 +145,20 @@ public:
 
     void stopAll();
 
-    void startGlances();
+    /**
+     * @brief   Ask every glance app to start its glance, nearest first.
+     * @details In the wheel's order (@p order, as the lists are sorted),
+     *          starting from the glance @p nearPid and working outwards both
+     *          ways (App::GlanceListOrder::ForEachNearestFirst). In install
+     *          order if there is no memory to sort them.
+     * @note    The requests are sent without waiting. Each app takes its image
+     *          slot later, on its own thread, so asking the nearest first
+     *          makes them likelier, not certain, to get a slot when there are
+     *          not enough for every glance.
+     * @param   order: the sort of the glance lists.
+     * @param   nearPid: the glance the screen opens on, or 0 for Notifications.
+     */
+    void startGlances(const App::Sorter &order, uint32_t nearPid);
     void stopGlances();
 
     /**

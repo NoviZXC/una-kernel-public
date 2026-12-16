@@ -163,7 +163,11 @@ struct UserAppStart {
 };
 
 // Request to start an all glance-apps
-struct UserAppGlancesStart {};
+struct UserAppGlancesStart {
+    /// The glance the screen opens on (its service PID), or 0 for
+    /// Notifications: the glances nearest it on the wheel start first.
+    uint32_t nearPid = 0;
+};
 // Request to stop an all glance-apps
 struct UserAppGlancesStop {};
 // Request to get the list of glances data
