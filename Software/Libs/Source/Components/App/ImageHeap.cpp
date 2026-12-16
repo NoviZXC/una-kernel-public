@@ -8,6 +8,8 @@
 #include "App/ImageHeap.hpp"
 #include "App/ImageRegion.hpp"
 
+#include <atomic>
+
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -38,6 +40,10 @@ namespace {
 /// build.
 App::ImageRegion gRegion;
 bool             gInitialised = false;
+
+/// Images given back so far (see App::ImageHeap::releases()). Constant
+/// initialised, like gRegion, so no guard either.
+std::atomic<uint32_t> gReleases {0};
 
 /// Caller must hold the suspension.
 void ensureInitLocked()
@@ -126,6 +132,11 @@ bool release(void* base)
     }
     xTaskResumeAll();
 
+    if (ok) {
+        // After the slot is free: whoever sees the count raised finds it so.
+        gReleases.fetch_add(1, std::memory_order_release);
+    }
+
     if (!ok) {
         LOG_ERROR("release of 0x%08X which was never handed out\n",
                   static_cast<unsigned>(reinterpret_cast<uintptr_t>(base)));
@@ -163,6 +174,16 @@ size_t count()
     const size_t n = gRegion.count();
     xTaskResumeAll();
     return n;
+}
+
+size_t slots()
+{
+    return ImageRegion::skMaxImages;
+}
+
+uint32_t releases()
+{
+    return gReleases.load(std::memory_order_acquire);
 }
 
 } // namespace ImageHeap

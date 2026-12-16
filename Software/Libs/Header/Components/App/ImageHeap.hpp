@@ -9,6 +9,7 @@
 #define IMAGE_HEAP_HPP
 
 #include <cstddef>
+#include <cstdint>
 
 namespace App {
 
@@ -73,6 +74,14 @@ size_t bytesInUse();
 
 /// Images currently resident.
 size_t count();
+
+/// Image slots there are, resident or free.
+size_t slots();
+
+/// Releases so far: a running total, raised once for each image actually
+/// given back (not for nullptr or a stray pointer). It may wrap. Read by the
+/// glance retry (App::GlanceRetryGate) to tell that a slot has come free.
+uint32_t releases();
 
 } // namespace ImageHeap
 

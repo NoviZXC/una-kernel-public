@@ -42,6 +42,7 @@
 #include "AppSurface.hpp"
 #include "App/Manager.hpp"
 #include "App/GlanceListSignal.hpp"
+#include "App/GlanceRetry.hpp"
 
 #include "DailyHealth/Service.hpp"
 
@@ -416,6 +417,26 @@ private:
     /// @param reason: why, for the log ("request" or "push").
     void sendGlanceList(const char *reason);
 
+    /// A GlancesRetry is in the queue and not yet handled. Set by the app
+    /// thread that posts it, cleared by the Backend thread as it handles it.
+    std::atomic<bool> mGlanceRetryPending {false};
+
+    /// How many refused glances to ask again, from image slot releases.
+    /// Started when the Glances screen opens. Backend thread only.
+    App::GlanceRetryGate mGlanceRetryGate;
+
+    /// The glance the screen opened on (0 for Notifications): retries go
+    /// nearest it first, as the starts did. Backend thread only.
+    uint32_t mGlanceNearPid = 0;
+
+    /// From an app thread: an app stopped, so a slot may be free. Posts one
+    /// GlancesRetry while the Glances screen is open.
+    void postGlanceRetry();
+
+    /// Ask refused glances to start again if slots have been released since
+    /// the last look (App::GlanceRetryGate). Backend thread only.
+    void retryRefusedGlances();
+
     /// Send every installed glance (App::Manager::getGlancesAtRest()) for the
     /// GUI to keep, while the Glances screen is closed. Backend thread only.
     /// @param reason: why, for the log ("boot", "usb closed").
@@ -464,6 +485,9 @@ private:
     void guiHandler(const G2BEvent::WatchFaceStopped &evt);
     // Internal: frees the instances of apps that have gone idle (see AppsIdle).
     void guiHandler(const G2BEvent::AppsIdle &evt);
+
+    // Internal: an app stopped while Glances is open (see GlancesRetry).
+    void guiHandler(const G2BEvent::GlancesRetry &evt);
     // Internal: sends the Glances screen a list with new glance data (see
     // AppGlancesChanged).
     void guiHandler(const G2BEvent::AppGlancesChanged &evt);
@@ -587,6 +611,7 @@ private:
      // App LifeCycleCallback
      virtual void onGuiStart(App::Application *app) override;
      virtual void onGuiStop(App::Application *app) override;
+     virtual void onSrvStop(App::Application *app) override;
      virtual void onIdle(App::Application *app) override;
      virtual void onGlanceUpdate(App::Application *app) override;
      virtual void onGuiResume(App::Application *app) override;

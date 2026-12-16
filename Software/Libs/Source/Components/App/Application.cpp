@@ -191,7 +191,10 @@ bool Application::resume(uint32_t timeout)
 bool Application::runGlance(uint32_t timeout)
 {
     mGlanceRequested = true;
+    // Asked again: whatever happened to the last start no longer stands.
+    mGlanceRunFailed.value.store(false);
     if(!create()) {
+        noteGlanceRunFailed();
         return false;
     }
 
@@ -217,6 +220,7 @@ bool Application::hasPendingRequests() const
 bool Application::stopGlance(uint32_t timeout)
 {
     mGlanceRequested = false;
+    mGlanceRunFailed.value.store(false);
     if (!isCreated()) {
         return true;
     }
@@ -777,8 +781,27 @@ bool AppInstance::runGlance(uint32_t timeout)
         return false;
     }
 
+    // A request that never reaches the app's queue fails as surely as one the
+    // app refuses, and may be asked again the same way. One that does reach
+    // it is the app's to answer: without a timeout this returns false either
+    // way.
     auto* msg = mMessageMgr.allocateMessage<App::InternalAppGlanceRun>();
-    return sendToAppAndRelease(msg, timeout);
+    if (msg == nullptr) {
+        if (mBase) {
+            mBase->noteGlanceRunFailed();
+        }
+        return false;
+    }
+    if (!sendToAppQueue(msg, timeout)) {
+        if (mBase) {
+            mBase->noteGlanceRunFailed();
+        }
+        mMessageMgr.releaseMessage(msg);
+        return false;
+    }
+    const bool result = msg->getResult() == SDK::MessageResult::SUCCESS;
+    mMessageMgr.releaseMessage(msg);
+    return result;
 }
 
 bool AppInstance::runGuiForService(uint32_t timeout)
@@ -1296,6 +1319,7 @@ bool AppInstance::runGlc()
     // glance with the last visit's start time. Relaxed is enough even if it
     // did: one settle tick more or less is all it could change.
     mGlanceStartMs.store(OS::GetTimeMs(), std::memory_order_relaxed);
+    mGlanceUpdates = 0;
 
     auto* msg = mMessageMgr.allocateMessage<SDK::Message::EventGlanceStart>();
     if (msg) {
@@ -1461,6 +1485,12 @@ void AppInstance::appLifeCycle(SDK::MessageBase* msg)
                     mLifeCycleCb->onSrvStart(mBase);
                 }
                 mLifeCycleCb->onGlanceRun(mBase);
+            }
+
+            // Refused (no image slot, for one): the Backend may ask again
+            // once a slot frees, while the Glances screen is open.
+            if (!status && mBase) {
+                mBase->noteGlanceRunFailed();
             }
         } break;
 

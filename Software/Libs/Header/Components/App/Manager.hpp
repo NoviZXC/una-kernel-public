@@ -17,6 +17,7 @@
 #include "App/MessageManager.hpp"
 #include "App/Application.hpp"
 #include "App/IconPool.hpp"
+#include "Shared/NothrowVec.hpp"
 #include "Interfaces/Components/IFileSystem.hpp"
 #include "Interfaces/Components/IButtons.hpp"
 
@@ -159,6 +160,20 @@ public:
      * @param   nearPid: the glance the screen opens on, or 0 for Notifications.
      */
     void startGlances(const App::Sorter &order, uint32_t nearPid);
+
+    /**
+     * @brief   Refused glances that may still be asked again on this visit:
+     *          asked to start, refused, and asked again fewer than
+     *          App::kGlanceRetriesPerVisit times.
+     */
+    uint32_t refusedGlances() const;
+
+    /**
+     * @brief   Ask up to @p max refused glances to start again, nearest
+     *          @p nearPid first, in the same order as startGlances().
+     * @retval  How many were asked.
+     */
+    uint32_t retryRefusedGlances(const App::Sorter &order, uint32_t nearPid, uint32_t max);
     void stopGlances();
 
     /**
@@ -181,6 +196,15 @@ private:
     App::MessageManager mMessageManager;
 
     std::vector<App::Application> mApps;
+
+    /// The glance apps in the wheel's order, and the row of @p nearPid in it
+    /// (0 for Notifications or an app not there). False if there was no
+    /// memory to list them.
+    bool sortedGlances(const App::Sorter &order, uint32_t nearPid,
+                       App::NothrowVec<App::Application *> &out, size_t &at);
+
+    /// Refused, and may still be asked again on this visit.
+    static bool mayRetryGlance(const App::Application &app);
 
     App::LifeCycleCallback *mLifeCycleCb;
 

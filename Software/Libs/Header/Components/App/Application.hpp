@@ -379,8 +379,9 @@ protected:
     std::atomic<uint32_t> mGlanceStartMs {0};
 
     /// Updates the app has sent since its glance started: the first is
-    /// usually a placeholder, the second its first real value. Counted on the
-    /// app thread, after the data is stored; read by the Backend for its lists.
+    /// usually a placeholder, the second its first real value, and the time
+    /// to each is what the Glances screen waits for. Counted on the app
+    /// thread, after the data is stored; read by the Backend for its lists.
     std::atomic<uint32_t> mGlanceUpdates {0};
 
     enum class AppPartState {
@@ -530,6 +531,14 @@ public:
     bool runGlance(uint32_t timeout = 0);
     bool stopGlance(uint32_t timeout = 0);
 
+    /// The last glance start failed (no instance, or the service did not
+    /// load: no image slot, for one) and nothing has asked again since.
+    /// Set on the app's thread, read on the Backend thread.
+    bool glanceRunFailed() const { return mGlanceRunFailed.value.load(); }
+
+    /// Called by the app's instance when a glance start fails.
+    void noteGlanceRunFailed() { mGlanceRunFailed.value.store(true); }
+
     /**
      * @brief   Start the GUI of an app whose service is already running, as
      *          if the service had asked for it.
@@ -621,6 +630,26 @@ private:
     /// The glance by its name alone, for a list while it has nothing to
     /// show. Made the first time it is needed and kept. Backend thread only.
     App::GlanceEntryRef mGlanceName;
+
+    /// An atomic flag a std::vector can copy or move. The Manager fills mApps
+    /// before any app runs, so a copy reads a value no other thread touches.
+    struct MovableFlag {
+        std::atomic<bool> value {false};
+        MovableFlag() = default;
+        MovableFlag(const MovableFlag &other) noexcept : value(other.value.load()) {}
+        MovableFlag &operator=(const MovableFlag &other) noexcept
+        {
+            value.store(other.value.load());
+            return *this;
+        }
+    };
+
+    /// See glanceRunFailed().
+    MovableFlag mGlanceRunFailed;
+
+    /// Times the glance was asked again on this visit after a refusal (see
+    /// App::GlanceRetryGate). Backend thread only.
+    uint8_t mGlanceRetries = 0;
 
     ActivityFileRegistry mActivityFileRegistry;
     char mActivityFilePrefix[FS::FileSystem::skMaxPathLen];

@@ -45,6 +45,7 @@
 
 #include "App/AppSorter.hpp"
 #include "App/AppSorterFreqUse.hpp"
+#include "App/ImageHeap.hpp"
 
 #include "flash_diskio.h"
 
@@ -1185,6 +1186,10 @@ void Backend::guiHandler(const G2BEvent::UserAppGlancesStart &evt)
     mGlanceList.reset();
     mGlancesOpen.store(true);
 
+    // Only slots released from here on can let a refused glance start.
+    mGlanceRetryGate.start(App::ImageHeap::releases());
+    mGlanceNearPid = evt.nearPid;
+
     App::Manager& appmgr = App::Manager::GetInstance();
     appmgr.startGlances(App::Sorter(mSettings.glances), evt.nearPid);
 }
@@ -1216,9 +1221,43 @@ void Backend::guiHandler(const G2BEvent::UserAppGlancesListReq &evt)
         return;
     }
 
+    // The GUI asks about once a second while the screen is open: the tick on
+    // which a release that posted no GlancesRetry is still noticed.
+    retryRefusedGlances();
+
     if (mGlanceList.markDirty()) {
         sendGlanceList("request");
     }
+}
+
+void Backend::guiHandler(const G2BEvent::GlancesRetry &evt)
+{
+    // Cleared first, as AppsIdle is: an app stopping while this runs posts
+    // again rather than waiting for the next list request.
+    mGlanceRetryPending.store(false);
+    retryRefusedGlances();
+}
+
+void Backend::retryRefusedGlances()
+{
+    if (!mGlancesOpen.load()) {
+        return;
+    }
+
+    App::Manager &appmgr = App::Manager::GetInstance();
+    const uint32_t releases = App::ImageHeap::releases();
+    const size_t used = App::ImageHeap::count();
+    const size_t slots = App::ImageHeap::slots();
+    const uint32_t freeSlots = static_cast<uint32_t>(used < slots ? slots - used : 0);
+
+    // Taken every time, so a release nobody could use is dropped now and
+    // never starts anything later.
+    const uint32_t n = mGlanceRetryGate.take(releases, freeSlots, appmgr.refusedGlances());
+    if (n == 0) {
+        return;
+    }
+
+    appmgr.retryRefusedGlances(App::Sorter(mSettings.glances), mGlanceNearPid, n);
 }
 
 // Posted by onGlanceUpdate() or by the GUI taking the last list.
@@ -2990,6 +3029,9 @@ void Backend::onGuiStop(App::Application *app)
 
     sendEventToGui(B2GEvent::UserAppStopped{app->getGuiPID()});
 
+    // Its image slot may be free now, for a glance that was refused.
+    postGlanceRetry();
+
     // For debug only
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
     // Matches the launcher name from the app's manifest (APP_USER_NAME).
@@ -3001,6 +3043,25 @@ void Backend::onGuiStop(App::Application *app)
         if (settingsDebug.fusionCfg.logToBLE) {
             mAccelBleLogger.stop();
         }
+    }
+}
+
+void Backend::onSrvStop(App::Application *app)
+{
+    (void)app;
+    postGlanceRetry();
+}
+
+void Backend::postGlanceRetry()
+{
+    // On the stopping app's own thread. Nothing to do unless a glance could
+    // be waiting for the slot, and one event in the queue is enough.
+    if (!mGlancesOpen.load() || mGlanceRetryPending.exchange(true)) {
+        return;
+    }
+    if (!sendEventToBackend(G2BEvent::GlancesRetry{})) {
+        // Not lost: the GUI's next list request looks at the releases too.
+        mGlanceRetryPending.store(false);
     }
 }
 

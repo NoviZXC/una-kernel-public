@@ -155,6 +155,7 @@ add_executable(una-host-tests
     kernel/GlanceEntry_test.cpp
     kernel/GlanceListOrder_test.cpp
     kernel/GlanceListSignal_test.cpp
+    kernel/GlanceRetry_test.cpp
     kernel/GlanceSelect_test.cpp
     kernel/GlanceSettle_test.cpp
     kernel/GravityTracker_test.cpp

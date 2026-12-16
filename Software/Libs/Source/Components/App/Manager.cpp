@@ -14,8 +14,9 @@
 #include "App/GlanceTiming.hpp"
 #include "App/GlanceSelect.hpp"
 #include "App/AppSorter.hpp"
+#include "App/GlanceRetry.hpp"
+#include "App/ImageHeap.hpp"
 #include "Shared/GlanceListOrder.hpp"
-#include "Shared/NothrowVec.hpp"
 
 #include <algorithm>
 #include <string>
@@ -866,8 +867,14 @@ void Manager::startGlances(const App::Sorter &order, uint32_t nearPid)
 {
     LOG_INFO("Start all glances\n");
 
+    // A new visit: every glance may be asked again after a refusal.
+    for (auto &app : mApps) {
+        app.mGlanceRetries = 0;
+    }
+
     App::NothrowVec<App::Application *> glances;
-    if (!glances.reserve(mApps.size())) {
+    size_t at = 0;
+    if (!sortedGlances(order, nearPid, glances, at)) {
         LOG_WARNING("Glances started in install order: no memory to sort them\n");
         for (auto &app : mApps) {
             if (app.getType() == App::Type::kGlance) {
@@ -877,28 +884,79 @@ void Manager::startGlances(const App::Sorter &order, uint32_t nearPid)
         return;
     }
 
+    App::GlanceListOrder::ForEachNearestFirst(glances.size(), at, [&](size_t i) {
+        glances[i]->runGlance();
+    });
+}
+
+bool Manager::sortedGlances(const App::Sorter &order, uint32_t nearPid,
+                            App::NothrowVec<App::Application *> &out, size_t &at)
+{
+    at = 0;    // Notifications, and where an app no longer there leaves the user
+    if (!out.reserve(mApps.size())) {
+        return false;
+    }
     for (auto &app : mApps) {
         if (app.getType() == App::Type::kGlance) {
-            glances.push_back(&app);
+            out.push_back(&app);
         }
     }
 
     // The wheel's order: the same sort as the lists, by the same names.
-    order.sort(glances.begin(), glances.end(), [](App::Application *app) -> std::string_view {
+    order.sort(out.begin(), out.end(), [](App::Application *app) -> std::string_view {
         return std::string_view{app->getName()};
     });
 
-    size_t at = 0;    // Notifications, and where an app no longer there leaves the user
-    for (size_t i = 0; i < glances.size(); ++i) {
-        if (nearPid != App::GlanceListOrder::kNotifications && glances[i]->getSrvPID() == nearPid) {
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (nearPid != App::GlanceListOrder::kNotifications && out[i]->getSrvPID() == nearPid) {
             at = i + 1;
             break;
         }
     }
+    return true;
+}
 
-    App::GlanceListOrder::ForEachNearestFirst(glances.size(), at, [&](size_t i) {
-        glances[i]->runGlance();
-    });
+bool Manager::mayRetryGlance(const App::Application &app)
+{
+    return app.getType() == App::Type::kGlance && app.mGlanceRequested &&
+           app.glanceRunFailed() && app.mGlanceRetries < App::kGlanceRetriesPerVisit;
+}
+
+uint32_t Manager::refusedGlances() const
+{
+    uint32_t n = 0;
+    for (const auto &app : mApps) {
+        if (mayRetryGlance(app)) {
+            n++;
+        }
+    }
+    return n;
+}
+
+uint32_t Manager::retryRefusedGlances(const App::Sorter &order, uint32_t nearPid, uint32_t max)
+{
+    App::NothrowVec<App::Application *> glances;
+    size_t at = 0;
+    if (!sortedGlances(order, nearPid, glances, at)) {
+        // Not lost: the gate is asked again on the next list request, but
+        // only a later release lets it try.
+        LOG_WARNING("Glance retry skipped: no memory to sort the glances\n");
+        return 0;
+    }
+
+    return static_cast<uint32_t>(App::ForNearestWanted(glances.size(), at, max,
+        [&](size_t i) { return mayRetryGlance(*glances[i]); },
+        [&](size_t i) {
+            App::Application &app = *glances[i];
+            app.mGlanceRetries++;
+            LOG_INFO("Glance retry: [%s] after an image slot freed (try %u of %u, %u of %u slots in use)\n",
+                     app.getName(),
+                     static_cast<unsigned>(app.mGlanceRetries),
+                     static_cast<unsigned>(App::kGlanceRetriesPerVisit),
+                     static_cast<unsigned>(App::ImageHeap::count()),
+                     static_cast<unsigned>(App::ImageHeap::slots()));
+            app.runGlance();
+        }));
 }
 
 // Every app rather than the one that reported: the reports are coalesced into

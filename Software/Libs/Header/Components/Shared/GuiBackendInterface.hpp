@@ -296,6 +296,12 @@ struct AppsIdle {
 struct AppGlancesChanged {
 };
 
+// Internal (Backend-posted, NOT sent by the GUI): an app stopped while the
+// Glances screen is open, so an image slot may have come free for a glance
+// that was refused. Coalesced like AppsIdle: one in the queue at a time.
+struct GlancesRetry {
+};
+
 // Internal (Backend-posted, NOT sent by the GUI): a running service asked for
 // its GUI and it did not fit. Reported from the app's own thread, so the room
 // is made on the Backend thread.
@@ -369,6 +375,7 @@ using Data = std::variant<
         WatchFaceStopped,
         AppsIdle,
         AppGlancesChanged,
+        GlancesRetry,
         AppGuiDidNotFit
         >;
 };
