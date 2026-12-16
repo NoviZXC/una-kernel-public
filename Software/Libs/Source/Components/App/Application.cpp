@@ -89,16 +89,6 @@ App::Capabilities Application::getCapabilities()
     return mApp->getCapabilities();
 }
 
-App::GlanceData Application::getGlanceData()
-{
-    OS::MutexCS cs(*mpLifecycleMutex);
-    if (mApp == nullptr) {
-        return {};
-    }
-
-    return mApp->getGlanceData();
-}
-
 GlanceSnapshot Application::getGlanceSnapshot()
 {
     OS::MutexCS cs(*mpLifecycleMutex);
@@ -522,7 +512,7 @@ AppInstance::AppInstance(App::Info &info,
     , mBase(base)
     , mSurface(surface)
     , mCapabilities {}
-    , mGlanceData {}
+    , mGlanceEntry {}
     , mMutex{}
     , mFlags {}
     , mThread {}
@@ -817,12 +807,6 @@ App::Capabilities AppInstance::getCapabilities()
     return mCapabilities;
 }
 
-App::GlanceData AppInstance::getGlanceData()
-{
-    OS::MutexCS cs(mMutex);
-    return mGlanceData;
-}
-
 GlanceSnapshot AppInstance::getGlanceSnapshot()
 {
     GlanceSnapshot s;
@@ -832,7 +816,7 @@ GlanceSnapshot AppInstance::getGlanceSnapshot()
     s.startMs = mGlanceStartMs.load(std::memory_order_relaxed);
     {
         OS::MutexCS cs(mMutex);
-        s.data = mGlanceData;
+        s.data = mGlanceEntry;    // a holder more, not a copy
     }
     s.glanceRunning = isGlanceRun();
     s.alive = isSrvRun() || hasPendingRequests();
@@ -1886,38 +1870,56 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
             LOG_DEBUG("[%s] Requests glance update\n", mInfo.name);
             auto* gl = static_cast<SDK::Message::RequestGlanceUpdate*>(msg);
 
-            // Safety saving: a copy, built before the lock is taken.
-            App::GlanceData fresh {};
-            snprintf(fresh.altname, sizeof(fresh.altname), "%s", mInfo.name);
-            fresh.pid = mInfo.srvPID;
-
-            for (uint32_t i = 0; i < gl->controlsNumber; i++) {
-                LOG_DEBUG("ctrl %d, id %u, valid %d\n", i, gl->controls[i].id, gl->controls[i].valid);
-                fresh.ctrls[i] = gl->controls[i];
-                fresh.count++;
-                if(fresh.count == App::kGlanceControlsMax) {
-                    LOG_DEBUG("[%s] Maximum number of glance controls reached\n", mInfo.name);
-                    break;
-                }
+            if (gl->controlsNumber > App::kGlanceControlsMax) {
+                LOG_DEBUG("[%s] %lu glance controls sent, the first %lu kept\n", mInfo.name,
+                          static_cast<unsigned long>(gl->controlsNumber),
+                          static_cast<unsigned long>(App::kGlanceControlsMax));
             }
 
             // Here, on this thread, while the app waits for the completion:
-            // the one moment its icons are certain to be loaded. The copies
-            // outlive the app, so its data can be shown again on the next
-            // visit after it has exited. Only this thread writes mGlanceData,
-            // so reading its pixels here needs no lock.
-            CopyGlanceImages(fresh, mGlanceData.pixels);
+            // the one moment its icons are certain to be loaded. The entry
+            // holds copies of them, so it can be shown again on the next
+            // visit after the app has exited. Built whole before it is
+            // stored, and never changed after: every list and cache that
+            // takes it shares this one block. Only this thread writes
+            // mGlanceEntry, so reading its pixels here needs no lock.
+            App::GlanceBuildReport built;
+            App::GlanceEntryRef fresh = App::MakeGlanceEntry(
+                    mInfo.name, mInfo.srvPID, gl->controls, gl->controlsNumber,
+                    mGlanceEntry ? mGlanceEntry->pixels() : App::GlancePixelsRef(), &built);
 
-            {
-                OS::MutexCS cs(mMutex);
-                mGlanceData = std::move(fresh);
+            if (built.imagesDropped > 0) {
+                LOG_DEBUG("[%s] %u glance image(s) with no pixels or too large, left out\n",
+                          mInfo.name, static_cast<unsigned>(built.imagesDropped));
+            }
+            if (built.imagesFailed) {
+                LOG_WARNING("[%s] glance update without its images: no memory for them\n", mInfo.name);
             }
 
-            // After the store, before the push below: a list built because of
-            // this update must count it.
-            ++mGlanceUpdates;
+            uint32_t updates = 0;
+            if (fresh) {
+                {
+                    // The mutex publishes the finished entry to the Backend
+                    // thread, which reads it under the same mutex.
+                    OS::MutexCS cs(mMutex);
+                    mGlanceEntry = std::move(fresh);
+                }
+                // After the store, before the push below: a list built
+                // because of this update must count it.
+                updates = ++mGlanceUpdates;
+            } else {
+                // The glance keeps showing what it last sent.
+                LOG_WARNING("[%s] glance update dropped: no memory for it (%lu bytes)\n", mInfo.name,
+                            static_cast<unsigned long>(App::GlanceEntry::BlockBytes(
+                                    static_cast<uint8_t>(gl->controlsNumber > App::kGlanceControlsMax
+                                            ? App::kGlanceControlsMax : gl->controlsNumber))));
+            }
 
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+
+            if (updates == 0) {
+                break;  // dropped: nothing new to show
+            }
 
             // So the Glances screen hears of it now rather than at its next
             // poll. After the completion, so the app is not kept waiting.

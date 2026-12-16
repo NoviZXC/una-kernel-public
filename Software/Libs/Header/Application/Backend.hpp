@@ -512,7 +512,7 @@ private:
     /// for its own faster field rate itself.
     Compass mCompass { *this };
 
-    void sortGlances(std::vector<App::GlanceData>& list) const;
+    void sortGlances(App::GlanceList::Builder& list) const;
     void sortAppsByType(App::Type type, std::vector<App::Item>& apps);
 
     /**

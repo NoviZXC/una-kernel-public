@@ -28,7 +28,7 @@ public:
     virtual ~GlancesPresenter() {}
 
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
-    virtual void onAppGlanceList(const std::shared_ptr<std::vector<App::GlanceData>> &list) override;
+    virtual void onAppGlanceList(const App::GlanceListRef &list) override;
 
     void requestGlanceList();
 

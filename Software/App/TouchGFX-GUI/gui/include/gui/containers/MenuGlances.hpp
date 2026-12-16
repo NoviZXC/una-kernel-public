@@ -6,6 +6,8 @@
 #include <touchgfx/widgets/BoxWithBorder.hpp>
 
 #include "gui/common/GuiLogger.hpp"
+#include "Components/Shared/GlanceEntry.hpp"
+#include "Components/Shared/NothrowVec.hpp"
 
 
 class MenuGlances : public MenuGlancesBase
@@ -30,7 +32,7 @@ public:
      *          rebuilt. A list that arrives during a scroll waits for it to
      *          end (applyPendingList()).
      */
-    void updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list);
+    void updAppList(const App::GlanceListRef &list);
 
     /// Apply a list that arrived during a scroll, once the wheel has settled.
     /// Call every tick.
@@ -81,7 +83,7 @@ protected:
         TextDrawable(int16_t x, int16_t y, int16_t w, int16_t h, touchgfx::colortype newColor, const char* txt, const touchgfx::TypedText& t)
         {
             setWildcard(buffer);
-            update(x, y, newColor, w, h, txt, t);
+            update(x, y, w, h, newColor, txt, t);
         }
 
         virtual ~TextDrawable()
@@ -98,15 +100,17 @@ protected:
         }
     };
 
+    /// Draws straight from the kernel's copy of the pixels (the entry's
+    /// GlancePixels), not from a copy of its own: it holds the entry it
+    /// draws from, so the pixels cannot be freed while it shows them.
     class ImageDrawable : public touchgfx::Image {
     public:
         BitmapId id = BITMAP_INVALID;
 
-        ImageDrawable(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels)
-            : mPixels(nullptr)
-            , mOwnedPixels()
+        ImageDrawable(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels,
+                      const App::GlanceEntryRef& owner)
         {
-            create(x, y, w, h, pixels);
+            create(x, y, w, h, pixels, owner);
         }
 
         virtual ~ImageDrawable()
@@ -114,13 +118,18 @@ protected:
             destroy();
         }
 
-        void update(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels)
+        void update(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels,
+                    const App::GlanceEntryRef& owner)
         {
             destroy();
+            create(x, y, w, h, pixels, owner);
+        }
 
-            id = BITMAP_INVALID;
-
-            create(x, y, w, h, pixels);
+        /// The same pixels, now also held by @p owner: hold that instead, so
+        /// the entry before it can go.
+        void setOwner(const App::GlanceEntryRef& owner)
+        {
+            mOwner = owner;
         }
 
         const uint8_t* getPixels() const
@@ -129,16 +138,15 @@ protected:
         }
 
     private:
-        void create(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels)
+        void create(int16_t x, int16_t y, int16_t w, int16_t h, const uint8_t* pixels,
+                    const App::GlanceEntryRef& owner)
         {
             mPixels = pixels;
-
-            mOwnedPixels.resize(w * h);
-            memcpy(mOwnedPixels.data(), pixels, w * h);
+            mOwner = owner;
 
             setPosition(x, y, w, h);
 
-            id = Bitmap::dynamicBitmapCreateExternal(w, h, mOwnedPixels.data(), Bitmap::ABGR2222);
+            id = Bitmap::dynamicBitmapCreateExternal(w, h, pixels, Bitmap::ABGR2222);
             setBitmap(Bitmap(id));
             setVisible(true);
 
@@ -149,18 +157,22 @@ protected:
         {
             if (id != BITMAP_INVALID) {
                 Bitmap::dynamicBitmapDelete(id);
+                id = BITMAP_INVALID;
             }
+            // The bitmap is gone before the pixels it drew from may go.
+            mPixels = nullptr;
+            mOwner.reset();
         }
 
-        const uint8_t*                  mPixels;
-        std::vector<uint8_t>            mOwnedPixels;
+        const uint8_t*      mPixels = nullptr;
+        App::GlanceEntryRef mOwner;
     };
 
     class BoxDrawable : public touchgfx::BoxWithBorder {
     public:
         BoxDrawable(int16_t x, int16_t y, int16_t w, int16_t h, touchgfx::colortype color, touchgfx::colortype bgColor)
         {
-            update(x, y, h, w, color, bgColor);
+            update(x, y, w, h, color, bgColor);
         }
 
         virtual ~BoxDrawable() {}
@@ -203,29 +215,34 @@ protected:
         }
     };
 
-    void applyList(const std::shared_ptr<std::vector<App::GlanceData>> &list);
+    void applyList(const App::GlanceListRef &list);
     void clearGlanceControls();
-    void updateGlanceControls(const std::shared_ptr<std::vector<App::GlanceData>> &list);
+    void updateGlanceControls(const App::GlanceList &list);
 
+    /// One row of the wheel. No std::vector here: these grow with the glance
+    /// list, and growth that fails must not reset the watch.
     struct DrawableGlanceData {
         struct ControlMapItem {
             Drawable* d;
             uint32_t id;
+            GlanceType_t type;  ///< the kind of control @p d was made for
         };
-        std::vector<ControlMapItem> controlMap;
+        App::NothrowVec<ControlMapItem> controlMap;
         char altname[App::kNameLen]{};
         uint32_t pid = 0;   ///< the glance app's service PID, its identity
     };
-    std::vector<DrawableGlanceData> mWidgetsPool;
+    App::NothrowVec<DrawableGlanceData> mWidgetsPool;
 
-    /// Make the rows follow @p list, by app.
-    void reconcileGlanceControls(const std::vector<App::GlanceData> &list);
+    /// Make the rows follow @p list, by app. False, rows unchanged, if
+    /// there was no memory for them.
+    bool reconcileGlanceControls(const App::GlanceList *list);
 
-    /// The list on screen, for finding an item's row by identity.
-    std::shared_ptr<std::vector<App::GlanceData>> mList;
+    /// The list on screen, for finding an item's row by identity. It holds
+    /// every entry the rows show.
+    App::GlanceListRef mList;
 
     /// The newest list that arrived during a scroll (may be null: no glances).
-    std::shared_ptr<std::vector<App::GlanceData>> mPendingList;
+    App::GlanceListRef mPendingList;
     bool mHasPendingList = false;
 
     /// An item to select as soon as a list has it (selectGlance()).
@@ -233,8 +250,8 @@ protected:
     uint32_t mWantedId = kNoWantedId;
 
 
-    Drawable* create(const GlanceControl_t& ctrl);
-    void update(const GlanceControl_t& ctrl, Drawable* d);
+    Drawable* create(const GlanceControl_t& ctrl, const App::GlanceEntryRef& entry);
+    void update(const GlanceControl_t& ctrl, Drawable* d, const App::GlanceEntryRef& entry);
     touchgfx::colortype GlanceColorToRGB(uint8_t color) const;
     const touchgfx::TypedText GlanceTextToTypedText(uint8_t font, uint8_t align) const;
 };

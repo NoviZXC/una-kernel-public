@@ -1,182 +1,199 @@
 /**
- * Host unit tests for the kernel's own copies of glance data
- * (App::CopyGlanceImages, App::CachedGlance).
+ * Host unit tests for building a glance's entry from what its app sent
+ * (App::MakeGlanceEntry).
  *
  * A glance app's icons live in the app's memory, and every stock glance
- * exits when the screen closes. Glance data now outlives the app twice over,
- * in the cache of its last values and in the list the GUI keeps between
+ * exits when the screen closes. A glance's entry outlives the app, in the
+ * kernel's cache of its last values and in the list the GUI keeps between
  * visits, so nothing in it may point into the app. These tests stand in for
- * the app with buffers they then overwrite or free, and check that what the
- * kernel kept still holds the original pixels; that an icon that does not
- * change is copied once, not on every update; and that an image the kernel
- * cannot copy is dropped rather than left pointing anywhere.
+ * the app with buffers they then overwrite or free, and check that the entry
+ * still holds the original pixels; that it holds exactly the controls in use;
+ * that an icon that does not change is copied once, not on every update; that
+ * an image the kernel cannot copy is dropped rather than left pointing
+ * anywhere; and that a failed allocation gives a glance without its images,
+ * or no new entry, never a reset.
  */
 
 #include <cstdint>
 #include <cstring>
-#include <memory>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "App/GlanceCache.hpp"
+#include "GlanceTestHeap.hpp"
 
 namespace {
 
-using App::CachedGlance;
-using App::CopyGlanceImages;
-using App::GlanceData;
-
-GlanceControl_t Image(uint32_t id, uint16_t w, uint16_t h, const uint8_t *buff)
-{
-    GlanceControl_t c {};
-    c.id = id;
-    c.valid = true;
-    c.visible = true;
-    c.type = GLANCE_TYPE_IMAGE;
-    c.payload.image.size = {w, h};
-    c.payload.image.buff = buff;
-    return c;
-}
-
-GlanceControl_t Text(uint32_t id, const char *s)
-{
-    GlanceControl_t c {};
-    c.id = id;
-    c.valid = true;
-    c.visible = true;
-    c.type = GLANCE_TYPE_TEXT;
-    std::snprintf(c.payload.text.str, sizeof(c.payload.text.str), "%s", s);
-    return c;
-}
+using App::GlanceBuildReport;
+using App::GlanceEntry;
+using App::GlanceEntryRef;
+using App::GlancePixelsRef;
+using App::MakeGlanceEntry;
+using GlanceTest::Heap;
+using GlanceTest::Image;
+using GlanceTest::Text;
 
 TEST(GlanceCache, ImagesPointAtTheKernelsCopyNotTheApp)
 {
+    Heap heap;
     std::vector<uint8_t> app(4 * 3, 0xAB);
-    GlanceData d {};
-    d.ctrls[d.count++] = Text(0, "Steps");
-    d.ctrls[d.count++] = Image(1, 4, 3, app.data());
+    const GlanceControl_t sent[] = {Text(0, "Steps"), Image(1, 4, 3, app.data())};
 
-    CopyGlanceImages(d, nullptr);
-
-    ASSERT_EQ(d.count, 2);
-    ASSERT_TRUE(d.pixels);
-    const uint8_t *copy = d.ctrls[1].payload.image.buff;
+    GlanceEntryRef e = MakeGlanceEntry("Steps", 7, sent, 2, nullptr);
+    ASSERT_TRUE(e);
+    ASSERT_EQ(e->count(), 2);
+    const uint8_t *copy = e->ctrl(1).payload.image.buff;
     EXPECT_NE(copy, app.data());
+    std::fill(app.begin(), app.end(), 0x00);    // the app's memory reused
+    EXPECT_EQ(copy[0], 0xAB);
+    EXPECT_EQ(copy[11], 0xAB);
+    EXPECT_EQ(reinterpret_cast<uintptr_t>(copy) % 8, 0u) << "pixels are 8-byte aligned";
+}
 
-    // The app exits and its memory is reused: the copy is untouched.
-    std::fill(app.begin(), app.end(), 0x00);
-    app.clear();
-    app.shrink_to_fit();
-    for (int i = 0; i < 12; ++i) {
-        EXPECT_EQ(copy[i], 0xAB);
+TEST(GlanceCache, HoldsExactlyTheControlsInUse)
+{
+    Heap heap;
+    const GlanceControl_t sent[] = {Text(0, "a"), Text(1, "b"), Text(2, "c")};
+    GlanceEntryRef e = MakeGlanceEntry("Floors", 9, sent, 3, nullptr);
+    ASSERT_TRUE(e);
+    EXPECT_EQ(e->count(), 3);
+    EXPECT_EQ(e->blockBytes(), sizeof(GlanceEntry) + 3 * sizeof(GlanceControl_t));
+    EXPECT_STREQ(e->name(), "Floors");
+    EXPECT_EQ(e->pid(), 9u);
+    EXPECT_STREQ(e->ctrl(2).payload.text.str, "c");
+    EXPECT_FALSE(e->pixels()) << "no images, no pixel block";
+    EXPECT_EQ(heap.live(), 1) << "one block for the whole glance";
+}
+
+TEST(GlanceCache, MoreThanTheMaximumIsCut)
+{
+    Heap heap;
+    std::vector<GlanceControl_t> sent;
+    for (uint32_t i = 0; i < App::kGlanceControlsMax + 5; ++i) {
+        sent.push_back(Text(i, "x"));
     }
-    EXPECT_STREQ(d.ctrls[0].payload.text.str, "Steps");
+    GlanceEntryRef e = MakeGlanceEntry("Many", 1, sent.data(), static_cast<uint32_t>(sent.size()), nullptr);
+    ASSERT_TRUE(e);
+    EXPECT_EQ(e->count(), App::kGlanceControlsMax);
 }
 
-// The copies stay alive for as long as anything holds the data.
-TEST(GlanceCache, CopiesLiveAsLongAsTheData)
+TEST(GlanceCache, AnUnchangedIconIsCopiedOnce)
 {
-    std::vector<uint8_t> app(2 * 2, 0x5C);
-    GlanceData d {};
-    d.ctrls[d.count++] = Image(7, 2, 2, app.data());
-    CopyGlanceImages(d, nullptr);
+    Heap heap;
+    std::vector<uint8_t> app(5 * 5, 0x5A);
+    const GlanceControl_t sent[] = {Image(3, 5, 5, app.data()), Text(4, "1")};
 
-    GlanceData kept = d;          // as the GUI keeps its last list
-    d = GlanceData {};            // the kernel moves on
-    EXPECT_EQ(kept.ctrls[0].payload.image.buff[3], 0x5C);
+    GlanceEntryRef first = MakeGlanceEntry("Battery", 2, sent, 2, nullptr);
+    ASSERT_TRUE(first);
+    GlanceBuildReport report;
+    GlanceEntryRef second = MakeGlanceEntry("Battery", 2, sent, 2, first->pixels(), &report);
+    ASSERT_TRUE(second);
+    EXPECT_TRUE(report.pixelsShared);
+    EXPECT_EQ(second->pixels(), first->pixels());
+    EXPECT_EQ(second->ctrl(0).payload.image.buff, first->ctrl(0).payload.image.buff);
+    EXPECT_EQ(heap.live(), 3) << "two entries, one pixel block";
 }
 
-// An icon that does not change is copied on the first update only.
-TEST(GlanceCache, UnchangedImagesShareTheLastCopy)
+TEST(GlanceCache, AChangedIconIsCopiedAndTheOldOneKept)
 {
-    std::vector<uint8_t> app(5 * 5, 0x11);
-    GlanceData first {};
-    first.ctrls[first.count++] = Image(1, 5, 5, app.data());
-    CopyGlanceImages(first, nullptr);
+    Heap heap;
+    std::vector<uint8_t> app(2 * 2, 0xFF);
+    const GlanceControl_t sent[] = {Image(0, 2, 2, app.data())};
 
-    GlanceData second {};
-    second.ctrls[second.count++] = Image(1, 5, 5, app.data());
-    CopyGlanceImages(second, first.pixels);
-
-    EXPECT_EQ(second.pixels, first.pixels);
-    EXPECT_EQ(second.ctrls[0].payload.image.buff, first.ctrls[0].payload.image.buff);
-}
-
-// The battery glance swaps its icon as the level changes.
-TEST(GlanceCache, ChangedImageGetsANewCopy)
-{
-    std::vector<uint8_t> full(3 * 3, 0xFF);
-    std::vector<uint8_t> empty(3 * 3, 0x00);
-    GlanceData first {};
-    first.ctrls[first.count++] = Image(0, 3, 3, full.data());
-    CopyGlanceImages(first, nullptr);
-
-    GlanceData second {};
-    second.ctrls[second.count++] = Image(0, 3, 3, empty.data());
-    CopyGlanceImages(second, first.pixels);
-
-    EXPECT_NE(second.pixels, first.pixels);
-    EXPECT_EQ(second.ctrls[0].payload.image.buff[0], 0x00);
-    EXPECT_EQ(first.ctrls[0].payload.image.buff[0], 0xFF) << "the old list must keep its pixels";
+    GlanceEntryRef first = MakeGlanceEntry("Sun", 3, sent, 1, nullptr);
+    std::fill(app.begin(), app.end(), 0x00);
+    GlanceBuildReport report;
+    GlanceEntryRef second = MakeGlanceEntry("Sun", 3, sent, 1, first->pixels(), &report);
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    EXPECT_FALSE(report.pixelsShared);
+    EXPECT_NE(second->pixels(), first->pixels());
+    EXPECT_EQ(second->ctrl(0).payload.image.buff[0], 0x00);
+    EXPECT_EQ(first->ctrl(0).payload.image.buff[0], 0xFF) << "the old list must keep its pixels";
 }
 
 TEST(GlanceCache, ImagesThatCannotBeCopiedAreDropped)
 {
+    Heap heap;
     std::vector<uint8_t> big(App::kGlanceImageMaxBytes + 1, 0x22);
-    GlanceData d {};
-    d.ctrls[d.count++] = Image(0, 4, 4, nullptr);               // no pixels
-    d.ctrls[d.count++] = Text(1, "kept");
-    d.ctrls[d.count++] = Image(2, 0, 9, big.data());            // no area
-    d.ctrls[d.count++] = Image(3, 241, 61, big.data());         // past the glance
-    CopyGlanceImages(d, nullptr);
-
-    ASSERT_EQ(d.count, 1);
-    EXPECT_EQ(d.ctrls[0].id, 1u);
-    EXPECT_FALSE(d.pixels) << "nothing to own";
+    const GlanceControl_t sent[] = {
+        Image(0, 4, 4, nullptr),        // no pixels
+        Text(1, "kept"),
+        Image(2, 0, 9, big.data()),     // no area
+        Image(3, 241, 61, big.data()),  // past the glance
+    };
+    GlanceBuildReport report;
+    GlanceEntryRef e = MakeGlanceEntry("Odd", 4, sent, 4, nullptr, &report);
+    ASSERT_TRUE(e);
+    ASSERT_EQ(e->count(), 1);
+    EXPECT_EQ(e->ctrl(0).id, 1u);
+    EXPECT_FALSE(e->pixels()) << "nothing to own";
+    EXPECT_EQ(report.imagesDropped, 3);
 }
 
-TEST(GlanceCache, NoImagesNoPixels)
+// The pixels are freed with the last entry holding them, and not before: the
+// GUI's image holds its entry for as long as it draws from these pixels.
+TEST(GlanceCache, PixelsLiveAsLongAsAnEntryHoldingThem)
 {
-    GlanceData d {};
-    d.ctrls[d.count++] = Text(0, "a");
-    d.ctrls[d.count++] = Text(1, "b");
-    CopyGlanceImages(d, nullptr);
-    EXPECT_EQ(d.count, 2);
-    EXPECT_FALSE(d.pixels);
+    Heap heap;
+    std::vector<uint8_t> app(3 * 3, 0x3C);
+    const GlanceControl_t sent[] = {Image(1, 3, 3, app.data())};
+    GlanceEntryRef drawn;   // what an ImageDrawable holds
+    const uint8_t *pixels = nullptr;
+    {
+        GlanceEntryRef e = MakeGlanceEntry("HR", 5, sent, 1, nullptr);
+        drawn = e;
+        pixels = e->ctrl(0).payload.image.buff;
+    }
+    EXPECT_EQ(heap.live(), 2);
+    EXPECT_EQ(pixels[8], 0x3C);
+    drawn.reset();
+    EXPECT_EQ(heap.live(), 0) << "entry and pixels freed with the last holder";
 }
 
-// The cache keeps the controls in use, and gives them back with the app's
-// name and PID, still pointing at pixels it keeps alive.
-TEST(GlanceCache, CachedGlanceRoundTrip)
+TEST(GlanceCache, NoRoomForTheImagesGivesTheGlanceWithoutThem)
 {
-    std::vector<uint8_t> app(2 * 3, 0x3C);
-    GlanceData d {};
-    d.ctrls[d.count++] = Text(0, "1234");
-    d.ctrls[d.count++] = Image(1, 2, 3, app.data());
-    CopyGlanceImages(d, nullptr);
-
-    CachedGlance cache;
-    EXPECT_FALSE(cache.valid());
-    cache.store(d);
-    d = GlanceData {};
-    app.clear();
-
-    ASSERT_TRUE(cache.valid());
-    const GlanceData back = cache.expand("Steps", 0x37704A30u);
-    EXPECT_EQ(back.count, 2);
-    EXPECT_STREQ(back.altname, "Steps");
-    EXPECT_EQ(back.pid, 0x37704A30u);
-    EXPECT_STREQ(back.ctrls[0].payload.text.str, "1234");
-    EXPECT_EQ(back.ctrls[1].payload.image.buff[5], 0x3C);
+    Heap heap;
+    std::vector<uint8_t> app(10 * 10, 0x11);
+    const GlanceControl_t sent[] = {Text(0, "72"), Image(1, 10, 10, app.data())};
+    heap.failNext(0);   // the pixel block is asked for first
+    GlanceBuildReport report;
+    GlanceEntryRef e = MakeGlanceEntry("Live HR", 6, sent, 2, nullptr, &report);
+    ASSERT_TRUE(e);
+    EXPECT_TRUE(report.imagesFailed);
+    ASSERT_EQ(e->count(), 1);
+    EXPECT_EQ(e->ctrl(0).type, GLANCE_TYPE_TEXT);
+    EXPECT_FALSE(e->pixels());
 }
 
-TEST(GlanceCache, CachedNameIsBounded)
+TEST(GlanceCache, NoRoomForTheEntryGivesNothingAndLeaksNothing)
 {
-    CachedGlance cache;
-    cache.store(GlanceData {});
-    const GlanceData back = cache.expand("A name far longer than sixteen", 1);
-    EXPECT_EQ(std::strlen(back.altname), sizeof(back.altname) - 1);
+    Heap heap;
+    std::vector<uint8_t> app(10 * 10, 0x11);
+    const GlanceControl_t sent[] = {Text(0, "72"), Image(1, 10, 10, app.data())};
+    GlanceEntryRef last = MakeGlanceEntry("Live HR", 6, sent, 2, nullptr);
+    const int before = heap.live();
+
+    std::fill(app.begin(), app.end(), 0x22);    // a new icon: new pixels
+    heap.failNext(1);   // the pixel block is made, the entry is refused
+    GlanceBuildReport report;
+    GlanceEntryRef fresh = MakeGlanceEntry("Live HR", 6, sent, 2, last->pixels(), &report);
+    EXPECT_FALSE(fresh);
+    EXPECT_TRUE(report.entryFailed);
+    EXPECT_EQ(heap.live(), before) << "the new pixel block went with the failure";
+    EXPECT_EQ(last->ctrl(1).payload.image.buff[0], 0x11) << "what it showed is untouched";
+}
+
+TEST(GlanceCache, NothingAtAllWhenTheHeapIsFull)
+{
+    Heap heap;
+    heap.failAll();
+    std::vector<uint8_t> app(4, 0x01);
+    const GlanceControl_t sent[] = {Image(0, 2, 2, app.data())};
+    EXPECT_FALSE(MakeGlanceEntry("Full", 1, sent, 1, nullptr));
+    EXPECT_FALSE(App::MakeGlanceName("Full", 1));
+    EXPECT_EQ(heap.live(), 0);
 }
 
 } // namespace

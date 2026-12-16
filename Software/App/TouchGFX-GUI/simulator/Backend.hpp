@@ -9,6 +9,10 @@
 #include "../../../../Libs/Header/Components/Shared/GuiBackendInterface.hpp"
 #include "../../../../Libs/Header/Components/App/IconPool.hpp"
 #include "../../../../Libs/Header/Components/SleepMode/SleepSchedule.hpp"
+#include "../../../../Libs/Header/Components/App/GlanceTiming.hpp"
+#include "../../../../Libs/Header/Components/App/GlanceListSignal.hpp"
+#include "../../../../Libs/Header/Components/App/GlanceCache.hpp"
+#include "../../../../Libs/Header/Components/App/GlanceSelect.hpp"
 
 
 #include "SDK/Glance/GlanceControl.hpp"
@@ -40,10 +44,12 @@ public:
         updTime();
         updGps();
         updMag();
+        stepGlances();
+        releaseBackendHold();
 
-
-
-        while (!mGuiRxQueue.empty()) {
+        // While the Backend is held, what the GUI sent waits for it, as on
+        // the watch, where the Backend thread is still in startGlances().
+        while (mBackendHeldTicks == 0 && !mGuiRxQueue.empty()) {
             auto data = mGuiRxQueue.front();
             mGuiRxQueue.pop();
 
@@ -238,33 +244,17 @@ public:
                     // No confirmation, just stop app
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesStart>) {
                     LOG_DEBUG("Backend. UserAppGlancesStart\n");
-                    mGlanceCounter = 0;
+                    glancesOpen();
 
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesStop>) {
                     LOG_DEBUG("Backend. UserAppGlancesStop\n");
+                    glancesClose();
 
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesListReq>) {
                     LOG_DEBUG("Backend. UserAppGlancesListReq\n");
-
-                    B2GEvent::UserAppGlanceList rsp{};
-
-                    std::vector<App::GlanceData> v;
-                    v.reserve(skGlancesCount);
-
-                    if (mGlanceCounter > 0) {
-                        for (uint32_t i = 0; i < skGlancesCount; ++i) {
-                            mGlance[i].glanceUpdate();
-                            v.push_back(mGlance[i].getData());
-                            if (i == mGlanceCounter) {
-                                break;
-                            }
-                        }
+                    if (mGlanceSignal.markDirty()) {
+                        sendGlanceList();
                     }
-                    rsp.list = std::make_shared<std::vector<App::GlanceData>>(v);
-
-                    sendToGui(rsp);
-
-                    mGlanceCounter++;
                 }
             }, data);
         }
@@ -275,6 +265,12 @@ public:
     virtual void handleKeyEvent(uint8_t c) override
     {
         LOG_DEBUG("%c\n", c);
+
+        // Glances: x makes glance_1's app exit, or start again, so the list
+        // can be seen losing and regaining an entry while it is on screen.
+        if ('x' == c && mGlancesOpen) {
+            glanceToggleExit(1);
+        }
 
         // Battery level
         if ('+' == c) {
@@ -441,6 +437,13 @@ public:
         if (!mGuiTxQueue.empty()) {
             data = mGuiTxQueue.front();
             mGuiTxQueue.pop();
+
+            // As the kernel's Backend does: the GUI taking a glance list is
+            // when the next one may be built, if anything changed since.
+            const auto *glances = std::get_if<B2GEvent::UserAppGlanceList>(&data);
+            if (glances && !glances->atRest && mGlanceSignal.delivered()) {
+                sendGlanceList();
+            }
             return true;
         }
         return false;
@@ -458,8 +461,254 @@ public:
     }
 
 private:
-    static constexpr uint32_t skGlancesCount = 3;
-    uint32_t mGlanceCounter = 0;
+    // Glances
+    //
+    // A model of the kernel's side of the Glances screen, so the simulator
+    // shows the screen's sequence of events rather than one of its own. In
+    // the kernel:
+    //  - opening the screen asks every glance app to start. Each one's service
+    //    is read off the eMMC first, one after another (skGlanceLoadTicks
+    //    each here);
+    //  - a started app is ticked once straight away and answers with its
+    //    placeholder, because its sensor value is still queued behind that
+    //    tick. The value arrives a tick later, and then once a second;
+    //  - for its first second it is ticked every 100 ms, so it sends the value
+    //    on the tick after it arrives (GlanceTiming::kSettlePeriodMs);
+    //  - it is also ticked once a second, by one timer that all glance apps
+    //    share and that started with the first of them;
+    //  - it sends only what has changed since it last sent;
+    //  - every app exits when the screen closes, taking what it sent with it;
+    //  - every report is pushed to the GUI through App::GlanceListSignal, one
+    //    list in flight at a time, and the GUI's own ask goes through it too;
+    //  - what each app contributes to a list is App::SelectGlance()'s answer:
+    //    live, its values from the last visit while it starts (the kernel
+    //    keeps them, sharing the entry the app sent), or its name alone on
+    //    the first visit. The kernel copies the icons when they are sent
+    //    (MakeGlanceEntry),
+    //    as the watch does, so a list never points into an app.
+    //  - asking them holds the Backend thread (startGlances(), skStartHoldTicks
+    //    here). Whatever the GUI sent after the start, and every report pushed
+    //    meanwhile, waits for it;
+    //  - at boot the kernel sends every installed glance at rest (by name,
+    //    or with last visit's values), which the GUI keeps for the first
+    //    frame of the first visit.
+    // Ticks here are the GUI's, 100 ms each.
+    static constexpr uint32_t skGlancesCount    = 3;
+    static constexpr uint32_t skGlanceLoadTicks = 2;    // 200 ms per app
+    static constexpr uint32_t skGlanceTickTicks = 10;   // the kernel's 1 Hz glance tick
+    static constexpr uint32_t skStartHoldTicks  = 2;    // 200 ms, startGlances()
+    static constexpr uint32_t skMsPerTick       = 1000 / App::kFrameRate;
+
+    struct MockGlanceApp {
+        enum class State { Off, Loading, Running };
+        State    state         = State::Off;
+        uint32_t readyTick     = 0;      // when its load finishes
+        uint32_t startTick     = 0;      // when its glance started
+        uint32_t nextValueTick = 0;      // when its sensor next reports
+        bool     changed       = false;  // a value it has not sent yet
+        uint32_t updates       = 0;      // updates sent since its glance started
+    };
+
+    bool          mGlancesOpen        = false;
+    uint32_t      mGlanceTick         = 0;      // ticks since the screen opened
+    bool          mGlanceTimerRunning = false;
+    uint32_t      mGlanceTimerPhase   = 0;      // tick the shared 1 Hz timer started on
+    MockGlanceApp mGlanceApp[skGlancesCount];
+    App::GlanceListSignal mGlanceSignal;
+    App::GlanceEntryRef   mGlanceCache[skGlancesCount];   // outlives the visit
+    App::GlanceEntryRef   mGlanceName[skGlancesCount];    // name only, made once
+    uint32_t      mBackendHeldTicks   = 0;      // left of the startGlances() hold
+    bool          mGlanceListDeferred = false;  // a list asked for during the hold
+
+    void releaseBackendHold()
+    {
+        if (mBackendHeldTicks == 0 || --mBackendHeldTicks > 0) {
+            return;
+        }
+        if (mGlanceListDeferred) {
+            mGlanceListDeferred = false;
+            sendGlanceList();
+        }
+    }
+
+    void glancesOpen()
+    {
+        mBackendHeldTicks   = skStartHoldTicks;
+        mGlanceListDeferred = false;
+        mGlancesOpen        = true;
+        mGlanceTick         = 0;
+        mGlanceTimerRunning = false;
+        mGlanceSignal.reset();
+        for (uint32_t i = 0; i < skGlancesCount; ++i) {
+            mGlanceApp[i]           = MockGlanceApp{};
+            mGlanceApp[i].state     = MockGlanceApp::State::Loading;
+            mGlanceApp[i].readyTick = (i + 1) * skGlanceLoadTicks;
+            mGlance[i].setPlaceholder();
+        }
+    }
+
+    void glancesClose()
+    {
+        mGlancesOpen = false;
+        mGlanceSignal.reset();
+        for (uint32_t i = 0; i < skGlancesCount; ++i) {
+            mGlanceApp[i] = MockGlanceApp{};
+            mGlance[i].clearStored();
+        }
+    }
+
+    void glanceToggleExit(uint32_t i)
+    {
+        MockGlanceApp &a = mGlanceApp[i];
+        if (a.state != MockGlanceApp::State::Off) {
+            a = MockGlanceApp{};
+            mGlance[i].clearStored();
+        } else {
+            a.state     = MockGlanceApp::State::Loading;
+            a.readyTick = mGlanceTick + skGlanceLoadTicks;
+            mGlance[i].setPlaceholder();    // as on opening: "---" until a value
+        }
+        if (mGlanceSignal.markDirty()) {
+            sendGlanceList();
+        }
+    }
+
+    // The app's REQUEST_GLANCE_UPDATE: the kernel keeps a copy.
+    void glanceSend(uint32_t i)
+    {
+        MockGlanceApp &a = mGlanceApp[i];
+        mGlance[i].store();
+        a.updates++;
+
+        // The kernel's Backend builds within milliseconds of the report; here
+        // that is this tick, and the GUI sees it on the next, as it would.
+        if (mGlanceSignal.markDirty()) {
+            sendGlanceList();
+        }
+    }
+
+    // EVENT_GLANCE_TICK, as the stock glance apps answer it: they send only
+    // what changed, so the placeholder first, then each value once.
+    void glanceTick(uint32_t i)
+    {
+        MockGlanceApp &a = mGlanceApp[i];
+        if (a.updates == 0 || a.changed) {
+            a.changed = false;
+            glanceSend(i);
+        }
+    }
+
+    void stepGlances()
+    {
+        if (!mGlancesOpen) {
+            return;
+        }
+        mGlanceTick++;
+
+        for (uint32_t i = 0; i < skGlancesCount; ++i) {
+            MockGlanceApp &a = mGlanceApp[i];
+            if (a.state == MockGlanceApp::State::Loading && mGlanceTick >= a.readyTick) {
+                a.state         = MockGlanceApp::State::Running;
+                a.startTick     = mGlanceTick;
+                a.nextValueTick = mGlanceTick + 1;
+                if (!mGlanceTimerRunning) {
+                    mGlanceTimerRunning = true;
+                    mGlanceTimerPhase   = mGlanceTick;
+                }
+                glanceTick(i);    // the kernel's first tick, sent straight away
+            } else if (a.state == MockGlanceApp::State::Running) {
+                if (mGlanceTick >= a.nextValueTick) {
+                    mGlance[i].glanceUpdate();
+                    a.changed        = true;
+                    a.nextValueTick += skGlanceTickTicks;
+                }
+                if (App::GlanceTiming::InSettleWindow(a.startTick * skMsPerTick,
+                                                      mGlanceTick * skMsPerTick)) {
+                    glanceTick(i);    // a settle tick
+                }
+            }
+        }
+
+        if (mGlanceTimerRunning && mGlanceTick != mGlanceTimerPhase &&
+                (mGlanceTick - mGlanceTimerPhase) % skGlanceTickTicks == 0) {
+            for (uint32_t i = 0; i < skGlancesCount; ++i) {
+                if (mGlanceApp[i].state == MockGlanceApp::State::Running) {
+                    glanceTick(i);
+                }
+            }
+        }
+    }
+
+    // The kernel's Manager::glancePlaceholder(): one name-only entry per app.
+    App::GlanceEntryRef glanceName(uint32_t i)
+    {
+        if (!mGlanceName[i]) {
+            mGlanceName[i] = App::MakeGlanceName(mGlance[i].name(), mGlance[i].pid());
+        }
+        return mGlanceName[i];
+    }
+
+    // Backend::sendGlancesAtRest(): every glance, kept by the GUI for the first
+    // frame of the next visit. Outside the signal, as in the kernel.
+    void sendGlancesAtRest()
+    {
+        App::GlanceList::Builder v(static_cast<uint16_t>(skGlancesCount));
+        for (uint32_t i = 0; i < skGlancesCount; ++i) {
+            if (App::SelectGlanceAtRest(static_cast<bool>(mGlanceCache[i])) == App::GlanceSource::kCached) {
+                v.push(mGlanceCache[i]);
+            } else {
+                v.push(glanceName(i));
+            }
+        }
+        B2GEvent::UserAppGlanceList rsp{};
+        rsp.atRest = true;
+        rsp.list = v.publish();
+        sendToGui(rsp);
+    }
+
+    void sendGlanceList()
+    {
+        // A report pushed while the Backend is still asking the apps to start
+        // is queued behind it in the kernel, and built once it is free.
+        if (mBackendHeldTicks > 0) {
+            mGlanceListDeferred = true;
+            return;
+        }
+        mGlanceSignal.beginBuild();
+        App::GlanceList::Builder v(static_cast<uint16_t>(skGlancesCount));
+        for (uint32_t i = 0; i < skGlancesCount; ++i) {
+            const MockGlanceApp &a = mGlanceApp[i];
+            const App::GlanceEntryRef &stored = mGlance[i].stored();
+
+            App::GlanceInputs in;
+            in.requested     = mGlancesOpen;
+            in.alive         = a.state != MockGlanceApp::State::Off;
+            in.glanceRunning = a.state == MockGlanceApp::State::Running;
+            in.updates       = a.updates;
+            in.hasData       = stored && stored->count() > 0;
+            in.msSinceStart  = (mGlanceTick - a.startTick) * skMsPerTick;
+            in.hasCache      = static_cast<bool>(mGlanceCache[i]);
+
+            switch (App::SelectGlance(in)) {
+                case App::GlanceSource::kLive:
+                    mGlanceCache[i] = stored;
+                    v.push(stored);
+                    break;
+                case App::GlanceSource::kCached:
+                    v.push(mGlanceCache[i]);
+                    break;
+                case App::GlanceSource::kPlaceholder:
+                    v.push(glanceName(i));
+                    break;
+                case App::GlanceSource::kOmit:
+                    break;
+            }
+        }
+
+        B2GEvent::UserAppGlanceList rsp{};
+        rsp.list = v.publish();
+        sendToGui(rsp);
+    }
 
     Backend()
     {
@@ -543,8 +792,10 @@ private:
         for (uint32_t i = 0; i < skGlancesCount; ++i) {
             char tmpName[App::kNameLen]{};
             snprintf(tmpName, App::kNameLen, "glance_%u", i);
-            mGlance[i].createGlance(tmpName);
+            mGlance[i].createGlance(tmpName, 100 + i);
         }
+        // As the kernel does right after its app scan, ahead of Booted.
+        sendGlancesAtRest();
 
         // Daily health
         sendToGui(B2GEvent::DailyHealth {mSteps, mFloors, mActivityMinutes, mRestingHeartRate, mAverageHeartRate});
@@ -794,17 +1045,29 @@ private:
     public:
         GlanceProvider(){}
 
-        App::GlanceData getData() {
-            App::GlanceData d{};
-            d.count = static_cast<uint8_t>(mUI.size());
-            for (uint8_t i = 0; i < d.count; i++) {
-                d.ctrls[i] = mUI.data()[i];
+        // What the kernel holds: a copy taken when the app last sent.
+        // As the kernel stores an update: a copy, icons included.
+        void store()
+        {
+            App::GlanceEntryRef d = App::MakeGlanceEntry(mAltName, mPid, mUI.data(),
+                    static_cast<uint32_t>(mUI.size()),
+                    mStored ? mStored->pixels() : App::GlancePixelsRef());
+            if (d) {
+                mStored = std::move(d);
             }
-            snprintf(d.altname, sizeof(d.altname), "%s", mAltName);
-
-            return d;
         }
-        
+        void clearStored() { mStored.reset(); }
+        const char *name() const { return mAltName; }
+        uint32_t pid() const { return mPid; }
+        const App::GlanceEntryRef &stored() const { return mStored; }
+
+        // What a stock glance shows before its sensor value arrives.
+        void setPlaceholder()
+        {
+            mTextTime.setText("---");
+            mTextTemperature.setText("---");
+        }
+
         void glanceUpdate()
         {
             mTemperature += 0.1f;
@@ -822,8 +1085,9 @@ private:
         }
 
 
-        void createGlance(const char* name)
+        void createGlance(const char* name, uint32_t pid)
         {
+            mPid = pid;
             GlanceProvider& data = *this;
             snprintf(data.mAltName, sizeof(data.mAltName), "%s", name);
 
@@ -880,10 +1144,12 @@ private:
 
     private:
         char mAltName[App::kNameLen]{};
+        uint32_t mPid = 0;
         SDK::Glance::Form mUI{ 240, 60 };
         SDK::Glance::ControlText mTextTime;
         SDK::Glance::ControlText mTextTemperature;
         float                    mTemperature;
+        App::GlanceEntryRef      mStored;
     };
 
     GlanceProvider mGlance[skGlancesCount];

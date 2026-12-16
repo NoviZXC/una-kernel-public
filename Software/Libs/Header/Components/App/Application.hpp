@@ -72,20 +72,11 @@ struct Info {
  * @brief   A glance app's state, read in one go for building a glance list.
  */
 struct GlanceSnapshot {
-    App::GlanceData data;          ///< what it last sent (may be from an earlier visit)
+    App::GlanceEntryRef data;      ///< what it last sent (may be from an earlier visit); a pointer, not a copy
     bool alive = false;            ///< service running, or a request still pending
     bool glanceRunning = false;    ///< in glance mode
     uint32_t updates = 0;          ///< updates sent since its glance started
     uint32_t startMs = 0;          ///< when its glance started
-};
-
-class IGlance {
-public:
-    virtual ~IGlance() = default;
-
-    virtual App::GlanceData glanceGetInfo() = 0;
-    virtual void glanceUpdate()  = 0;
-    virtual void glanceClose()   = 0;
 };
 
 /// Sanitized content of the home-screen widget an app pushes via
@@ -294,7 +285,6 @@ public:
     bool isIdle() const;
 
     App::Capabilities getCapabilities();
-    App::GlanceData getGlanceData();
 
     /// The glance's state for a list. The update count is read before the
     /// data, so a count that says it has sent something always comes with
@@ -348,7 +338,10 @@ protected:
     AppSurface &mSurface;
 
     App::Capabilities mCapabilities;
-    App::GlanceData mGlanceData;
+
+    /// What the glance last sent, shared with every list and cache that has
+    /// it. Replaced (never changed) on the app thread under mMutex.
+    App::GlanceEntryRef mGlanceEntry;
 
 
     /// Indicates that the app is initialized
@@ -488,7 +481,6 @@ public:
     uint32_t getGuiPID() const {return mInfo.guiPID;}
     const char* getName() const {return mInfo.name;}
     App::Capabilities getCapabilities();
-    App::GlanceData getGlanceData();
 
     /// The glance's state for a list; an empty one when there is no instance.
     GlanceSnapshot getGlanceSnapshot();
@@ -621,9 +613,14 @@ private:
     bool mGlanceRequested = false;
 
     /// What the glance showed last, for its next visit: kept here rather than
-    /// in the instance, which goes when the app exits. Backend thread only:
-    /// it is read and written while a glance list is built.
-    App::CachedGlance mLastGlance;
+    /// in the instance, which goes when the app exits. The same entry the
+    /// app sent, shared, not a copy. Backend thread only: it is read and
+    /// written while a glance list is built.
+    App::GlanceEntryRef mLastGlance;
+
+    /// The glance by its name alone, for a list while it has nothing to
+    /// show. Made the first time it is needed and kept. Backend thread only.
+    App::GlanceEntryRef mGlanceName;
 
     ActivityFileRegistry mActivityFileRegistry;
     char mActivityFilePrefix[FS::FileSystem::skMaxPathLen];

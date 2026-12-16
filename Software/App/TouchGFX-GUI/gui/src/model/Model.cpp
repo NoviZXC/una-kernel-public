@@ -1887,7 +1887,7 @@ void Model::onDataEvent(const B2GEvent::UserAppCapabilities &evt)
 
 void Model::onDataEvent(const B2GEvent::UserAppGlanceList &evt)
 {
-    LOG_DEBUG("UserAppGlanceList [len = %u]\n", evt.list->size());
+    LOG_DEBUG("UserAppGlanceList [len = %u]\n", static_cast<unsigned>(evt.list ? evt.list->size() : 0));
     mLastGlanceList = evt.list;
     modelListener->onAppGlanceList(evt.list);
 }

@@ -242,7 +242,7 @@ public:
      *          kernel's own copy of the pixels, which the list keeps alive.
      * @retval  The list, or null before the first visit.
      */
-    std::shared_ptr<std::vector<App::GlanceData>> getLastGlanceList() const { return mLastGlanceList; }
+    App::GlanceListRef getLastGlanceList() const { return mLastGlanceList; }
     bool appResume();
     void appPause();
     void appStopAll();
@@ -445,7 +445,7 @@ protected:
     bool mClockPickerDate = false;
 
     /// See getLastGlanceList().
-    std::shared_ptr<std::vector<App::GlanceData>> mLastGlanceList;
+    App::GlanceListRef mLastGlanceList;
 
     /// The day the sleep window editor edits (see setSleepEditDay).
     uint8_t mSleepEditDay = 0;

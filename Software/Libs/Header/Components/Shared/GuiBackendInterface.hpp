@@ -22,6 +22,7 @@
 #include "WatchSettings.hpp"
 #include "WatchSettingsLocal.hpp"
 #include "AppTypes.hpp"
+#include "GlanceEntry.hpp"
 #include "../App/IconPool.hpp"
 #include "BleChannelsFCC.hpp"
 #include "IBuzzer.hpp"
@@ -38,6 +39,7 @@
 #include "../../../../Libs/Header/Components/Shared/WatchSettings.hpp"
 #include "../../../../Libs/Header/Components/Shared/WatchSettingsLocal.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppTypes.hpp"
+#include "../../../../Libs/Header/Components/Shared/GlanceEntry.hpp"
 #include "../../../../Libs/Header/Components/App/IconPool.hpp"
 #include "../../../../Libs/Header/Components/Shared/BleChannelsFCC.hpp"
 #include "../../../../Libs/Header/Components/Shared/SystemError.hpp"
@@ -525,7 +527,8 @@ struct UserAppCapabilities {
 
 // Notify GUI about the glances data of the apps
 struct UserAppGlanceList {
-    std::shared_ptr<std::vector<App::GlanceData>> list;
+    /// Null: no glances (or none could be listed).
+    App::GlanceListRef list;
     /// Sent while the Glances screen is closed, for the GUI to keep, rather
     /// than one of a visit's lists: it does not count as the list in flight.
     bool atRest = false;

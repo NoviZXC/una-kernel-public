@@ -19,10 +19,10 @@ public:
     uint32_t getSelectedGlance();
 
     void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum);
-    void updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list);
+    void updAppList(const App::GlanceListRef &list);
 
     /// The list kept from the last visit, drawn as the screen opens.
-    void showKeptList(const std::shared_ptr<std::vector<App::GlanceData>> &list);
+    void showKeptList(const App::GlanceListRef &list);
 protected:
     virtual void handleKeyEvent(uint8_t key) override;
 

@@ -1240,16 +1240,32 @@ void Backend::sendGlanceList(const char *reason)
     // this list or asks for the next one.
     mGlanceList.beginBuild();
 
-    B2GEvent::UserAppGlanceList rsp {};
-    rsp.list = std::make_shared<std::vector<App::GlanceData>>(appmgr.getGlancesData());
+    // One pointer per glance asked to start, taken without throwing; the
+    // entries themselves are shared, not copied.
+    App::GlanceList::Builder list(appmgr.glanceListCapacity(false));
+    if (!list.ok()) {
+        // Nothing in flight: the GUI keeps the list it has, and the next
+        // report or ask tries again.
+        mGlanceList.postFailed();
+        LOG_WARNING("Glance list (%s) not sent: no memory for it (%lu bytes)\n", reason,
+                    static_cast<unsigned long>(App::GlanceList::BlockBytes(appmgr.glanceListCapacity(false))));
+        return;
+    }
+    const uint32_t leftOut = appmgr.getGlancesData(list);
+    sortGlances(list);
 
-    sortGlances(*rsp.list);
+    B2GEvent::UserAppGlanceList rsp {};
+    rsp.list = list.publish();
 
     if (!sendEventToGui(rsp)) {
         // Nothing in flight after all. What this list held is shown by the
         // next report or the GUI's next ask.
         mGlanceList.postFailed();
         LOG_DEBUG("Glance list (%s) dropped: GUI queue full\n", reason);
+    }
+    if (leftOut > 0) {
+        LOG_WARNING("Glance list (%s): %lu glance(s) left out, no memory for their names\n", reason,
+                    static_cast<unsigned long>(leftOut));
     }
 }
 
@@ -1261,14 +1277,28 @@ void Backend::sendGlancesAtRest(const char *reason)
 {
     App::Manager& appmgr = App::Manager::GetInstance();
 
+    App::GlanceList::Builder list(appmgr.glanceListCapacity(true));
+    if (!list.ok()) {
+        // The first visit then opens on Notifications alone, and the rows
+        // arrive with the visit's first list.
+        LOG_WARNING("Glance list at rest (%s) not sent: no memory for it (%lu bytes)\n", reason,
+                    static_cast<unsigned long>(App::GlanceList::BlockBytes(appmgr.glanceListCapacity(true))));
+        return;
+    }
+    const uint32_t leftOut = appmgr.getGlancesAtRest(list);
+    sortGlances(list);
+
     B2GEvent::UserAppGlanceList rsp {};
     rsp.atRest = true;
-    rsp.list = std::make_shared<std::vector<App::GlanceData>>(appmgr.getGlancesAtRest());
-    sortGlances(*rsp.list);
+    rsp.list = list.publish();
 
+    if (leftOut > 0) {
+        LOG_WARNING("Glance list at rest (%s): %lu glance(s) left out, no memory for their names\n", reason,
+                    static_cast<unsigned long>(leftOut));
+    }
     if (!sendEventToGui(rsp)) {
-        // The first visit then opens as it did before this list existed:
-        // rows from the kernel's first list of the visit.
+        // The first visit then opens on Notifications alone, and the rows
+        // arrive with the visit's first list.
         LOG_WARNING("Glance list at rest (%s) dropped: GUI queue full\n", reason);
     }
 }
@@ -2096,26 +2126,13 @@ void Backend::sendAccessoryConfig()
     sendEventToGui(out);
 }
 
-void Backend::sortGlances(std::vector<App::GlanceData>& list) const
+// Sorts the pointers, 4 bytes each, not the entries.
+void Backend::sortGlances(App::GlanceList::Builder& list) const
 {
-#if 0
-    LOG_INFO("before\n");
-    for (const auto& g : list) {
-        LOG_INFO("glance name : %s\n", g.altname);
-    }
-#endif
-
     App::Sorter sorter(mSettings.glances);
-    sorter.sort(list, [](const App::GlanceData& g) -> std::string_view {
-        return std::string_view{g.altname};
+    sorter.sort(list.begin(), list.end(), [](const App::GlanceEntryRef& g) -> std::string_view {
+        return std::string_view{g->name()};
     });
-
-#if 0
-    LOG_INFO("after\n");
-    for (const auto& g : list) {
-        LOG_INFO("glance name : %s\n", g.altname);
-    }
-#endif
 }
 
 void Backend::sortAppsByType(App::Type type, std::vector<App::Item>& apps)

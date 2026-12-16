@@ -5,10 +5,6 @@
 #include <algorithm>
 #include <cstring>
 
-namespace {
-const std::vector<App::GlanceData> kNoGlances;
-}
-
 MenuGlances::MenuGlances()
 {
 
@@ -42,7 +38,7 @@ void MenuGlances::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32
     update();
 }
 
-void MenuGlances::updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void MenuGlances::updAppList(const App::GlanceListRef &list)
 {
     // Not in the middle of a scroll: changing the rows under a moving wheel
     // would land it somewhere the user did not ask for. The newest list waits
@@ -63,28 +59,35 @@ void MenuGlances::applyPendingList()
         return;
     }
     mHasPendingList = false;
-    const std::shared_ptr<std::vector<App::GlanceData>> list = std::move(mPendingList);
+    const App::GlanceListRef list = std::move(mPendingList);
     applyList(list);
 }
 
-void MenuGlances::applyList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void MenuGlances::applyList(const App::GlanceListRef &list)
 {
-    const std::vector<App::GlanceData> &items = list ? *list : kNoGlances;
-
     // What is on screen now, by identity, before the rows change under it.
     const int16_t oldRow = wheel.getSelectedItem();
     const uint32_t shownId = getSelectedGlance();
     const int16_t oldCount = wheel.getNumberOfItems();
 
-    reconcileGlanceControls(items);
+    if (!reconcileGlanceControls(list.get())) {
+        // No memory for the rows: the screen keeps the list it shows, and
+        // the next list tries again.
+        LOG_WARNING("Glance list of %u not shown: no memory for its rows\n",
+                    static_cast<unsigned>(App::GlanceListOrder::Count(list.get())));
+        return;
+    }
     mList = list;
+    const App::GlanceList *items = mList.get();
 
     // While no centre item holds a control (reconcileGlanceControls() emptied
     // them): this deletes the controls an app no longer sends, and the wheel
     // fills its centre items again as soon as it moves or changes length.
-    updateGlanceControls(list);
+    if (items != nullptr) {
+        updateGlanceControls(*items);
+    }
 
-    const int16_t count = static_cast<int16_t>(Id::COUNT + items.size());
+    const int16_t count = static_cast<int16_t>(Id::COUNT + App::GlanceListOrder::Count(items));
     if (count != oldCount) {
         // Circular first: setNumberOfItems() moves a wheel that is not.
         wheel.setCircular(count >= 2);
@@ -112,7 +115,7 @@ void MenuGlances::applyList(const std::shared_ptr<std::vector<App::GlanceData>> 
 
 void MenuGlances::selectGlance(uint32_t id)
 {
-    const int16_t row = App::GlanceListOrder::FindRow(mList ? *mList : kNoGlances, id);
+    const int16_t row = App::GlanceListOrder::FindRow(mList.get(), id);
     if (row < 0) {
         // Not listed yet: taken up by the first list that has it.
         mWantedId = id;
@@ -128,7 +131,7 @@ void MenuGlances::selectGlance(uint32_t id)
 
 uint32_t MenuGlances::getSelectedGlance()
 {
-    return App::GlanceListOrder::IdAtRow(mList ? *mList : kNoGlances, wheel.getSelectedItem());
+    return App::GlanceListOrder::IdAtRow(mList.get(), wheel.getSelectedItem());
 }
 
 uint32_t MenuGlances::getGlanceToRemember()
@@ -219,7 +222,7 @@ void MenuGlances::wheelUpdateItem(MenuGlancesItem &item, int16_t itemIndex)
         return;
     }
 
-    DrawableGlanceData& glance = mWidgetsPool.at(itemIndex);
+    DrawableGlanceData& glance = mWidgetsPool[itemIndex];
     item.setName(glance.altname);
 
 }
@@ -293,8 +296,26 @@ void MenuGlances::clearGlanceControls()
     mWidgetsPool.clear();
 }
 
-void MenuGlances::reconcileGlanceControls(const std::vector<App::GlanceData> &list)
+bool MenuGlances::reconcileGlanceControls(const App::GlanceList *list)
 {
+    const size_t n = App::GlanceListOrder::Count(list);
+
+    // Rows in the new list's order. A row whose app is still listed keeps its
+    // drawables, so a list that only adds or drops one glance rebuilds none
+    // of the others. Every entry gets a row, an empty one included: the
+    // kernel lists a glance by name alone while its app starts. Controls are
+    // made or brought up to date afterwards, by updateGlanceControls().
+    // Both arrays are taken before anything changes, so a list there is no
+    // memory for leaves the rows as they were.
+    App::NothrowVec<DrawableGlanceData> rows;
+    App::NothrowVec<uint8_t> taken;
+    if (!rows.reserve(n) || !taken.reserve(mWidgetsPool.size())) {
+        return false;
+    }
+    for (size_t j = 0; j < mWidgetsPool.size(); ++j) {
+        taken.push_back(0);     // within the room reserved: cannot fail
+    }
+
     // Nothing may still show a drawable that is about to go; update() puts
     // back the ones that stay.
     for (int i = 0; i < wheelSelectedListItems.getNumberOfDrawables(); ++i) {
@@ -305,33 +326,24 @@ void MenuGlances::reconcileGlanceControls(const std::vector<App::GlanceData> &li
         }
     }
 
-    const auto sameApp = [](const DrawableGlanceData &row, const App::GlanceData &g) {
-        return (row.pid != 0 || g.pid != 0) ? row.pid == g.pid
-                                            : std::strncmp(row.altname, g.altname, sizeof(row.altname)) == 0;
+    const auto sameApp = [](const DrawableGlanceData &row, const App::GlanceEntry &g) {
+        return (row.pid != 0 || g.pid() != 0) ? row.pid == g.pid()
+                                              : std::strncmp(row.altname, g.name(), sizeof(row.altname)) == 0;
     };
 
-    // Rows in the new list's order. A row whose app is still listed keeps its
-    // drawables, so a list that only adds or drops one glance rebuilds none
-    // of the others. Every entry gets a row, an empty one included: the
-    // kernel lists a glance by name alone while its app starts on the first
-    // visit after boot. Controls are made or brought up to date afterwards,
-    // by updateGlanceControls().
-    std::vector<DrawableGlanceData> rows;
-    rows.reserve(list.size());
-    std::vector<bool> taken(mWidgetsPool.size(), false);
-    for (const App::GlanceData &g : list) {
+    for (size_t i = 0; i < n; ++i) {
+        const App::GlanceEntry &g = (*list)[i];
         size_t j = 0;
         while (j < mWidgetsPool.size() && (taken[j] || !sameApp(mWidgetsPool[j], g))) {
             ++j;
         }
         if (j < mWidgetsPool.size()) {
-            taken[j] = true;
-            rows.push_back(std::move(mWidgetsPool[j]));
-            mWidgetsPool[j].controlMap.clear();
+            taken[j] = 1;
+            rows.emplace_back(std::move(mWidgetsPool[j]));
         } else {
-            DrawableGlanceData &row = rows.emplace_back();
-            row.pid = g.pid;
-            snprintf(row.altname, sizeof(row.altname), "%s", g.altname);
+            DrawableGlanceData *row = rows.emplace_back();
+            row->pid = g.pid();
+            snprintf(row->altname, sizeof(row->altname), "%s", g.name());
         }
     }
 
@@ -346,52 +358,75 @@ void MenuGlances::reconcileGlanceControls(const std::vector<App::GlanceData> &li
         }
     }
     mWidgetsPool = std::move(rows);
+    return true;
 }
 
-void MenuGlances::updateGlanceControls(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void MenuGlances::updateGlanceControls(const App::GlanceList &list)
 {
-    if (!list || mWidgetsPool.size() != list->size()) {
+    if (mWidgetsPool.size() != list.size()) {
         return;
     }
 
-    for (size_t i = 0; i < list->size(); i++) {
-        const auto& ctrls = (*list)[i];
+    for (size_t i = 0; i < list.size(); i++) {
+        const App::GlanceEntryRef &entry = list.ref(i);
+        const App::GlanceEntry &ctrls = *entry;
         DrawableGlanceData &existGlance = mWidgetsPool[i];
 
-        for (uint8_t c = 0; c < ctrls.count; c++) {
-            
+        for (uint8_t c = 0; c < ctrls.count(); c++) {
+            const GlanceControl_t &ctrl = ctrls.ctrl(c);
             auto it = std::find_if(existGlance.controlMap.begin(), existGlance.controlMap.end(),
                 [&](const DrawableGlanceData::ControlMapItem& item) {
-                    return item.id == ctrls.ctrls[c].id;
+                    return item.id == ctrl.id;
                 });
 
-            if (it != existGlance.controlMap.end()) {
-                DrawableGlanceData::ControlMapItem& item = *it;
-                //LOG_DEBUG("upd control: %s, id=%d, 0x%08X\n", existGlance.altname, item.id, item.d);
-
-                update(ctrls.ctrls[c], item.d);
+            if (it != existGlance.controlMap.end() && it->type != ctrl.type) {
+                // The same id, now another kind of control: its drawable is
+                // of the wrong class for it, so it is made again. No centre
+                // item holds it here (applyList() emptied them).
+                Drawable* drawable = create(ctrl, entry);
+                if (drawable == nullptr) {
+                    LOG_WARNING("Glance %s: a control left out, no memory\n", existGlance.altname);
+                    delete it->d;
+                    existGlance.controlMap.erase(it);
+                    continue;
+                }
+                delete it->d;
+                it->d = drawable;
+                it->type = ctrl.type;
+                // As for every control made: update() also applies its
+                // visibility.
+                update(ctrl, drawable, entry);
+            } else if (it != existGlance.controlMap.end()) {
+                update(ctrl, it->d, entry);
             } else {
                 // A control this row has not had yet: a glance listed by name
                 // alone while its app started gets its controls here, when it
                 // first reports, in a list the same length as the last.
-                Drawable* drawable = create(ctrls.ctrls[c]);
+                Drawable* drawable = create(ctrl, entry);
                 if (drawable) {
                     DrawableGlanceData::ControlMapItem item{};
-                    item.id = ctrls.ctrls[c].id;
+                    item.id = ctrl.id;
                     item.d = drawable;
-                    existGlance.controlMap.push_back(item);
+                    item.type = ctrl.type;
+                    if (!existGlance.controlMap.push_back(item)) {
+                        // No room to keep it: shown without this control.
+                        delete drawable;
+                        LOG_WARNING("Glance %s: a control left out, no memory\n", existGlance.altname);
+                        continue;
+                    }
 
-                    // Straight away, as for every control made: the text and
-                    // box constructors take their size in the wrong order,
-                    // and update() is what puts it right.
-                    update(ctrls.ctrls[c], drawable);
+                    // As for every control made: update() also applies its
+                    // visibility.
+                    update(ctrl, drawable, entry);
+                } else {
+                    LOG_WARNING("Glance %s: a control left out, no memory\n", existGlance.altname);
                 }
             }
         }
         // Controls the app no longer sends.
         for (auto it = existGlance.controlMap.begin(); it != existGlance.controlMap.end();) {
             const uint32_t id = it->id;
-            const bool sent = std::any_of(ctrls.ctrls, ctrls.ctrls + ctrls.count,
+            const bool sent = std::any_of(ctrls.ctrls(), ctrls.ctrls() + ctrls.count(),
                 [id](const GlanceControl_t &c) { return c.id == id; });
             if (sent) {
                 ++it;
@@ -403,7 +438,7 @@ void MenuGlances::updateGlanceControls(const std::shared_ptr<std::vector<App::Gl
     }
 }
 
-Drawable* MenuGlances::create(const GlanceControl_t& ctrl)
+Drawable* MenuGlances::create(const GlanceControl_t& ctrl, const App::GlanceEntryRef& entry)
 {
     switch (ctrl.type) {
     case GlanceType_t::GLANCE_TYPE_TEXT:
@@ -423,7 +458,8 @@ Drawable* MenuGlances::create(const GlanceControl_t& ctrl)
                                              ctrl.payload.image.pos.y, 
                                              ctrl.payload.image.size.w, 
                                              ctrl.payload.image.size.h, 
-                                             ctrl.payload.image.buff);
+                                             ctrl.payload.image.buff,
+                                             entry);
         return w;
     } break;
     case GlanceType_t::GLANCE_TYPE_RECT:
@@ -452,7 +488,7 @@ Drawable* MenuGlances::create(const GlanceControl_t& ctrl)
     return nullptr;
 }
 
-void MenuGlances::update(const GlanceControl_t& ctrl, Drawable* d)
+void MenuGlances::update(const GlanceControl_t& ctrl, Drawable* d, const App::GlanceEntryRef& entry)
 {
     switch (ctrl.type) {
 
@@ -481,8 +517,11 @@ void MenuGlances::update(const GlanceControl_t& ctrl, Drawable* d)
                      ctrl.payload.image.pos.y,
                      ctrl.payload.image.size.w,
                      ctrl.payload.image.size.h,
-                     ctrl.payload.image.buff);
+                     ctrl.payload.image.buff,
+                     entry);
         } else {
+            // The same shared pixels, in a newer entry: hold that one.
+            w.setOwner(entry);
             w.setXY(ctrl.payload.image.pos.x, ctrl.payload.image.pos.y);
             w.invalidate();
         }

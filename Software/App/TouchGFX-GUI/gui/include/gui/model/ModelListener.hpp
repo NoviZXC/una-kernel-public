@@ -157,7 +157,7 @@ public:
     /// The icons asked for by the last appRequestIconWindow(), in that order.
     virtual void onAppIcons(App::Type type, const App::IconRef *icons, uint8_t count) { }
     virtual void onAppStop() { }
-    virtual void onAppGlanceList(const std::shared_ptr<std::vector<App::GlanceData>> &list) { }
+    virtual void onAppGlanceList(const App::GlanceListRef &list) { }
    
 
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) { }

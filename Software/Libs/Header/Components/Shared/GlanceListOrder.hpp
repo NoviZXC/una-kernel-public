@@ -8,10 +8,10 @@
 #ifndef GLANCE_LIST_ORDER_HPP
 #define GLANCE_LIST_ORDER_HPP
 
+#include <cstddef>
 #include <cstdint>
-#include <vector>
 
-#include "AppTypes.hpp"
+#include "GlanceEntry.hpp"
 
 namespace App {
 namespace GlanceListOrder {
@@ -20,15 +20,22 @@ namespace GlanceListOrder {
 /// own and has no app. No glance app has PID 0.
 constexpr uint32_t kNotifications = 0;
 
+/// The glances in @p list: none for a null list.
+inline size_t Count(const GlanceList *list)
+{
+    return list != nullptr ? list->size() : 0;
+}
+
 /// The wheel row of the item with identity @p id: 0 for Notifications, glance
-/// i of @p list at row i + 1. -1 if it is not in the list.
-inline int16_t FindRow(const std::vector<GlanceData> &list, uint32_t id)
+/// i of @p list at row i + 1. -1 if it is not in the list. A null list has
+/// no glances.
+inline int16_t FindRow(const GlanceList *list, uint32_t id)
 {
     if (id == kNotifications) {
         return 0;
     }
-    for (size_t i = 0; i < list.size(); ++i) {
-        if (list[i].pid == id) {
+    for (size_t i = 0; i < Count(list); ++i) {
+        if ((*list)[i].pid() == id) {
             return static_cast<int16_t>(i + 1);
         }
     }
@@ -45,13 +52,13 @@ inline int16_t FindRow(const std::vector<GlanceData> &list, uint32_t id)
  * @param   id: the identity of the item shown until now.
  * @param   oldRow: the row it was on.
  */
-inline int16_t KeepRow(const std::vector<GlanceData> &list, uint32_t id, int16_t oldRow)
+inline int16_t KeepRow(const GlanceList *list, uint32_t id, int16_t oldRow)
 {
     const int16_t row = FindRow(list, id);
     if (row >= 0) {
         return row;
     }
-    const int16_t last = static_cast<int16_t>(list.size());   // rows are 0..size
+    const int16_t last = static_cast<int16_t>(Count(list));   // rows are 0..size
     if (oldRow < 0) {
         return 0;
     }
@@ -59,12 +66,12 @@ inline int16_t KeepRow(const std::vector<GlanceData> &list, uint32_t id, int16_t
 }
 
 /// The identity of the item on wheel row @p row of @p list.
-inline uint32_t IdAtRow(const std::vector<GlanceData> &list, int16_t row)
+inline uint32_t IdAtRow(const GlanceList *list, int16_t row)
 {
-    if (row <= 0 || static_cast<size_t>(row) > list.size()) {
+    if (row <= 0 || static_cast<size_t>(row) > Count(list)) {
         return kNotifications;
     }
-    return list[static_cast<size_t>(row) - 1].pid;
+    return (*list)[static_cast<size_t>(row) - 1].pid();
 }
 
 } // namespace GlanceListOrder

@@ -27,12 +27,12 @@ uint32_t GlancesView::getSelectedGlance()
     return menu.getGlanceToRemember();
 }
 
-void GlancesView::updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void GlancesView::updAppList(const App::GlanceListRef &list)
 {
     menu.updAppList(list);
 }
 
-void GlancesView::showKeptList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void GlancesView::showKeptList(const App::GlanceListRef &list)
 {
     menu.updAppList(list);
 }

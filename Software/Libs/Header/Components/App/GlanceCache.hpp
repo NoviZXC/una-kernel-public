@@ -1,7 +1,7 @@
 /**
  ******************************************************************************
  * @file    GlanceCache.hpp
- * @brief   Kernel-owned copies of glance data that outlive the glance app
+ * @brief   Building a glance's entry from what its app sent
  ******************************************************************************
  */
 
@@ -9,190 +9,165 @@
 #define APP_GLANCE_CACHE_HPP
 
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
-#include <memory>
-#include <new>
-#include <vector>
 
 // Relative to this file: the simulator's include paths do not reach Shared/.
-#include "../Shared/AppTypes.hpp"
+#include "../Shared/GlanceEntry.hpp"
 
 namespace App {
-
-/**
- * @brief   Copies of the pixels a glance's image controls show.
- *
- * @details
- * A glance app's icons are arrays in its own memory, and the controls it
- * sends only point at them. Every stock glance exits when the Glances screen
- * closes, after which those pointers lead to whatever was loaded there next.
- * The GUI copies the pixels when it draws, so that was only ever a risk for a
- * list that outlived the app; keeping the last values for the next visit makes
- * every list do that. So the kernel copies the pixels when the app sends them,
- * on the app thread, the one moment the app is certain to be loaded (it is
- * waiting for the send to complete, and only that same thread unloads it).
- *
- * Immutable once built: lists, the GUI and the cache share one by shared_ptr,
- * and an update that changes any image builds a new one rather than touching
- * this one.
- */
-struct GlancePixels {
-    struct Image {
-        uint32_t ctrlId = 0;
-        uint16_t w = 0;
-        uint16_t h = 0;
-        std::unique_ptr<uint8_t[]> bytes;
-    };
-
-    std::vector<Image> images;
-
-    const Image *find(uint32_t ctrlId) const
-    {
-        for (const Image &img : images) {
-            if (img.ctrlId == ctrlId) {
-                return &img;
-            }
-        }
-        return nullptr;
-    }
-};
 
 /// The largest image a glance can hold: its whole 240 x 60 area, one byte a
 /// pixel (ABGR2222). Anything claiming more is not an image this screen can
 /// show, and copying it would read past whatever the app pointed at.
 constexpr uint32_t kGlanceImageMaxBytes = 240U * 60U;
 
-/**
- * @brief   Take copies of every image @p data points at, and point it at them.
- * @details Reuses @p previous when every image is byte for byte what it holds,
- *          which for a glance whose icon does not change is every update after
- *          the first. An image with no pixels, or larger than the glance's
- *          area, or that cannot be allocated, is dropped from @p data rather
- *          than left pointing into the app.
- *          Reads the memory the image controls point at, so it must run while
- *          the app that sent them is loaded.
- * @param   data: a glance as the app sent it; on return, self-contained.
- * @param   previous: the pixels of this app's last update, or null.
- */
-inline void CopyGlanceImages(GlanceData &data, const std::shared_ptr<const GlancePixels> &previous)
+/// What MakeGlanceEntry() had to give up, for the caller to log.
+struct GlanceBuildReport {
+    bool entryFailed = false;     ///< no entry: the heap could not give one
+    bool imagesFailed = false;    ///< made without its images: no room for them
+    uint8_t imagesDropped = 0;    ///< images with no pixels or too large
+    bool pixelsShared = false;    ///< the images are the last update's, shared
+};
+
+namespace detail {
+
+inline bool GlanceImageUsable(const GlanceControl_t &c)
 {
-    // Drop what cannot be copied, keeping the order of the rest.
+    const uint32_t bytes = static_cast<uint32_t>(c.payload.image.size.w) * c.payload.image.size.h;
+    return c.payload.image.buff != nullptr && bytes != 0 && bytes <= kGlanceImageMaxBytes;
+}
+
+inline size_t GlanceImageBytes(const GlanceControl_t &c)
+{
+    return static_cast<size_t>(c.payload.image.size.w) * c.payload.image.size.h;
+}
+
+} // namespace detail
+
+/**
+ * @brief   Make a glance's entry from the controls its app sent.
+ * @details Takes at most kGlanceControlsMax controls, and only those it can
+ *          keep: an image with no pixels, or larger than the glance's area,
+ *          is dropped rather than left pointing into the app. The images are
+ *          copied, because the app's own are in its memory, gone once it
+ *          exits, and an entry outlives it (the GUI's kept list, the kernel's
+ *          cache): unless every image is byte for byte one in @p previous,
+ *          which for a glance whose icon does not change is every update
+ *          after the first, and then @p previous is shared.
+ *
+ *          Reads the memory the image controls point at, so it must run
+ *          while the app that sent them is loaded.
+ *
+ *          Never throws. If the images cannot be copied the entry is made
+ *          without them; if the entry cannot be made it returns null, and
+ *          the caller keeps what it had.
+ * @param   previous: the pixels of this glance's last entry, or null.
+ */
+inline GlanceEntryRef MakeGlanceEntry(const char *name, uint32_t pid,
+                                      const GlanceControl_t *ctrls, uint32_t n,
+                                      const GlancePixelsRef &previous,
+                                      GlanceBuildReport *report = nullptr)
+{
+    GlanceBuildReport r;
+    if (n > kGlanceControlsMax) {
+        n = kGlanceControlsMax;
+    }
+
+    // Which controls to keep, and what their images need.
+    bool keep[kGlanceControlsMax] = {};
     uint8_t kept = 0;
-    uint32_t images = 0;
-    for (uint8_t i = 0; i < data.count; ++i) {
-        const GlanceControl_t &c = data.ctrls[i];
+    uint8_t images = 0;
+    size_t pixelBytes = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        const GlanceControl_t &c = ctrls[i];
         if (c.type == GLANCE_TYPE_IMAGE) {
-            const uint32_t bytes = static_cast<uint32_t>(c.payload.image.size.w) *
-                                   c.payload.image.size.h;
-            if (c.payload.image.buff == nullptr || bytes == 0 || bytes > kGlanceImageMaxBytes) {
+            if (!detail::GlanceImageUsable(c)) {
+                r.imagesDropped++;
                 continue;
             }
-            ++images;
+            images++;
+            pixelBytes += GlanceAlignUp(detail::GlanceImageBytes(c), 8);
         }
-        if (kept != i) {
-            data.ctrls[kept] = c;
-        }
-        ++kept;
-    }
-    data.count = kept;
-    data.pixels.reset();
-
-    if (images == 0) {
-        return;
+        keep[i] = true;
+        kept++;
     }
 
     // The same images as last time, byte for byte: share those copies.
-    bool same = previous != nullptr && previous->images.size() == images;
-    for (uint8_t i = 0; same && i < data.count; ++i) {
-        const GlanceControl_t &c = data.ctrls[i];
-        if (c.type != GLANCE_TYPE_IMAGE) {
+    GlancePixelsRef pixels;
+    if (images > 0) {
+        bool same = previous && previous->count() == images;
+        for (uint32_t i = 0; same && i < n; ++i) {
+            const GlanceControl_t &c = ctrls[i];
+            if (!keep[i] || c.type != GLANCE_TYPE_IMAGE) {
+                continue;
+            }
+            const GlancePixels::Image *img = previous->find(c.id);
+            same = img != nullptr && img->w == c.payload.image.size.w &&
+                   img->h == c.payload.image.size.h &&
+                   std::memcmp(previous->bytes(*img), c.payload.image.buff, detail::GlanceImageBytes(c)) == 0;
+        }
+
+        if (same) {
+            pixels = previous;
+            r.pixelsShared = true;
+        } else if (GlancePixels *fresh = GlancePixels::create(images, pixelBytes)) {
+            GlancePixels::Image *table = fresh->tableForFill();
+            size_t offset = GlancePixels::PixelsOffset(images);
+            uint8_t k = 0;
+            for (uint32_t i = 0; i < n; ++i) {
+                const GlanceControl_t &c = ctrls[i];
+                if (!keep[i] || c.type != GLANCE_TYPE_IMAGE) {
+                    continue;
+                }
+                GlancePixels::Image &img = table[k++];
+                img.ctrlId = c.id;
+                img.w = c.payload.image.size.w;
+                img.h = c.payload.image.size.h;
+                img.offset = static_cast<uint32_t>(offset);
+                std::memcpy(fresh->bytesForFill(img), c.payload.image.buff, detail::GlanceImageBytes(c));
+                offset += GlanceAlignUp(detail::GlanceImageBytes(c), 8);
+            }
+            pixels = GlancePixelsRef::adopt(fresh);
+        } else {
+            // No room for the images: the glance without them.
+            r.imagesFailed = true;
+            for (uint32_t i = 0; i < n; ++i) {
+                if (keep[i] && ctrls[i].type == GLANCE_TYPE_IMAGE) {
+                    keep[i] = false;
+                    kept--;
+                }
+            }
+        }
+    }
+
+    GlanceEntry *e = GlanceEntry::create(name, pid, kept, pixels);
+    if (e == nullptr) {
+        r.entryFailed = true;
+        if (report != nullptr) {
+            *report = r;
+        }
+        return nullptr;
+    }
+
+    // The controls, each image pointing at its copy.
+    GlanceControl_t *out = e->ctrlsForFill();
+    uint8_t k = 0;
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!keep[i]) {
             continue;
         }
-        const GlancePixels::Image *img = previous->find(c.id);
-        same = img != nullptr && img->w == c.payload.image.size.w &&
-               img->h == c.payload.image.size.h &&
-               std::memcmp(img->bytes.get(), c.payload.image.buff,
-                           static_cast<size_t>(img->w) * img->h) == 0;
+        out[k] = ctrls[i];
+        if (out[k].type == GLANCE_TYPE_IMAGE) {
+            out[k].payload.image.buff = pixels->bytes(*pixels->find(out[k].id));
+        }
+        ++k;
     }
 
-    std::shared_ptr<const GlancePixels> pixels = previous;
-    if (!same) {
-        auto fresh = std::make_shared<GlancePixels>();
-        fresh->images.reserve(images);
-        for (uint8_t i = 0; i < data.count; ++i) {
-            const GlanceControl_t &c = data.ctrls[i];
-            if (c.type != GLANCE_TYPE_IMAGE) {
-                continue;
-            }
-            const size_t bytes = static_cast<size_t>(c.payload.image.size.w) * c.payload.image.size.h;
-            GlancePixels::Image img;
-            img.ctrlId = c.id;
-            img.w = c.payload.image.size.w;
-            img.h = c.payload.image.size.h;
-            img.bytes.reset(new (std::nothrow) uint8_t[bytes]);
-            if (img.bytes) {
-                std::memcpy(img.bytes.get(), c.payload.image.buff, bytes);
-                fresh->images.push_back(std::move(img));
-            }
-        }
-        pixels = std::move(fresh);
+    if (report != nullptr) {
+        *report = r;
     }
-
-    // Point every image at its copy; one whose copy could not be made goes.
-    kept = 0;
-    for (uint8_t i = 0; i < data.count; ++i) {
-        GlanceControl_t c = data.ctrls[i];
-        if (c.type == GLANCE_TYPE_IMAGE) {
-            const GlancePixels::Image *img = pixels->find(c.id);
-            if (img == nullptr) {
-                continue;
-            }
-            c.payload.image.buff = img->bytes.get();
-        }
-        data.ctrls[kept++] = c;
-    }
-    data.count = kept;
-    data.pixels = std::move(pixels);
+    return GlanceEntryRef::adopt(e);
 }
-
-/**
- * @brief   The last values a glance showed, kept for its next visit.
- * @details Only the controls in use, not the 32 a GlanceData has room for: a
- *          stock glance uses three, so this is about 160 bytes where a whole
- *          GlanceData is 1.7 KB, and there is one per installed glance. The
- *          name and PID are the app's own, so they are not kept twice.
- */
-class CachedGlance {
-public:
-    bool valid() const { return mValid; }
-
-    void store(const GlanceData &data)
-    {
-        mCtrls.assign(data.ctrls, data.ctrls + data.count);
-        mPixels = data.pixels;
-        mValid = true;
-    }
-
-    /// The cached glance as a list entry, under @p name and @p pid.
-    GlanceData expand(const char *name, uint32_t pid) const
-    {
-        GlanceData d {};
-        d.count = static_cast<uint8_t>(mCtrls.size());
-        for (size_t i = 0; i < mCtrls.size(); ++i) {
-            d.ctrls[i] = mCtrls[i];
-        }
-        std::snprintf(d.altname, sizeof(d.altname), "%s", name);
-        d.pid = pid;
-        d.pixels = mPixels;
-        return d;
-    }
-
-private:
-    bool mValid = false;
-    std::vector<GlanceControl_t> mCtrls;
-    std::shared_ptr<const GlancePixels> mPixels;
-};
 
 } // namespace App
 
