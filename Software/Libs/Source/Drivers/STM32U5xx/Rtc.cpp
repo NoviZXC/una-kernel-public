@@ -8,6 +8,7 @@
  */
 
 #include "Rtc.hpp"
+#include "RtcTimeZoneBackup.hpp"
 
 // LL accessors for the tick-independent WUTWF wait in setWakeUpTimer() (see the
 // comment there). The __STATIC_INLINE helpers used are available without
@@ -67,9 +68,7 @@ bool Rtc::init()
         LOG_WARNING("Time not set\n");
     }
 
-    BackupValue tzbkp {};
-    tzbkp.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg);
-    if (tzbkp.magic != skMagigNumber) {
+    if (!isTimeZoneSet()) {
         LOG_WARNING("Time zone not set\n");
     }
 
@@ -310,9 +309,7 @@ Interface::IRtc::DateTime Rtc::get()
     t.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skTimeBkpReg);
     dt.time_reliable = t.magic == skMagigNumber ? 1 : 0;
 
-    BackupValue tz {};
-    tz.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg);
-    dt.timezone = tz.magic == skMagigNumber ? static_cast<int>(tz.value) : 0;
+    dt.timezone = getTimeZone();
 
     BackupValue dst {};
     dst.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skDSTBkpReg);
@@ -380,24 +377,17 @@ bool Rtc::isTimeSet()
 
 bool Rtc::isTimeZoneSet()
 {
-    BackupValue tz {};
-    tz.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg);
-    return tz.magic == skMagigNumber;
+    return RtcTimeZoneBackup::isSet(HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg));
 }
 
 int Rtc::getTimeZone()
 {
-    BackupValue tz {};
-    tz.raw = HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg);
-    return tz.magic == skMagigNumber ? static_cast<int>(tz.value) : 0;
+    return RtcTimeZoneBackup::decode(HAL_RTCEx_BKUPRead(&mRtcHandle, skTimezoneBkpReg));
 }
 
 void Rtc::setTimeZone(int tz)
 {
-    BackupValue tzbkp {};
-    tzbkp.magic = skMagigNumber;
-    tzbkp.value = tz;
-    HAL_RTCEx_BKUPWrite(&mRtcHandle, skTimezoneBkpReg, tzbkp.raw);
+    HAL_RTCEx_BKUPWrite(&mRtcHandle, skTimezoneBkpReg, RtcTimeZoneBackup::encode(tz));
     LOG_DEBUG("tz: %d\n", tz);
 }
 
