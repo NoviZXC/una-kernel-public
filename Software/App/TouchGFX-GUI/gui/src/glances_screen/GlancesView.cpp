@@ -68,6 +68,8 @@ void GlancesView::handleKeyEvent(uint8_t key)
 
 void GlancesView::handleTickEvent()
 {
+    menu.tickScrollFx();
+
     // A list that came in during a scroll, now that the wheel has settled.
     menu.applyPendingList();
 

@@ -28,6 +28,40 @@ void MenuGlances::initialize()
     wheel.setNumberOfItems(Id::COUNT);
     wheel.setCircular(false);
     sideBar.setCount(Id::COUNT);
+
+    // Over the wheel: the names gliding in the bands.
+    mOrbitFx.setPosition(GlanceOrbitFx::kX, GlanceOrbitFx::kY,
+                         GlanceOrbitFx::kWidth, GlanceOrbitFx::kHeight);
+    mOrbitFx.initialize();
+    add(mOrbitFx);
+}
+
+bool MenuGlances::isScrolling() const
+{
+    return mOrbitFx.isRunning();
+}
+
+void MenuGlances::tickScrollFx()
+{
+    mOrbitFx.tick();
+}
+
+void MenuGlances::loadOrbitNames(int16_t fromRow)
+{
+    const int16_t count = wheel.getNumberOfItems();
+    for (int8_t k = -GlanceOrbitFx::kReach; k <= GlanceOrbitFx::kReach; ++k) {
+        int16_t row = static_cast<int16_t>((fromRow + k) % count);
+        if (row < 0) {
+            row += count;
+        }
+        if (row == Id::NOTIFICATION) {
+            mOrbitFx.setName(k, touchgfx::TypedText(T_TEXT_NOTIFICATIONS).getText());
+        } else if (row - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
+            mOrbitFx.setName(k, mWidgetsPool[row - Id::COUNT].altname);
+        } else {
+            mOrbitFx.setName(k, "");
+        }
+    }
 }
 
 void MenuGlances::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum)
@@ -43,7 +77,8 @@ void MenuGlances::updAppList(const App::GlanceListRef &list)
     // Not in the middle of a scroll: changing the rows under a moving wheel
     // would land it somewhere the user did not ask for. The newest list waits
     // for the wheel to settle (applyPendingList()); older ones are dropped.
-    if (wheel.isAnimating()) {
+    // The same during a scroll transition: the item under it must not change.
+    if (isScrolling()) {
         mPendingList = list;
         mHasPendingList = true;
         return;
@@ -55,7 +90,7 @@ void MenuGlances::updAppList(const App::GlanceListRef &list)
 
 void MenuGlances::applyPendingList()
 {
-    if (!mHasPendingList || wheel.isAnimating()) {
+    if (!mHasPendingList || isScrolling()) {
         return;
     }
     mHasPendingList = false;
@@ -149,6 +184,16 @@ int16_t MenuGlances::getNumberOfItems()
 
 void MenuGlances::selectNext()
 {
+    scrollBy(1);
+}
+
+void MenuGlances::selectPrev()
+{
+    scrollBy(-1);
+}
+
+void MenuGlances::scrollBy(int8_t direction)
+{
     if (wheel.getNumberOfItems() <= 1) {
         return;
     }
@@ -156,25 +201,22 @@ void MenuGlances::selectNext()
     // The user's choice now: an item still waiting to be restored is not.
     mWantedId = kNoWantedId;
 
-    int16_t p = wheel.getSelectedItem() + 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
+    const int16_t from = wheel.getSelectedItem();
+    const int16_t p = from + direction;
 
-    update();
-}
-
-void MenuGlances::selectPrev()
-{
-    if (wheel.getNumberOfItems() <= 1) {
-        return;
+    // The wheel jumps, so only whole items are ever drawn under the names. A
+    // press while a scroll is still on screen gets no motion at all, only
+    // the next item drawn clean: fast presses go item to clean item, never
+    // through a half-drawn one.
+    if (mOrbitFx.isRunning()) {
+        mOrbitFx.cancel();
+        sideBar.animateToId(p, 0);
+    } else {
+        loadOrbitNames(from);
+        mOrbitFx.start(direction);
+        sideBar.animateToId(p, mOrbitFx.getSteps());
     }
-
-    mWantedId = kNoWantedId;
-
-    int16_t p = wheel.getSelectedItem() - 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
-
+    wheel.animateToItem(p, 0);
     update();
 }
 
@@ -184,6 +226,7 @@ void MenuGlances::selectItem(int16_t itemIndex)
         return;
     }
 
+    mOrbitFx.cancel();
     wheel.animateToItem(itemIndex, 0);
     sideBar.setActiveId(wheel.getSelectedItem());
 

@@ -4,6 +4,7 @@
 #include <gui_generated/containers/MenuGlancesBase.hpp>
 #include <touchgfx/widgets/canvas/Line.hpp>
 #include <touchgfx/widgets/BoxWithBorder.hpp>
+#include <gui/containers/GlanceOrbitFx.hpp>
 
 #include "gui/common/GuiLogger.hpp"
 #include "Components/Shared/GlanceEntry.hpp"
@@ -59,6 +60,10 @@ public:
     void selectNext();
     void selectPrev();
     void selectItem(int16_t itemIndex);
+
+    /// Advance the scroll transition. Call every tick.
+    void tickScrollFx();
+
     uint16_t getSelectedItem();
 
     bool isNotificationSelected();
@@ -71,6 +76,19 @@ protected:
     virtual void wheelUpdateCenterItem(MenuGlancesCenterItem &item, int16_t itemIndex) override;
 
     void update();
+
+    /// One press of L1 or L2: @p direction +1 next, -1 previous.
+    void scrollBy(int8_t direction);
+
+    /// A scroll transition is under way: a new list waits for it
+    /// (applyPendingList()).
+    bool isScrolling() const;
+
+    /// The names gliding in the bands.
+    GlanceOrbitFx mOrbitFx;
+
+    /// The names of the rows a scroll from @p fromRow passes.
+    void loadOrbitNames(int16_t fromRow);
 
     uint32_t mNotifCallsNum = 0;
     uint32_t mNotifEmailsNum = 0;

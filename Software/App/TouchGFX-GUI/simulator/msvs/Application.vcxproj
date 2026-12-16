@@ -188,6 +188,7 @@
     <ClCompile Include="..\..\gui\src\glances_screen\GlancesView.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\glances_screen\GlancesViewBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\MenuGlances.cpp"/>
+    <ClCompile Include="..\..\gui\src\containers\GlanceOrbitFx.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\containers\MenuGlancesBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\MenuGlancesCenterItem.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\containers\MenuGlancesCenterItemBase.cpp"/>
@@ -582,6 +583,8 @@
     <ClInclude Include="..\..\gui\include\gui\glances_screen\GlancesView.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\glances_screen\GlancesViewBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\containers\MenuGlances.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\GlanceOrbitFx.hpp"/>
+    <ClInclude Include="..\..\gui\include\gui\containers\OrbitTiers.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\MenuGlancesBase.hpp"/>
     <ClInclude Include="..\..\gui\include\gui\containers\MenuGlancesCenterItem.hpp"/>
     <ClInclude Include="..\..\generated\gui_generated\include\gui_generated\containers\MenuGlancesCenterItemBase.hpp"/>
