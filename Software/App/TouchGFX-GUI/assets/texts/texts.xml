@@ -803,6 +803,12 @@
       <Text Id="TEXT_BUTTONS" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Buttons</Translation>
       </Text>
+      <Text Id="TEXT_STRENGTH" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">Strength</Translation>
+      </Text>
+      <Text Id="TEXT_LEVEL_OF_MAX" Alignment="Left" TypographyId="Poppins_Medium_18">
+        <Translation Language="GB">%u of %u</Translation>
+      </Text>
       <Text Id="TEXT_VIBRATION_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">VIBRATION</Translation>
       </Text>

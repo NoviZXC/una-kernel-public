@@ -126,6 +126,11 @@ private:
     Interface::IGpo *mpRst = nullptr;
     Hardware::DRV2625 mDRV2625;
 
+    // Library gain last written to the chip; valid only while mGainKnown.
+    // Cleared whenever the chip comes out of reset.
+    Hardware::DRV2625::DigMemGain mGain = Hardware::DRV2625::DigMemGain::GAIN_100;
+    bool mGainKnown = false;
+
     /**
      * @brief   Constructor.
      */

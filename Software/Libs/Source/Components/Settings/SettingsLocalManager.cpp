@@ -142,9 +142,11 @@ bool LocalManager::parse(const char*         buff,
     r.get("vibro.alerts",   settings.vibro.alerts);
     // Version 6. Absent in older files, which means the original strength,
     // even when parsing over settings already in use (a file restored over
-    // USB). Checked as written, so 257 or 1e2 is not taken as 1.
+    // USB). Read as text and checked as written, so 257 or 1e2 is not taken
+    // as 1. The reader does not report the JSON type, so a quoted digit such
+    // as "3" is read the same as the number this firmware writes.
     std::string_view vibroLevel;
-    settings.vibroLevel = r.get("vibro.level", vibroLevel)
+    settings.vibro.level = r.get("vibro.level", vibroLevel)
             ? NotificationVibration::fromStoredText(vibroLevel)
             : NotificationVibration::kDefaultLevel;
 
@@ -259,7 +261,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("buttons", settings.vibro.buttons);
         w.add("msgCalls", settings.vibro.msgCalls);
         w.add("alerts", settings.vibro.alerts);
-        w.add("level", settings.vibroLevel);
+        w.add("level", settings.vibro.level);
     }
 
     {

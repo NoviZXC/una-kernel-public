@@ -716,7 +716,7 @@ void Model::phoneNotificationPlay()
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
     if (mSettings.local.vibro.msgCalls) {
-        playNotificationVibration(mSettings.local.vibroLevel);
+        playNotificationVibration(mSettings.local.vibro.level);
         mNotificationVibroStarted = true;
     }
 

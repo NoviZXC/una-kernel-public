@@ -137,6 +137,9 @@ bool Vibro::enable()
     mpRst->set(true);
     OS::Delay(2);
 
+    // The chip was held in reset, so its gain register is back at its default
+    mGainKnown = false;
+
     // Write the MODE[1:0] parameter in Register 0x07 to value 0x00
     // to remove the device from standby
     status = mDRV2625.setMode(Hardware::DRV2625::Mode::REAL_TIME);
@@ -261,19 +264,23 @@ void Vibro::playScaled(const Note melody[], uint8_t len, uint8_t loop, uint8_t g
 
     mDRV2625.stop();    // Stop previous melody
 
-    // Library strength for this melody; set every time, so a scaled melody
-    // never leaves the next one weaker.
+    // Library strength for this melody, so a scaled melody never leaves the
+    // next one weaker. The register is written only when the gain changes.
+    // A failed write is logged and the melody still plays: a missed alert is
+    // worse than one at the wrong strength.
     {
         using Gain = Hardware::DRV2625::DigMemGain;
         const Gain gain = (gainPercent >= 100) ? Gain::GAIN_100
                         : (gainPercent >= 75)  ? Gain::GAIN_75
                         : (gainPercent >= 50)  ? Gain::GAIN_50
                                                : Gain::GAIN_25;
-        // On failure, play nothing rather than at the last melody's strength.
-        status = mDRV2625.setDigMemGain(gain);
-        if (status == false) {
-            LOG_ERROR("setDigMemGain() failed\n");
-            goto exit;
+        if (!mGainKnown || gain != mGain) {
+            mGainKnown = mDRV2625.setDigMemGain(gain);
+            if (mGainKnown) {
+                mGain = gain;
+            } else {
+                LOG_ERROR("setDigMemGain() failed\n");
+            }
         }
     }
 

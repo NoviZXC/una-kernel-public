@@ -14,8 +14,8 @@
  ******************************************************************************
  */
 
-#ifndef __NOTIFICATION_VIBRATION_HPP
-#define __NOTIFICATION_VIBRATION_HPP
+#ifndef NOTIFICATION_VIBRATION_HPP
+#define NOTIFICATION_VIBRATION_HPP
 
 #include <cstdint>
 #include <string_view>
@@ -109,4 +109,4 @@ inline uint8_t pattern(uint8_t level, Interface::IVibro::Note* notes, uint8_t& g
 
 } // namespace NotificationVibration
 
-#endif /* __NOTIFICATION_VIBRATION_HPP */
+#endif // NOTIFICATION_VIBRATION_HPP

@@ -129,6 +129,26 @@ struct WatchSettingsLocal {
     };
 
     /**
+     * @brief Vibration settings: the shared feedback switches plus strength.
+     */
+    struct Vibration : Notification {
+        // Added in version 6
+        /// How strongly phone notifications and calls vibrate, 1 (gentlest) to
+        /// 5 (strongest, the original vibration). See NotificationVibration.hpp.
+        uint8_t level = 5;
+
+        bool operator==(const Vibration &other) const
+        {
+            return (Notification::operator==(other) && level == other.level);
+        }
+
+        bool operator!=(const Vibration &other) const
+        {
+            return !(*this == other);
+        }
+    };
+
+    /**
      * @brief Backlight settings structure.
      */
     struct Backlight {
@@ -222,7 +242,7 @@ struct WatchSettingsLocal {
     /// an app requests during a session it owns (e.g. interval phase cues) is
     /// deliberately not affected.
     bool alertMutedFlag = false;
-    Notification vibro;                             ///< Vibration notification settings.
+    Vibration vibro;                                ///< Vibration notification settings.
     Notification sound;                             ///< Sound notification settings.
     GpsPowerMode gpsPowerMode = GPS_PM_STANDARD;    ///< GPS power consumption mode setting.
     Clock clock;                                    ///< Watch face clock settings.
@@ -241,10 +261,7 @@ struct WatchSettingsLocal {
     /// data, log streaming). Switched on the watch, in Settings > Device.
     bool developerMode = false;
 
-    // Added in version 6
-    /// How strongly phone notifications and calls vibrate, 1 (gentlest) to 5
-    /// (strongest, the original vibration). See NotificationVibration.hpp.
-    uint8_t vibroLevel = 5;
+    // Version 6 added vibro.level.
 
     /**
      * @brief Equality operator to compare two local settings configurations.
@@ -263,8 +280,7 @@ struct WatchSettingsLocal {
                 watchfaceAppId == other.watchfaceAppId &&
                 backlight == other.backlight &&
                 sleep == other.sleep &&
-                developerMode == other.developerMode &&
-                vibroLevel == other.vibroLevel);
+                developerMode == other.developerMode);
     }
 
     /**

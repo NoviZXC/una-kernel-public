@@ -99,19 +99,17 @@ void SettingsVibrationView::setLevel(uint8_t level)
 {
     mLevel = NotificationVibration::sanitize(level);
 
-    // "Strength" with the level under it, e.g. "3 of 5". Built at run time:
-    // the generated texts have no such label.
-    touchgfx::Unicode::UnicodeChar label[16];
-    touchgfx::Unicode::strncpy(label, "Strength", 16);
+    // "Strength" with the level under it, e.g. "3 of 5". The level text is
+    // the format, so a translation can put the numbers in its own order.
     touchgfx::Unicode::UnicodeChar value[16];
-    touchgfx::Unicode::snprintf(value, 16, "%u of %u",
+    touchgfx::Unicode::snprintf(value, 16, touchgfx::TypedText(T_TEXT_LEVEL_OF_MAX).getText(),
             static_cast<unsigned>(mLevel), static_cast<unsigned>(NotificationVibration::kMaxLevel));
 
-    menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL)->configTip(label, value);
+    menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL)->configTip(T_TEXT_STRENGTH, value);
 
     MenuItemNotSelected *pN =
             menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Vibration::ID_LEVEL);
-    pN->configTip(label, value);
+    pN->configTip(T_TEXT_STRENGTH, value);
     pN->setTipColor(Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON);
 
     menu.invalidate();

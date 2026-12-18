@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include "NotificationVibration.hpp"
+#include "WatchSettingsLocal.hpp"
 
 namespace NV = NotificationVibration;
 using V = Interface::IVibro;
@@ -105,4 +106,16 @@ TEST(NotificationVibration, AnyOtherStoredTextMeansTheDefault)
                              "01", "true", "null", ""}) {
         EXPECT_EQ(NV::fromStoredText(text), NV::kDefaultLevel) << text;
     }
+}
+
+TEST(NotificationVibration, SettingsStartAtTheDefaultAndCompareTheLevel)
+{
+    WatchSettingsLocal a;
+    WatchSettingsLocal b;
+    EXPECT_EQ(a.vibro.level, NV::kDefaultLevel);
+
+    // A change of strength alone has to count as a change, or it is not saved.
+    b.vibro.level = 3;
+    EXPECT_NE(a.vibro, b.vibro);
+    EXPECT_NE(a, b);
 }
