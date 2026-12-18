@@ -12,7 +12,7 @@
 
 /**
  * @brief   The Glances scroll: names glide in the bands while the centre row
- *          shows the new glance at once.
+ *          pushes (MenuGlances::Push).
  * @details The wheel jumps straight to the new item, so its centre shows the
  *          new glance's content from the press frame. For the frames in
  *          between, this container covers the two name bands above and below
@@ -90,7 +90,11 @@ public:
     /// 0 idle, else the in-between frame being drawn (1 to getSteps() - 1).
     uint8_t getStep() const { return mStep; }
 
-    /// How far a scroll has gone at step @p step, 0 to 1, evenly: s/n.
+    /// How far a scroll has gone at step @p step, 0 to 1: an ease-out
+    /// (quadratic), fast then slow, 1 - (1 - s/n)^2. With 3 steps and the
+    /// 60 px row pitch that is 33, 53, then 60 px (moves of 33, 20 and 7).
+    /// The names here and the push in the centre row (MenuGlances) both use
+    /// it, so they move together.
     static float progress(uint8_t step);
 
 private:

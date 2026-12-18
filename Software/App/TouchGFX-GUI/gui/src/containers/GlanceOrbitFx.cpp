@@ -135,11 +135,13 @@ float GlanceOrbitFx::progress(uint8_t step)
 {
     const float n = kSteps;
     const float s = static_cast<float>(step);
-    return (s < n) ? s / n : 1.0f;
+    const float t = (s < n) ? s / n : 1.0f;
+    return 1.0f - (1.0f - t) * (1.0f - t);
 }
 
 // OrbitMenu::layout(), for names only: every row placed whole from one
 // fractional position, its font and colour from its distance to the centre.
+// The position eases out (progress()), in step with the centre row's push.
 void GlanceOrbitFx::layout()
 {
     const float scroll = mDirection * progress(mStep);
