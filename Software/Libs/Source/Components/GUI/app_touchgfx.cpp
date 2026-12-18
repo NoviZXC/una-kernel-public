@@ -67,24 +67,98 @@ extern "C" void touchgfx_taskEntry(void);
 // Generate frame update events
 
 // How many frames and when is FramePacer's; this is the three things it asks
-// for, and the timer they are asked of.
-static OS::TimerStatic sFrameTimer;
+// for, and the beat they are asked of.
 
 static const uint32_t skFramePeriodMs = 1000 / 10;
 
 /// Frames a run hands out.
 static const uint32_t skRunFrames = 10;
 
+static void FrameSync();
+
+/**
+ * The periodic beat FramePacer starts and stops: a pass every frame period
+ * while it runs, none while it is stopped.
+ *
+ * A thread of its own above osPriorityNormal rather than a software timer,
+ * because the timer daemon runs below every other thread: whenever the
+ * threads at osPriorityNormal are busy for a while together (opening Glances
+ * loads a service for every glance app), the daemon does not run, and the
+ * screen gets no frame until they are done. A pass is only a few atomic
+ * operations and a hand-off to the GUI thread, so running it above them
+ * costs them nothing worth measuring.
+ *
+ * Stopping takes effect at the next pass, which does nothing; starting wakes
+ * the thread, and its first pass is a period later, as a timer's would be.
+ * start() and stop() may be called from any thread, and from an interrupt.
+ */
+class FrameBeat {
+public:
+    bool init()
+    {
+        return mThread.init("FrameBeat", this, &FrameBeat::thread, osPriorityAboveNormal);
+    }
+
+    void start()
+    {
+        mRunning.store(true);
+        mThread.flagsSet(kWake);
+    }
+
+    void stop()
+    {
+        mRunning.store(false);
+    }
+
+private:
+    static constexpr uint32_t kWake = 1u;
+
+    void thread()
+    {
+        const uint32_t period = pdMS_TO_TICKS(skFramePeriodMs);
+        uint32_t next = osKernelGetTickCount() + period;
+        for (;;) {
+            if (!mRunning.load()) {
+                // A wake left over from a start() while running returns at
+                // once and finds it still stopped, so it waits again.
+                osThreadFlagsWait(kWake, osFlagsWaitAny, osWaitForever);
+                next = osKernelGetTickCount() + period;
+                continue;
+            }
+            osDelayUntil(next);
+
+            // Passes stay a period apart: a beat that fell behind starts
+            // again from now rather than catching up with passes in a row,
+            // which would hand the GUI a frame in the middle of the last one.
+            const uint32_t now = osKernelGetTickCount();
+            next += period;
+            if (static_cast<int32_t>(next - now) <= 0) {
+                next = now + period;
+            }
+
+            if (mRunning.load()) {
+                FrameSync();
+            }
+        }
+    }
+
+    // Room for the debug lines a pass can log (see LOG_MODULE_LEVEL above).
+    OS::Thread<FrameBeat, 2048> mThread;
+    std::atomic<bool> mRunning { false };
+};
+
+static FrameBeat sFrameBeat;
+
 struct FrameEffects {
     void signalFrame() { touchgfx::OSWrappers::signalVSync(); }
-    void startTimer()  { sFrameTimer.start(skFramePeriodMs); }
-    void stopTimer()   { sFrameTimer.stop(); }
+    void startTimer()  { sFrameBeat.start(); }
+    void stopTimer()   { sFrameBeat.stop(); }
 };
 
 static FrameEffects sFrameEffects;
 static FramePacer<FrameEffects> sPacer(sFrameEffects, skRunFrames);
 
-static void FrameSync(void *arg)
+static void FrameSync()
 {
     if (sPacer.onPass()) {
         LOG_DEBUG("Frames done\n");
@@ -112,8 +186,8 @@ void MX_TouchGFX_Init(void)
     touchgfx_components_init();
     touchgfx_init();
 
-    sFrameTimer.init("FrameTimer", FrameSync, true);
-    sFrameTimer.start(skFramePeriodMs);
+    sFrameBeat.init();
+    sFrameBeat.start();
 
     // Creation of TouchGFXTask
     const osThreadAttr_t kEvtTaskAttributes = {

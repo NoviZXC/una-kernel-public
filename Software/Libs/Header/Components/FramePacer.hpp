@@ -73,10 +73,10 @@
  *          ever take longer than one, the window above would still be open when
  *          the next pass came, and frames would begin to be dropped again.
  *
- *          Four threads reach this: the timer daemon, the GUI, an app's own
- *          thread by way of the surface, and the backend. Nothing is locked --
- *          the count is the only shared state and every change to it is a
- *          single atomic operation.
+ *          Four threads reach this: the one that runs the timer, the GUI, an
+ *          app's own thread by way of the surface, and the backend. Nothing is
+ *          locked -- the count is the only shared state and every change to it
+ *          is a single atomic operation.
  *
  * @tparam  Effects  What to do, once it has been decided. Three methods, all
  *                   called from inside this class so that no decision is ever
