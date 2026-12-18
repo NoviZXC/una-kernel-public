@@ -601,8 +601,8 @@ private:
     void dispatchFrameTick(uint32_t timestamp);
     void dispatchGlanceTick(uint32_t timestamp);
 
-    /// The extra tick a settling glance gets. Glances only, unlike
-    /// dispatchGlanceTick(). Returns whether the glance is still settling.
+    /// The extra tick a settling glance gets, on top of dispatchGlanceTick().
+    /// Returns whether the glance is still settling.
     bool dispatchGlanceSettleTick(uint32_t timestamp);
     void dispatchButton(uint32_t timestamp,
                         SDK::Message::EventButton::Id id,

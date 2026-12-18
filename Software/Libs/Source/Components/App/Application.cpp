@@ -374,8 +374,10 @@ void Application::dispatchFrameTick(uint32_t timestamp)
 
 void Application::dispatchGlanceTick(uint32_t timestamp)
 {
+    // Only an app showing its glance: a service running for any other reason
+    // has no glance to update.
     OS::MutexCS cs(*mpLifecycleMutex);
-    if (mApp != nullptr && mApp->isSrvRun()) {
+    if (mApp != nullptr && mApp->isGlanceRun()) {
         mApp->onGlanceTick(timestamp);
     }
 }
