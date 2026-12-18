@@ -2294,6 +2294,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NowPlayingTracker.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Shared/NotificationVibration.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NotificationVibration.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Shared/README.md</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/README.md</locationURI>
