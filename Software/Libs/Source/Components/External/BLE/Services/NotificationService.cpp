@@ -12,6 +12,7 @@
 #include "Logger.h"
 
 #include "NotificationService.hpp"
+#include "NotificationText.hpp"
 #include "Crc/Crc32.hpp"
 #include "Rtc.hpp"
 #include "Time/PhoneTime.hpp"
@@ -464,6 +465,13 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     if (localtime_r(&sent, &shown) != nullptr) {
         notification->timestamp = shown;
     }
+    // The notification fonts hold ASCII only: replace typographic spaces,
+    // dashes, quotes and invisible marks that would show as "?".
+    NotificationText::simplify(notification->title);
+    NotificationText::simplify(notification->subTitle);
+    NotificationText::simplify(notification->msg);
+    NotificationText::simplify(notification->positiveAction);
+    NotificationText::simplify(notification->negativeAction);
 
     // Execute callback
     mObserver.notify(&NotificationService::Callback::onNotificationAdd,

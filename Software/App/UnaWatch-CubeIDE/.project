@@ -2279,6 +2279,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/HomeWidget.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Shared/NotificationText.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NotificationText.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Shared/PhoneNotification.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/PhoneNotification.hpp</locationURI>
