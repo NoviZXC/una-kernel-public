@@ -2044,6 +2044,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Compass/FaceTilt.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/SleepMode/SleepHolds.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepHolds.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/SleepMode/SleepSchedule.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepSchedule.hpp</locationURI>

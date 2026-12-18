@@ -338,4 +338,103 @@ TEST(SleepSchedule, LiftToWakeNeedsGestureAndAwake)
     EXPECT_TRUE(SleepMode::liftToWake(s));
 }
 
+
+// -- app holds ---------------------------------------------------------------
+
+TEST(SleepSchedule, FirstHoldTurnsSleepOnAndTheLastPutsItBack)
+{
+    WatchSettingsLocal s;
+    s.alertMutedFlag = false;
+
+    EXPECT_TRUE(SleepMode::applyHolds(s, true));
+    EXPECT_TRUE(s.sleep.active);
+    EXPECT_TRUE(s.sleep.heldByApps);
+    EXPECT_TRUE(s.alertMutedFlag);
+    EXPECT_FALSE(SleepMode::wanted(s));
+
+    EXPECT_TRUE(SleepMode::applyHolds(s, false));
+    EXPECT_FALSE(s.sleep.active);
+    EXPECT_FALSE(s.sleep.heldByApps);
+    EXPECT_FALSE(s.alertMutedFlag);
+}
+
+TEST(SleepSchedule, HoldOverSleepAlreadyOnChangesNothing)
+{
+    WatchSettingsLocal s;
+    SleepMode::set(s, true);            // by hand
+
+    EXPECT_FALSE(SleepMode::applyHolds(s, true));
+    EXPECT_FALSE(s.sleep.heldByApps);
+    EXPECT_FALSE(SleepMode::applyHolds(s, false));
+    EXPECT_TRUE(s.sleep.active);        // the user's sleep mode stays
+}
+
+TEST(SleepSchedule, ScheduleStartingDuringAHoldOutlivesIt)
+{
+    // A nap from 21:50, the window from 22:00: the nap's end must not end
+    // the night's sleep mode.
+    WatchSettingsLocal s = scheduled();
+    s.alertMutedFlag = false;
+    SleepMode::evaluate(s, kMon, hm(21, 49));
+    SleepMode::applyHolds(s, true);
+
+    EXPECT_TRUE(SleepMode::evaluate(s, kMon, hm(22, 0), true));
+    EXPECT_TRUE(s.sleep.active);
+    EXPECT_FALSE(s.sleep.heldByApps);
+
+    SleepMode::applyHolds(s, false);    // the nap ends at 22:10
+    EXPECT_TRUE(s.sleep.active);
+    EXPECT_TRUE(s.alertMutedFlag);
+}
+
+TEST(SleepSchedule, WindowEndingDuringAHoldWaitsForIt)
+{
+    WatchSettingsLocal s = scheduled();
+    s.alertMutedFlag = false;
+    SleepMode::evaluate(s, kTue, hm(6, 30));    // inside Monday's window
+    ASSERT_TRUE(s.sleep.active);
+    SleepMode::applyHolds(s, true);
+
+    EXPECT_TRUE(SleepMode::evaluate(s, kTue, hm(7, 0), true));
+    EXPECT_TRUE(s.sleep.active);        // the nap still holds it
+    EXPECT_TRUE(s.sleep.heldByApps);
+
+    SleepMode::applyHolds(s, false);
+    EXPECT_FALSE(s.sleep.active);
+    EXPECT_FALSE(s.alertMutedFlag);     // the mute from before the night
+}
+
+TEST(SleepSchedule, SleepByHandDuringAHoldOutlivesIt)
+{
+    WatchSettingsLocal s;
+    SleepMode::applyHolds(s, true);
+    SleepMode::setWanted(s, true, true);        // the user turns it on too
+    EXPECT_FALSE(s.sleep.heldByApps);
+
+    SleepMode::applyHolds(s, false);
+    EXPECT_TRUE(s.sleep.active);
+}
+
+TEST(SleepSchedule, RebootWithOnlyHoldsEndsSleep)
+{
+    // Every app, and so every hold, is gone after a reboot.
+    WatchSettingsLocal s;
+    s.alertMutedFlag = false;
+    SleepMode::applyHolds(s, true);
+
+    EXPECT_TRUE(SleepMode::applyHolds(s, false));
+    EXPECT_FALSE(s.sleep.active);
+    EXPECT_FALSE(s.alertMutedFlag);
+}
+
+TEST(SleepSchedule, GuiCopyCannotOverwriteTheHoldMark)
+{
+    WatchSettingsLocal current;
+    SleepMode::applyHolds(current, true);
+    WatchSettingsLocal fromGui = current;
+    fromGui.sleep.heldByApps = false;
+
+    EXPECT_TRUE(SleepMode::mergeFromGui(current, fromGui).sleep.heldByApps);
+}
+
 } // namespace

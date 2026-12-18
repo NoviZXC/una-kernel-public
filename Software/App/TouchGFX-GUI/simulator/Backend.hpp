@@ -694,8 +694,9 @@ private:
 
     // APPs
     static constexpr uint64_t skAppIdBase = 0x1000;
-    // Six, not two, and three of them carrying the uapp ids the top menu pins
-    // to fixed places -- Alarm first, Stopwatch and Timer just after Settings.
+    // Eight, not two, and five of them carrying the uapp ids the top menu pins
+    // to fixed places -- Alarm first; Stopwatch, Timer, ABC and Nap just after
+    // Settings.
     // With ids the order does not recognise, the stub never put an app and a
     // fixed entry next to each other, so nothing here exercised the interleave
     // and two bugs in it reached hardware: the restored position was thrown

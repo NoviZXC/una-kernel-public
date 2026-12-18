@@ -50,6 +50,7 @@
 #include "RtcAltitudeStorage/RtcAltitudeStorage.hpp"
 #include "ErrorMonitor.hpp"
 #include "Compass/Compass.hpp"
+#include "SleepMode/SleepHolds.hpp"
 
 #include "Loggers/BatteryLogger.hpp"
 #include "Loggers/AccelLogger.hpp"
@@ -215,6 +216,13 @@ private:
     /// the GUI if it changed anything. Does nothing until the clock is set.
     void applySleepSchedule();
 
+    /// Sleep mode after a change in the app holds: save, tell the GUI.
+    void applySleepHolds();
+
+    /// Release the holds of apps that are no longer running.
+    /// @retval 'true' if any was released.
+    bool releaseStoppedSleepHolds();
+
     /// Connect lift-to-wake when the Gesture setting is on and sleep mode is
     /// off, disconnect it otherwise.
     void updateLiftToWake();
@@ -290,6 +298,8 @@ private:
     void guiHandler(const G2BEvent::SettingsLocal &evt);
     void guiHandler(const G2BEvent::SleepModeSet &evt);
     void guiHandler(const G2BEvent::SleepScheduleCheck &evt);
+    void guiHandler(const G2BEvent::SleepHold &evt);
+    void guiHandler(const G2BEvent::SleepHoldCheck &evt);
 
     void guiHandler(const G2BEvent::UserAppListReq &evt);
     void guiHandler(const G2BEvent::UserAppIdsReq &evt);
@@ -400,6 +410,12 @@ private:
     /// An AppsIdle is in the queue and not yet handled. Set by whichever app
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
+
+    /// Apps holding sleep mode on (REQUEST_SLEEP_MODE_SET). Backend thread
+    /// only; mSleepHoldCount mirrors its size so app threads can tell whether
+    /// an app stopping needs looking at.
+    SleepMode::Holds mSleepHolds;
+    std::atomic<uint8_t> mSleepHoldCount {0};
 
     /// Mass storage opened and not yet closed. Set and cleared on the Backend
     /// thread only, by the MsdOpen and MsdClose handlers; atomic so the CLI
@@ -562,6 +578,7 @@ private:
      virtual void onGpsLocation(Interface::IGps::LocationInfo location) override;
 
      // App LifeCycleCallback
+     virtual void onSrvStop(App::Application *app) override;
      virtual void onGuiStart(App::Application *app) override;
      virtual void onGuiStop(App::Application *app) override;
      virtual void onIdle(App::Application *app) override;

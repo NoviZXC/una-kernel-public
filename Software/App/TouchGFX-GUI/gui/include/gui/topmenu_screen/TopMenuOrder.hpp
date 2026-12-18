@@ -42,9 +42,9 @@ constexpr uint64_t kAppIdAlarm     = 0xA19C2A7E4F8B6D31ULL;
 constexpr uint64_t kAppIdStopwatch = 0xA159B1C005CFD2A5ULL;
 constexpr uint64_t kAppIdTimer     = 0xA1D74A3F0CFF98D3ULL;
 
-/// The basic tools for the watch's own sensors, after Timer.
+/// The basic tools, after Timer.
 constexpr uint64_t kAppIdAbc       = 0xA1BCDF96716387D9ULL;   ///< altimeter, barometer, compass
-constexpr uint64_t kAppIdNap       = 0xA1CC7ACA5B341467ULL;
+constexpr uint64_t kAppIdNap       = 0xA1CC7ACA5B341467ULL;   ///< nap timer that holds sleep mode
 
 /// Menu items an order can hold. Kept in step with MenuTop::kMaxItems by a
 /// static_assert in TopMenuView.cpp -- this header cannot include MenuTop
@@ -97,9 +97,9 @@ inline int16_t appIndexForId(const std::vector<App::Item> *apps, int16_t maxApps
  * @brief   Lay the top menu out.
  *
  * Alarm, Alerts, Power off, Settings, Sleep, Stopwatch, Timer, ABC (altimeter,
- * barometer and compass), Nap, then every other utility app in the order the backend gave
- * them, which is most-used first. The basic tools go after Timer rather than
- * in alphabetical order with the rest, so Settings keeps its place.
+ * barometer and compass), Nap, then every other utility app in the order the
+ * backend gave them, which is most-used first. The basic tools go after Timer
+ * rather than in alphabetical order with the rest, so Settings keeps its place.
  * Settings is fourth so that it lands on the arc's selected position when the
  * menu opens; if Alarm is not installed everything above Settings moves up and
  * the top of the arc is short by one.

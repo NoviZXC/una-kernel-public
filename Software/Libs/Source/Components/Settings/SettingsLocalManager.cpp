@@ -35,6 +35,7 @@
  *     "active":false,
  *     "scheduledActive":false,
  *     "alertsMutedBefore":false,
+ *     "heldByApps":false,
  *     "mon":{"start":1320,"end":420},
  *     ...
  *     "sun":{"start":1320,"end":420}
@@ -171,6 +172,8 @@ bool LocalManager::parse(const char*         buff,
     r.get("sleep.active",            settings.sleep.active);
     r.get("sleep.scheduledActive",   settings.sleep.scheduledActive);
     r.get("sleep.alertsMutedBefore", settings.sleep.alertsMutedBefore);
+    // Absent in older files, which leaves it off: no app held sleep mode.
+    r.get("sleep.heldByApps",        settings.sleep.heldByApps);
 
     char key[] = "sleep.xxx.start";
     for (uint8_t d = 0; d < WatchSettingsLocal::Sleep::kDays; ++d) {
@@ -260,6 +263,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("active", settings.sleep.active);
         w.add("scheduledActive", settings.sleep.scheduledActive);
         w.add("alertsMutedBefore", settings.sleep.alertsMutedBefore);
+        w.add("heldByApps", settings.sleep.heldByApps);
 
         for (uint8_t d = 0; d < WatchSettingsLocal::Sleep::kDays; ++d) {
             SDK::JsonStreamWriter::KeyedMapScope day{w, kDayKeys[d]};

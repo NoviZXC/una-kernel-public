@@ -189,6 +189,10 @@ struct WatchSettingsLocal {
         bool scheduledActive = false;
         /// alertMutedFlag as it was when sleep mode started; put back at the end.
         bool alertsMutedBefore = false;
+        /// Sleep mode is on only because apps hold it (REQUEST_SLEEP_MODE_SET):
+        /// the user or the schedule would have it off. Saved so that a reboot,
+        /// which ends every app and so every hold, puts sleep mode back off.
+        bool heldByApps = false;
 
         bool operator==(const Sleep &other) const
         {
@@ -200,7 +204,8 @@ struct WatchSettingsLocal {
             return (schedule == other.schedule &&
                     active == other.active &&
                     scheduledActive == other.scheduledActive &&
-                    alertsMutedBefore == other.alertsMutedBefore);
+                    alertsMutedBefore == other.alertsMutedBefore &&
+                    heldByApps == other.heldByApps);
         }
 
         bool operator!=(const Sleep &other) const
