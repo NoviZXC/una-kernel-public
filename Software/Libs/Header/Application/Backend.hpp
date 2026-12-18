@@ -172,10 +172,12 @@ private:
     FileSystemGuard mBleFileSystem;
     OS::Timer<Backend> mFindPhoneTimer;
 
-    /// What the GUI was last told about the Find my Phone alert reaching a
-    /// phone: 0 no, 1 yes, -1 not told yet. Only the backend thread touches it
-    /// before the timer starts and only the timer after, so it needs no lock.
-    int8_t mFindPhoneReached = -1;
+    /// What the GUI was last told about a phone listening for the Find my
+    /// Phone alert: 0 no, 1 yes, -1 not told yet in this session. The backend
+    /// thread resets it when the screen opens; the timer callback only
+    /// replaces the value it read (compare-exchange), so a callback left over
+    /// from a previous session cannot overwrite that reset.
+    std::atomic<int8_t> mFindPhoneReached {-1};
 
     /// The two directions between this thread and the GUI's.
     ///

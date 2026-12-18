@@ -20,12 +20,9 @@ public:
     void setPhoneReached(bool phoneReached);
 
 protected:
-    // Where the designer puts the text area, to go back to after the
-    // two-line "Waiting for connection" has resized it.
-    static constexpr int16_t kTextX = 47;
-    static constexpr int16_t kTextY = 160;
-    static constexpr int16_t kTextWidth = 147;
-    static constexpr int16_t kTextHeight = 33;
+    // Where the designer puts the text area, read once the base class has laid
+    // the screen out, so that moving it in the designer moves both layouts.
+    touchgfx::Rect mDesignerTextRect;
 
     virtual void handleKeyEvent(uint8_t key) override;
 };

@@ -1,8 +1,8 @@
 #include <gui/topmenufind_screen/TopMenuFindView.hpp>
 #include <texts/TextKeysAndLanguages.hpp>
-#include <touchgfx/hal/HAL.hpp>
 
 TopMenuFindView::TopMenuFindView()
+    : mDesignerTextRect(text.getRect())
 {
 
 }
@@ -29,13 +29,24 @@ void TopMenuFindView::setPhoneReached(bool phoneReached)
         // Back to the layout the designer gives the screen: "RINGING" through
         // the wildcard, centred under the icon.
         text.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_25));
-        text.setPosition(kTextX, kTextY, kTextWidth, kTextHeight);
+        text.setPosition(mDesignerTextRect.x, mDesignerTextRect.y,
+                mDesignerTextRect.width, mDesignerTextRect.height);
     } else {
-        // Two lines in a smaller face, so the area grows to fit them and is
-        // centred again under the icon.
+        // Two lines in a smaller face, so the area grows to fit them. Centred
+        // on the designer's area both ways, so it does not grow down toward
+        // the bezel and the bottom button, but never over the icon.
         text.setTypedText(touchgfx::TypedText(T_TEXT_WAITING_FOR_BR_CONNECTION));
         text.resizeToCurrentText();
-        text.setX((HAL::DISPLAY_WIDTH - text.getWidth()) / 2);
+        text.setX(mDesignerTextRect.x
+                + (mDesignerTextRect.width - text.getWidth()) / 2);
+
+        const int16_t iconBottom = icon.getY() + icon.getHeight();
+        int16_t y = mDesignerTextRect.y
+                + (mDesignerTextRect.height - text.getHeight()) / 2;
+        if (y < iconBottom) {
+            y = iconBottom;
+        }
+        text.setY(y);
     }
 
     text.invalidate();

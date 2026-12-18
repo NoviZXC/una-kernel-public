@@ -520,18 +520,25 @@ void Backend::bleMonitorTimCallback(void *arg)
 
 void Backend::findPhoneTimCallback(void *arg)
 {
-    // The send fails while no phone is connected and subscribed to the event
-    // characteristic, so its result is what the screen shows: ringing, or
-    // waiting for a phone. Only a change is sent, not every second.
-    const bool reached = pBleCustomCommandService
-            && pBleCustomCommandService->sendEventFindPhoneAlert(true);
+    if (pBleCustomCommandService) {
+        pBleCustomCommandService->sendEventFindPhoneAlert(true);
+    }
 
-    // Recorded only once the GUI queue takes it: if the push is dropped, the
-    // next tick sees the change again and resends it, without blocking.
+    // The screen follows the subscription, not the send's result: a send can
+    // also fail for a moment (e.g. the notification queue is full) while the
+    // phone is listening, and that must not flip the screen to waiting.
+    const bool reached = pBleCustomCommandService
+            && pBleCustomCommandService->isEventSubscribed();
+
+    // Only a change is sent, not every second, and it is recorded only once
+    // the GUI queue takes it, so a dropped push is resent on the next tick.
+    // If the screen was reopened since the value was read, the exchange fails
+    // and the next tick tells the new screen again.
+    int8_t told = mFindPhoneReached.load();
     const int8_t state = reached ? 1 : 0;
-    if (state != mFindPhoneReached
+    if (state != told
             && sendEventToGui(B2GEvent::FindPhoneStatus {reached})) {
-        mFindPhoneReached = state;
+        mFindPhoneReached.compare_exchange_strong(told, state);
     }
 }
 
@@ -811,16 +818,20 @@ void Backend::guiHandler(const G2BEvent::FindPhone &evt)
     LOG_DEBUG("FindPhone %s\n", evt.enable ? "on" : "off");
     if (evt.enable) {
         // The first alert goes now rather than a second from now, and tells
-        // the screen at once whether a phone is there to hear it. The timer
-        // only starts after it, so the two never run at the same time.
-        mFindPhoneReached = -1;
+        // the screen at once whether a phone is there to hear it. A timer
+        // callback from a previous session may still be running; the
+        // compare-exchange in findPhoneTimCallback keeps it from undoing this
+        // reset.
+        mFindPhoneReached.store(-1);
         findPhoneTimCallback(nullptr);
 
         if (!mFindPhoneTimer.start(1000)) {
             sendEventToGui(B2GEvent::FindPhoneConfirmation {});
         }
     } else {
-        mFindPhoneTimer.stop();
+        if (!mFindPhoneTimer.stop()) {
+            LOG_ERROR("FindPhone: could not stop the alert timer\n");
+        }
         if (pBleCustomCommandService) {
             pBleCustomCommandService->sendEventFindPhoneAlert(false);
         }
@@ -2857,7 +2868,9 @@ void Backend::onFindPhoneConfirmation()
         pBleCustomCommandService->sendEventFindPhoneAlert(false);
     }
     sendEventToGui(B2GEvent::FindPhoneConfirmation {});
-    mFindPhoneTimer.stop();
+    if (!mFindPhoneTimer.stop()) {
+        LOG_ERROR("FindPhone: could not stop the alert timer\n");
+    }
     LOG_DEBUG("Phone found\n");
 }
 
