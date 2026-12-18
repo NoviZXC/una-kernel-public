@@ -21,14 +21,30 @@ $(error Spaces not allowed in path)
 else
 
 ADDITIONAL_SOURCES := 
-ADDITIONAL_INCLUDE_PATHS := 
+# The same extra include paths as simulator/msvs/Application.vcxproj
+ADDITIONAL_INCLUDE_PATHS := ../../../SDK/Libs/Header ../../Libs/Header ../../ThirdParty/Nayuki
 ADDITIONAL_LIBRARY_PATHS := 
 ADDITIONAL_LIBRARIES :=
 export ADDITIONAL_SOURCES ADDITIONAL_INCLUDE_PATHS ADDITIONAL_LIBRARY_PATHS ADDITIONAL_LIBRARIES
 
+# MinGW only: unoptimised, gui/src/model/Model.cpp instantiates so many
+# std::variant helpers that the section names overflow the COFF string table
+# ("file too big", even with -Wa,-mbig-obj). -Og inlines most of them and
+# keeps the build debuggable.
+# --eval runs before the generated Makefile is read, which only appends
+# (+=) to these two variables, so its flags and Designer's user_cflags are
+# kept. It travels in MAKEFLAGS, so it also reaches the generated
+# Makefile's own recursive make; an exported variable doesn't, because
+# MSYS's sh upper-cases inherited variable names. Written without spaces,
+# which MinGW make would split. Objects don't depend on these flags: after
+# changing them, run "clean" first.
+ifeq ($(OS),Windows_NT)
+extra_make_flags := --eval=c_compiler_options+=-Og --eval=cpp_compiler_options+=-Og
+endif
+
 all: $(filter assets,$(MAKECMDGOALS))
 all assets: $(filter clean,$(MAKECMDGOALS))
 all clean assets:
-	@$(MAKE) -r -f generated/simulator/gcc/Makefile -s $(MFLAGS) $@ -C "$(application_path)"
+	@$(MAKE) -r -f generated/simulator/gcc/Makefile -s $(MFLAGS) $(extra_make_flags) $@ -C "$(application_path)"
 endif
 

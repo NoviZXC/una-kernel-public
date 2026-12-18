@@ -53,6 +53,7 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Core/SampleRateAdapter.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Core/SensorDataQueue.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CurrentTimeService.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp"
@@ -141,6 +142,7 @@ add_executable(una-host-tests
     kernel/ChargeThermalMonitor_test.cpp
     kernel/CLIInput_test.cpp
     kernel/ConnParamNegotiation_test.cpp
+    kernel/CurrentTimeService_test.cpp
     kernel/DailyLedger_test.cpp
     kernel/DualAppCommOwnership_test.cpp
     kernel/DualAppCommPushTimeout_test.cpp
@@ -187,6 +189,7 @@ add_executable(una-host-tests
     kernel/ProfileCsc_test.cpp
     kernel/ProfileHrs_test.cpp
     kernel/RevolutionRateEstimator_test.cpp
+    kernel/RtcTimeZoneBackup_test.cpp
     kernel/SampleRateAdapter_test.cpp
     kernel/SensorDataQueue_test.cpp
     kernel/SensorListener_test.cpp

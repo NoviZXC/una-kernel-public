@@ -529,8 +529,8 @@ private:
      // BLE CurrentTimeService
      virtual void onWriteTime(std::tm localTime) override;
      virtual void onReadTime(std::tm &localTime) override;
-     virtual void onWriteTimeZoneDST(int16_t tz, uint16_t dstOffset) override;
-     virtual void onReadTimeZoneDST(int16_t &tz, uint16_t &dstOffset) override;
+     virtual void onWriteTimeZoneDST(int tz, int dstOffset) override;
+     virtual void onReadTimeZoneDST(int &tz, int &dstOffset) override;
      // BLE BatteryService
      virtual void onReadBatteryLevel(float &level) override;
      // BLE File transfer

@@ -175,8 +175,8 @@ void CurrentTimeService::onRead(Ble::CharacteristicHandle chrHandle)
         LocalTime lt {};
 
         if (mObserver) {
-            int16_t tz = 0;
-            uint16_t dstOffset = 0;
+            int tz = 0;
+            int dstOffset = 0;
             mObserver->onReadTimeZoneDST(tz, dstOffset);
             lt.tz = tz / (15 * 60);
             lt.dst = dstOffset / (15 * 60);

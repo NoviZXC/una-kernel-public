@@ -19,5 +19,9 @@
 #define LOG_WARNING_WP(...)  ((void)0)
 #define LOG_INFO_WP(...)     ((void)0)
 #define LOG_DEBUG_WP(...)    ((void)0)
+#define LOG_ERROR_DUMP(...)      ((void)0)
+#define LOG_WARNING_DUMP(...)    ((void)0)
+#define LOG_INFO_DUMP(...)       ((void)0)
+#define LOG_DEBUG_DUMP(...)      ((void)0)
 
 #endif // HOST_TEST_LOGGER_LOGGER_H

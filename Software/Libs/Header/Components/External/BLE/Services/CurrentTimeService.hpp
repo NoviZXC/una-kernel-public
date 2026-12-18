@@ -29,8 +29,10 @@ public:
     public:
         virtual void onWriteTime(std::tm localTime){}
         virtual void onReadTime(std::tm &localTime){}
-        virtual void onWriteTimeZoneDST(int16_t tz, uint16_t dstOffset){}
-        virtual void onReadTimeZoneDST(int16_t &tz, uint16_t &dstOffset){}
+        // Both offsets are in seconds. 'tz' includes DST and spans UTC-12:00 to
+        // UTC+14:00, which does not fit in 16 bits.
+        virtual void onWriteTimeZoneDST(int tz, int dstOffset){}
+        virtual void onReadTimeZoneDST(int &tz, int &dstOffset){}
     protected:
         virtual ~Callback() = default;
     };
@@ -77,6 +79,7 @@ private:
 
     Callback *mObserver = nullptr;
 
+#pragma pack(push, 1)
     /**
      * @brief    Current Time Characteristic (0x2A2B)
      */
@@ -138,7 +141,7 @@ private:
          * @details Indicates why the time was adjusted.
          */
         uint8_t adjustReason;
-    } __attribute__((packed));
+    };
 
 
 
@@ -150,7 +153,7 @@ private:
     struct LocalTime {
         int8_t tz;      ///< Time Zone: (-48 to 56, representing offset in 15-minute intervals from UTC)
         uint8_t dst;    ///< DST Offset
-    } __attribute__((packed));
+    };
 
 
     enum DST {
@@ -171,7 +174,8 @@ private:
         uint8_t accuracy;           ///< Accuracy of the time source in seconds
         uint8_t daysSinceUpdate;    ///< Days Since Update: (0–255, number of days since last update)
         uint8_t hoursSinceUpdate;   ///< Hours Since Update: (0–23, number of hours since last update)
-    } __attribute__((packed));
+    };
+#pragma pack(pop)
 
     enum TimeSource {
         TIME_SRC_UNKNOWN = 0,       ///< Unknown
