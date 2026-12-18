@@ -52,7 +52,7 @@ bool DRV2625::readReg(uint8_t reg, uint8_t &v)
     uint32_t retries = skI2cRetries;
     while (!ret && retries-- > 0) {
         LOG_WARNING("Retry\n");
-        ret = mpI2c->writeMem(mAddr, (uint8_t) reg, 1, &v, 1);
+        ret = mpI2c->readMem(mAddr, (uint8_t) reg, 1, &v, 1);
     }
 
     if (!ret) {
