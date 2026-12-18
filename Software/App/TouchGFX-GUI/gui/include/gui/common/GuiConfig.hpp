@@ -151,6 +151,21 @@ namespace Menu
 
 namespace Top
 {
+
+/**
+ * @brief   Find my Phone in the top menu, off for now.
+ *
+ * The watch can only tell that the alert was delivered to a phone subscribed
+ * to its event characteristic, not that the phone rings: that subscription
+ * also carries media control and the other CCS events, and the UNA app does
+ * not ring on the Find my Phone event (0x02) yet. Until a phone app does,
+ * the entry stays out of the menu. Build with FIND_PHONE_IN_TOP_MENU=1 to try
+ * the screen against a phone app that rings.
+ */
+#ifndef FIND_PHONE_IN_TOP_MENU
+#define FIND_PHONE_IN_TOP_MENU 0
+#endif
+
 /**
  * @brief   Top menu items.
  * @note    The order of items is important, it is used in the menu logic.
@@ -160,7 +175,9 @@ enum Id {
     ID_SETTINGS,
     ID_ALERTS,
     ID_SLEEP,
+#if FIND_PHONE_IN_TOP_MENU
     ID_FIND_PHONE,
+#endif
 
     ID_COUNT,   // How many entries the menu has that are not apps
 
