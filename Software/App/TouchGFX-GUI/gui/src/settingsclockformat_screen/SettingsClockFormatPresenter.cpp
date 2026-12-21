@@ -9,12 +9,22 @@ SettingsClockFormatPresenter::SettingsClockFormatPresenter(SettingsClockFormatVi
 
 void SettingsClockFormatPresenter::activate()
 {
-    // The shared picker edits either the time format or the date order.
-    const bool dateMode = model->isClockPickerDate();
-    view.configure(dateMode);
-    view.setSelection(dateMode
-        ? static_cast<int16_t>(model->getLocalSettings().clock.dateOrder)
-        : static_cast<int16_t>(model->getLocalSettings().clock.format));
+    const WatchSettingsLocal::Clock& clock = model->getLocalSettings().clock;
+
+    // The shared picker edits the time format, the date order or the time zone.
+    switch (model->getClockPicker()) {
+        case Model::ClockPicker::TIME_ZONE:
+            view.configureTimeZone(clock.timeZone);
+            break;
+        case Model::ClockPicker::DATE_ORDER:
+            view.configure(true);
+            view.setSelection(static_cast<int16_t>(clock.dateOrder));
+            break;
+        case Model::ClockPicker::TIME_FORMAT:
+            view.configure(false);
+            view.setSelection(static_cast<int16_t>(clock.format));
+            break;
+    }
 
     // Reset idle timer
     model->resetIdleTimer();
@@ -36,5 +46,12 @@ void SettingsClockFormatPresenter::saveDateOrder(WatchSettingsLocal::Clock::Date
 {
     WatchSettingsLocal sett = model->getLocalSettings();
     sett.clock.dateOrder = order;
+    model->saveLocalSettings(sett);
+}
+
+void SettingsClockFormatPresenter::saveTimeZone(int16_t zone)
+{
+    WatchSettingsLocal sett = model->getLocalSettings();
+    sett.clock.timeZone = zone;
     model->saveLocalSettings(sett);
 }

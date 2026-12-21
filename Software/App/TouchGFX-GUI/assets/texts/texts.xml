@@ -317,6 +317,15 @@
       <Text Id="TEXT_DATE_FORMAT" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">Date Format</Translation>
       </Text>
+      <Text Id="TEXT_TIME_ZONE" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">Time Zone</Translation>
+      </Text>
+      <Text Id="TEXT_TIME_ZONE_UC" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">TIME ZONE</Translation>
+      </Text>
+      <Text Id="TEXT_AUTO" Alignment="Left" TypographyId="Poppins_Regular_18">
+        <Translation Language="GB">Auto</Translation>
+      </Text>
       <Text Id="TEXT_DD_MM" Alignment="Left" TypographyId="Poppins_Regular_18">
         <Translation Language="GB">DD/MM</Translation>
       </Text>

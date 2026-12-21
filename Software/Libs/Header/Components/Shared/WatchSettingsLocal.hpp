@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 5;
+    static constexpr uint8_t kVersion = 6;
 
     /**
      * @brief GPS power mode enumeration.
@@ -62,41 +62,28 @@ struct WatchSettingsLocal {
             DATE_ORDER_COUNT   ///< Total number of date orders (for iteration).
         };
 
-        enum TimeZone {
-            TZ_AUTO_BLE = 0,    ///< Use BLE-synced / RTC offset
-            TZ_CET,             ///< Europe/Brussels, Paris, Berlin (Auto DST)
-            TZ_UK,              ///< Europe/London (Auto DST)
-            TZ_EET,             ///< Europe/Athens, Helsinki (Auto DST)
-            TZ_UTC,             ///< UTC+0 (Fixed)
-            TZ_UTC_PLUS_1,      ///< UTC+1 (Fixed)
-            TZ_UTC_PLUS_2,      ///< UTC+2 (Fixed)
-            TZ_EST,             ///< US Eastern (Auto DST)
-            TZ_PST,             ///< US Pacific (Auto DST)
+        /// No zone picked: the face shows the phone's zone (TimeZoneTable::kAuto).
+        static constexpr int16_t kTimeZoneAuto = -1;
 
-            TZ_COUNT
-        };
-     
         Format format = FMT_24H;            ///< Time format of the watch face.
         bool seconds = false;               ///< Show seconds next to hours and minutes.
         DateOrder dateOrder = DATE_DMY;     ///< Day/month order on the watch face.
+
+        // Added in version 6
+        /// Zone shown on the face: an index in TimeZoneTable, or kTimeZoneAuto
+        /// for the phone's. Stored in the file by its IANA name.
+        int16_t timeZone = kTimeZoneAuto;
 
         /**
          * @brief Equality operator to compare two clock configurations.
          * @param other The other Clock object to compare.
          * @return 'true' if the configurations are equal, 'false' otherwise.
-        
-        */
-
-        TimeZone timeZone = TZ_AUTO_BLE;    ///< Time zone / DST rule preset.
-
+         */
         bool operator==(const Clock &other) const
         {
-            return (format == other.format &&
-                    seconds == other.seconds &&
-                    dateOrder == other.dateOrder &&
+            return (format == other.format && seconds == other.seconds && dateOrder == other.dateOrder &&
                     timeZone == other.timeZone);
         }
-
 
         /**
          * @brief Inequality operator to compare two clock configurations.

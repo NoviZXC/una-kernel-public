@@ -138,10 +138,15 @@ public:
     void saveLocalSettings(const WatchSettingsLocal &sett);
     void resetSettings();
 
-    // Selects which value the shared clock "FORMAT" picker edits: the time
-    // format (false) or the date order (true). Set before opening the picker.
-    void setClockPickerDate(bool date) { mClockPickerDate = date; }
-    bool isClockPickerDate() const { return mClockPickerDate; }
+    // What the shared clock picker (the SettingsClockFormat screen) edits.
+    // Set before opening the picker.
+    enum class ClockPicker : uint8_t {
+        TIME_FORMAT,
+        DATE_ORDER,
+        TIME_ZONE,
+    };
+    void setClockPicker(ClockPicker picker) { mClockPicker = picker; }
+    ClockPicker getClockPicker() const { return mClockPicker; }
 
     // Switch sleep mode by hand. The backend owns the state and answers with
     // the local settings, which reach listeners through onLocalSettings().
@@ -441,8 +446,8 @@ protected:
         uint16_t sleep = 0;
     } mMenuPosition {};
 
-    /// Which value the shared clock "FORMAT" picker currently edits (see setClockPickerDate).
-    bool mClockPickerDate = false;
+    /// What the shared clock picker currently edits (see setClockPicker).
+    ClockPicker mClockPicker = ClockPicker::TIME_FORMAT;
 
     /// See getLastGlanceList().
     App::GlanceListRef mLastGlanceList;

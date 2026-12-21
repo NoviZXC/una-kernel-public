@@ -54,6 +54,7 @@
 #include "Compass/Compass.hpp"
 
 #include "Loggers/BatteryLogger.hpp"
+#include "Time/TimeZoneTable.hpp"
 #include "Loggers/AccelLogger.hpp"
 #include "Loggers/AccelBleLogger.hpp"
 
@@ -466,6 +467,18 @@ private:
     /// Reload the settings the host may have edited over the drive. Only once
     /// the host can no longer reach the volume.
     void reloadSettingsAfterMsd();
+
+    /// Show the zone picked in Settings > Clock (an index in TimeZoneTable),
+    /// or with TimeZoneTable::kAuto the phone's zone, and redraw the face.
+    /// A picked zone sets only the C library's rule: the RTC backup registers
+    /// keep the phone's zone, which Auto shows.
+    void applyTimeZone(int16_t zone);
+
+    /// The zone applyTimeZone() last applied. Read by the BLE time callbacks.
+    std::atomic<int16_t> mTimeZone{TimeZoneTable::kAuto};
+
+    /// Set the clock to a UTC time, and redraw the face.
+    void setClockUtc(int64_t utc);
 
     /// Close the system and battery logs before the volume goes to the host,
     /// and open new ones after it comes back. Backend thread only. Suspend

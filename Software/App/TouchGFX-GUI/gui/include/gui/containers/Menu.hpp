@@ -31,6 +31,8 @@ public:
 
     void setInfoMsg(TypedTextId msgId);
     void setInfoMsg(uint16_t count, TypedTextId msgId);
+    // A message that is not in the text database; empty or null hides it.
+    void setInfoMsg(const touchgfx::Unicode::UnicodeChar *msg);
     void setInfoMsgColor(touchgfx::colortype color);
 
     Buttons &getButtons();
@@ -43,6 +45,12 @@ public:
     void snapToItem(int16_t itemIndex);
     uint16_t getSelectedItem();
 
+
+    // Whether one line of text in this font is fully visible in the selected
+    // (centre) row: inside the round screen and clear of the side bar's arc,
+    // not just inside the row's box. Lets a screen pick a smaller font for a
+    // long label; nothing in Menu calls it.
+    bool centreRowFits(const touchgfx::Unicode::UnicodeChar *text, TypedTextId font);
 
     ScrollWheelWithSelectionStyle &getWheel();
     MenuItemSelected *getSelectedItem(int16_t itemIndex);

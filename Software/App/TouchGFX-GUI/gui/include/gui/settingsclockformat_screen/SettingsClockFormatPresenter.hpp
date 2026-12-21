@@ -31,6 +31,8 @@ public:
 
     void saveFormat(WatchSettingsLocal::Clock::Format format);
     void saveDateOrder(WatchSettingsLocal::Clock::DateOrder order);
+    /** @brief Save the time zone: an index in TimeZoneTable, or TimeZoneTable::kAuto. */
+    void saveTimeZone(int16_t zone);
 
 private:
     SettingsClockFormatPresenter();

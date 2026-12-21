@@ -29,11 +29,8 @@ public:
 
     virtual void onIdleTimeout() override { model->application().gotoHomeScreenNoTransition(); }
 
-    /** @brief Choose which value the shared FORMAT picker edits (time vs date). */
-    void setClockPickerDate(bool date) { model->setClockPickerDate(date); }
-
-    /** @brief Persist the selected timezone/DST preset. */
-    void saveTimeZone(WatchSettingsLocal::Clock::TimeZone tz);
+    /** @brief Choose what the shared clock picker edits. */
+    void setClockPicker(Model::ClockPicker picker) { model->setClockPicker(picker); }
 
 private:
     SettingsClockPresenter();

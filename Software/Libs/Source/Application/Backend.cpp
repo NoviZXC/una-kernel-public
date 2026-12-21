@@ -36,6 +36,8 @@
 #include "Instances/InstanceDailyHealthService.hpp"
 #include "Debug/ActivityWatcher.hpp"
 #include "Time/TimePorting.hpp"
+#include "Time/CivilTime.hpp"
+#include "Time/PhoneTime.hpp"
 
 #include "Instances/InstanceI2C.hpp"
 #include "Instances/InstanceSensorLayer.hpp"
@@ -67,61 +69,6 @@ namespace {
 // The FatFs volume the USB drive exposes: UNA WATCH, USER_ROOT_DIR ("2:"),
 // FLASH_DISK_USR in the disk layer.
 constexpr uint8_t kUserVolume = 2;
-
-/** add helper function that maps 
-WatchSettingsLocal::Clock::TimeZone to both the RTC backup registers 
-and the POSIX TZ string */
-
-void applyLocalTimeZone(WatchSettingsLocal::Clock::TimeZone tzPreset)
-{
-    using TZ = WatchSettingsLocal::Clock::TimeZone;
-    switch (tzPreset) {
-        case TZ::TZ_CET:
-            Driver::Rtc::GetInstance().setTimeZone(3600);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("CET-1CEST,M3.5.0,M10.5.0/3");
-            break;
-        case TZ::TZ_UK:
-            Driver::Rtc::GetInstance().setTimeZone(0);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("GMT0BST,M3.5.0/1,M10.5.0");
-            break;
-        case TZ::TZ_EET:
-            Driver::Rtc::GetInstance().setTimeZone(7200);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("EET-2EEST,M3.5.0/3,M10.5.0/4");
-            break;
-        case TZ::TZ_UTC:
-            Driver::Rtc::GetInstance().setTimeZone(0);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("UTC0");
-            break;
-        case TZ::TZ_UTC_PLUS_1:
-            Driver::Rtc::GetInstance().setTimeZone(3600);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("UNA-1");
-            break;
-        case TZ::TZ_UTC_PLUS_2:
-            Driver::Rtc::GetInstance().setTimeZone(7200);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("UNA-2");
-            break;
-        case TZ::TZ_EST:
-            Driver::Rtc::GetInstance().setTimeZone(-18000);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("EST5EDT,M3.2.0,M11.1.0");
-            break;
-        case TZ::TZ_PST:
-            Driver::Rtc::GetInstance().setTimeZone(-28800);
-            Driver::Rtc::GetInstance().setDstOffset(0);
-            TimePorting_setTimeZoneRule("PST8PDT,M3.2.0,M11.1.0");
-            break;
-        case TZ::TZ_AUTO_BLE:
-        default:
-            TimePorting_updateTimeZone();
-            break;
-    }
-}
 
 // Push the user-configured moderate-intensity HR cutoff into the
 // activity-minute tracker's HR path. The zone-1 upper bound
@@ -230,8 +177,8 @@ void Backend::thread()
 
     WatchSettingsLocal settingsLocal = Settings::LocalManager::GetInstance().getSettings();
     sendEventToGui(B2GEvent::SettingsLocal{settingsLocal});
-    applyLocalTimeZone(settingsLocal.clock.timeZone);
-    
+    applyTimeZone(settingsLocal.clock.timeZone);
+
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
 
     // External-accessory config (feature flag + remembered straps) for the
@@ -1020,8 +967,10 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     const WatchSettingsLocal current = slm.getSettings();
     const bool faceChanged = current.watchfaceAppId != evt.settings.watchfaceAppId;
 
-    if (current.clock.timeZone != evt.settings.clock.timeZone) {
-        applyLocalTimeZone(evt.settings.clock.timeZone);
+    // Against the zone applied rather than the saved one, so a GUI copy that
+    // matches what is saved but not yet shown still applies it.
+    if (evt.settings.clock.timeZone != mTimeZone) {
+        applyTimeZone(evt.settings.clock.timeZone);
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
@@ -2486,7 +2435,7 @@ void Backend::reloadSettingsAfterMsd()
     sam.refreshBackup();
 
     applyActivityHrThreshold();   // HR zones may have changed via MSD
-    applyLocalTimeZone(slm.getSettings().clock.timeZone);
+    applyTimeZone(slm.getSettings().clock.timeZone);  // May have changed via MSD
 
     WatchSettings settings = sm.getSettings();
     sendEventToGui(B2GEvent::Settings{settings});
@@ -2637,10 +2586,46 @@ void Backend::onDisconnect(uint8_t reason)
     sendEventToGui(B2GEvent::BleConnect{false});
 }
 
+void Backend::applyTimeZone(int16_t zone)
+{
+    const TimeZoneTable::Zone *picked = TimeZoneTable::get(zone);
+    if (picked != nullptr) {
+        TimePorting_setTimeZoneRule(picked->rule);
+        mTimeZone = zone;
+    } else {
+        mTimeZone = TimeZoneTable::kAuto;
+        TimePorting_updateTimeZone();  // The phone's zone, from the RTC backup registers
+    }
+    LOG_INFO("time zone: %s\n", picked != nullptr ? picked->name : "auto");
+
+    // Redraw the face now, rather than at the end of the minute.
+    time_t now = time(nullptr);
+    std::tm localTime{};
+    if (localtime_r(&now, &localTime) != nullptr) {
+        sendEventToGui(B2GEvent::Time{localTime});
+    }
+}
+
+void Backend::setClockUtc(int64_t utc)
+{
+    TimePorting_setTime(CivilTime::fromSeconds(utc));
+
+    time_t now = time(nullptr);
+    std::tm localTime{};
+    if (localtime_r(&now, &localTime) != nullptr) {
+        sendEventToGui(B2GEvent::Time{localTime});
+    }
+}
+
 // BLE CurrentTimeService
 void Backend::onWriteTime(std::tm localTime)
 {
-    if (Settings::LocalManager::GetInstance().getSettings().clock.timeZone != WatchSettingsLocal::Clock::TZ_AUTO_BLE) {
+    // With a zone picked, the C library's rule is that zone's, not the
+    // phone's: convert with the phone's own offset, which the RTC backup
+    // registers hold.
+    if (mTimeZone != TimeZoneTable::kAuto) {
+        Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+        setClockUtc(PhoneTime::localToUtc(localTime, rtc.getTimeZone() + rtc.getDstOffset()));
         return;
     }
 
@@ -2683,10 +2668,6 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
     int tzCurrent        = Driver::Rtc::GetInstance().getTimeZone();
     int dstOffsetCurrent = Driver::Rtc::GetInstance().getDstOffset();
 
-    if (Settings::LocalManager::GetInstance().getSettings().clock.timeZone != WatchSettingsLocal::Clock::TZ_AUTO_BLE) {
-        return;
-    }
-
     // BLE TimeZone already includes DST,
     // however in the system we use them separately
     tz -= dstOffset;
@@ -2695,6 +2676,21 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
     // has to be written so it reads as set.
     if (Driver::Rtc::GetInstance().isTimeZoneSet() &&
         tzCurrent == tz && dstOffsetCurrent == dstOffset) {
+        return;
+    }
+
+    // With a zone picked, store the phone's zone and keep the face on the
+    // picked one. Keep the phone's local time, as Auto does below: a time the
+    // phone sent before this was converted with its old offset.
+    if (mTimeZone != TimeZoneTable::kAuto) {
+        Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+        const bool clockSet = rtc.isTimeSet();
+        const int64_t utc = static_cast<int64_t>(time(nullptr));
+        rtc.setTimeZone(tz);
+        rtc.setDstOffset(dstOffset);
+        if (clockSet) {
+            setClockUtc(PhoneTime::afterOffsetChange(utc, tzCurrent + dstOffsetCurrent, tz + dstOffset));
+        }
         return;
     }
 
@@ -2729,14 +2725,18 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 
 void Backend::onReadTimeZoneDST(int &tz, int &dstOffset)
 {
-    const auto preset = Settings::LocalManager::GetInstance().getSettings().clock.timeZone;
-    if (preset != WatchSettingsLocal::Clock::TZ_AUTO_BLE) {
+    // With a zone picked, the offset the face shows. The live TZ is the
+    // picked zone's rule, so newlib works it out. The app only reads this
+    // for its developer menu; it never writes a read zone back.
+    if (mTimeZone != TimeZoneTable::kAuto) {
         time_t now = time(nullptr);
-        std::tm localTime{};
-        const bool isDst = (localtime_r(&now, &localTime) != nullptr) && (localTime.tm_isdst > 0);
-        dstOffset = isDst ? 3600 : 0;
-        tz = Driver::Rtc::GetInstance().getTimeZone() + dstOffset;
-        return;
+        std::tm local{};
+        if (localtime_r(&now, &local) != nullptr) {
+            tz = static_cast<int>(CivilTime::toSeconds(local) - static_cast<int64_t>(now));
+            // newlib's _timezone: the rule's standard offset, in seconds west of UTC.
+            dstOffset = (local.tm_isdst > 0) ? tz + static_cast<int>(_timezone) : 0;
+            return;
+        }
     }
 
     dstOffset = Driver::Rtc::GetInstance().getDstOffset();

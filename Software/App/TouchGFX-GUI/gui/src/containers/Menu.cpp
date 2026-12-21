@@ -1,4 +1,17 @@
 #include <gui/containers/Menu.hpp>
+#include <touchgfx/TypedText.hpp>
+#include <touchgfx/hal/HAL.hpp>
+
+namespace {
+
+/// Radius from the screen's centre that text stays inside. The side bar's arc
+/// (SideBarBigBase: radius 112, line width 8.5, centred on the screen) is drawn
+/// over the wheel, so its inner edge, 112 - 8.5 / 2 = 107.75, is the limit.
+/// Less 2 px for the anti-aliased edges of the letters and the arc. Keep in
+/// step with VISIBLE_RADIUS in gen_time_zone_table.py.
+constexpr int32_t kVisibleRadius = 105;
+
+}  // namespace
 
 
 Menu::Menu() : 
@@ -101,6 +114,17 @@ void Menu::setInfoMsg(uint16_t count, TypedTextId msgId)
     info.invalidate();
 }
 
+void Menu::setInfoMsg(const touchgfx::Unicode::UnicodeChar *msg)
+{
+    if (msg != nullptr && msg[0] != 0) {
+        Unicode::snprintf(infoBuffer, INFO_SIZE, "%s", msg);
+        info.setVisible(true);
+    } else {
+        info.setVisible(false);
+    }
+    info.invalidate();
+}
+
 void Menu::setInfoMsgColor(touchgfx::colortype color)
 {
     info.setColor(color);
@@ -153,6 +177,37 @@ void Menu::snapToItem(int16_t itemIndex)
 uint16_t Menu::getSelectedItem()
 {
     return wheel.getSelectedItem();
+}
+
+bool Menu::centreRowFits(const touchgfx::Unicode::UnicodeChar *text, TypedTextId font)
+{
+    if (text == nullptr || font == TYPED_TEXT_INVALID) {
+        return true;
+    }
+    const touchgfx::Font *f = touchgfx::TypedText(font).getFont();
+
+    // The selected row on the screen, and one line of text centred in it, as
+    // MenuItemSelected places it (alignTextY).
+    const int32_t rowY = getAbsoluteRect().y + wheel.getY() + wheel.getSelectedItemOffset();
+    const int32_t rowHeight = wheel.getDrawableSize();
+    const int32_t lineHeight = f->getHeight();
+    const int32_t top = rowY + (rowHeight - lineHeight) / 2;
+    const int32_t bottom = top + lineHeight;
+
+    // The line's edge farthest from the screen's centre sets the width.
+    const int32_t centreY = touchgfx::HAL::DISPLAY_HEIGHT / 2;
+    const int32_t dTop = top > centreY ? top - centreY : centreY - top;
+    const int32_t dBottom = bottom > centreY ? bottom - centreY : centreY - bottom;
+    const int32_t d = dTop > dBottom ? dTop : dBottom;
+    if (d >= kVisibleRadius) {
+        return false;
+    }
+
+    // Centred text of width w reaches w / 2 from the centre line; at height d
+    // the circle reaches sqrt(R^2 - d^2). Squared and doubled, no sqrt needed:
+    // w^2 <= 4 * (R^2 - d^2).
+    const int32_t w = f->getStringWidth(text);
+    return w * w <= 4 * (kVisibleRadius * kVisibleRadius - d * d);
 }
 
 ScrollWheelWithSelectionStyle &Menu::getWheel()

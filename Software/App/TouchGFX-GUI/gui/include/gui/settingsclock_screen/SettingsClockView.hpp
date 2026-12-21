@@ -17,13 +17,15 @@ public:
 
     void setFormat(WatchSettingsLocal::Clock::Format format);
     void setDateOrder(WatchSettingsLocal::Clock::DateOrder order);
-    void setTimeZone(WatchSettingsLocal::Clock::TimeZone tz);
+    /** @brief Show the time zone, an index in TimeZoneTable or Auto, as the row's tip. */
+    void setTimeZone(int16_t zone);
 
 protected:
     WatchSettingsLocal::Clock::Format mFormat {};
     WatchSettingsLocal::Clock::DateOrder mDateOrder {};
-    WatchSettingsLocal::Clock::TimeZone mTimeZone {};
-    touchgfx::Unicode::UnicodeChar mTzTipBuf[20] {};
+    int16_t mTimeZone = WatchSettingsLocal::Clock::kTimeZoneAuto;
+    /// The time zone row's tip: Auto, or a city of up to 13 characters.
+    touchgfx::Unicode::UnicodeChar mTimeZoneTip[16]{};
 
     virtual void handleKeyEvent(uint8_t key) override;
 };

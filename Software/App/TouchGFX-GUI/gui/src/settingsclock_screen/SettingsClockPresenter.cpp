@@ -20,13 +20,6 @@ void SettingsClockPresenter::activate()
     view.setTimeZone(model->getLocalSettings().clock.timeZone);
 }
 
-void SettingsClockPresenter::saveTimeZone(WatchSettingsLocal::Clock::TimeZone tz)
-{
-    WatchSettingsLocal sett = model->getLocalSettings();
-    sett.clock.timeZone = tz;
-    model->saveLocalSettings(sett);
-}
-
 void SettingsClockPresenter::deactivate()
 {
     model->setPosMenuClock(view.getPositionId());

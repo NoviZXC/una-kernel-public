@@ -2339,6 +2339,21 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Time/TimeUtils.h</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Time/CivilTime.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Time/CivilTime.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Time/PhoneTime.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Time/PhoneTime.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Time/TimeZoneTable.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Time/TimeZoneTable.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/USB/AL94.I-CUBE-USBD-COMPOSITE_conf.h</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/USB/AL94.I-CUBE-USBD-COMPOSITE_conf.h</locationURI>
@@ -3202,6 +3217,16 @@
 			<name>Libs/Source/Components/Time/TimeUtils.c</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Time/TimeUtils.c</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Time/TimeZoneData.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Time/TimeZoneData.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Time/TimeZoneTable.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Time/TimeZoneTable.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/USB/UsbDevice.cpp</name>

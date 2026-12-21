@@ -54,6 +54,8 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Core/SensorDataQueue.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CurrentTimeService.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneData.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Time/TimeZoneTable.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp"
@@ -166,6 +168,8 @@ add_executable(una-host-tests
     kernel/ParserCAMS_test.cpp
     kernel/ParserCANS_test.cpp
     kernel/PhoneNotification_test.cpp
+    kernel/PhoneTime_test.cpp
+    kernel/PosixTimeZone.cpp   # The rule reader the time zone tests use
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
     kernel/HrTracker_test.cpp
@@ -205,6 +209,7 @@ add_executable(una-host-tests
     kernel/SleepSchedule_test.cpp
     kernel/SourceStepTrack_test.cpp
     kernel/SourceTick_test.cpp
+    kernel/TimeZoneTable_test.cpp
     kernel/VariantAlias_test.cpp
     kernel/WordMove_test.cpp
 )

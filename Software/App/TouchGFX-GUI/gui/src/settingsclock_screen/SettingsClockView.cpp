@@ -1,44 +1,9 @@
 #include <gui/settingsclock_screen/SettingsClockView.hpp>
+#include "Time/TimeZoneTable.hpp"
 
 SettingsClockView::SettingsClockView()
 {
 
-}
-
-namespace {
-const char* tzPresetLabel(WatchSettingsLocal::Clock::TimeZone tz)
-{
-    using TZ = WatchSettingsLocal::Clock::TimeZone;
-    switch (tz) {
-        case TZ::TZ_CET:        return "CET DST";
-        case TZ::TZ_UK:         return "UK DST";
-        case TZ::TZ_EET:        return "EET DST";
-        case TZ::TZ_UTC:        return "UTC";
-        case TZ::TZ_UTC_PLUS_1: return "UTC+1";
-        case TZ::TZ_UTC_PLUS_2: return "UTC+2";
-        case TZ::TZ_EST:        return "EST DST";
-        case TZ::TZ_PST:        return "PST DST";
-        case TZ::TZ_AUTO_BLE:
-        default:                return "AUTO";
-    }
-}
-} // namespace
-
-void SettingsClockView::setTimeZone(WatchSettingsLocal::Clock::TimeZone tz)
-{
-    mTimeZone = tz;
-
-    const size_t maxLen = sizeof(mTzTipBuf) / sizeof(mTzTipBuf[0]);
-    touchgfx::Unicode::strncpy(mTzTipBuf, tzPresetLabel(mTimeZone), maxLen - 1);
-    mTzTipBuf[maxLen - 1] = 0;
-
-    MenuItemSelected *pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Clock::ID_TIMEZONE);
-    MenuItemNotSelected *pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Clock::ID_TIMEZONE);
-
-    pS->configTip(T_TEXT_TIME, mTzTipBuf);
-    pN->configTip(T_TEXT_TIME, mTzTipBuf);
-
-    menu.invalidate();
 }
 
 void SettingsClockView::setupScreen()
@@ -52,7 +17,7 @@ void SettingsClockView::setupScreen()
     // SECONDS is temporarily hidden - see GuiConfig.hpp.
 
     // Each entry carries its current value as a tip, so both of its items are
-    // configured by setFormat() / setDateOrder().
+    // configured by setFormat() / setDateOrder() / setTimeZone().
     setFormat(mFormat);
     setDateOrder(mDateOrder);
     setTimeZone(mTimeZone);
@@ -109,6 +74,29 @@ void SettingsClockView::setDateOrder(WatchSettingsLocal::Clock::DateOrder order)
     menu.invalidate();
 }
 
+void SettingsClockView::setTimeZone(int16_t zone)
+{
+    mTimeZone = zone;
+
+    // Auto, or the picked zone's city.
+    constexpr uint16_t kTipLength = sizeof(mTimeZoneTip) / sizeof(mTimeZoneTip[0]) - 1;
+    const TimeZoneTable::Zone *picked = TimeZoneTable::get(mTimeZone);
+    if (picked != nullptr) {
+        Unicode::strncpy(mTimeZoneTip, picked->label, kTipLength);
+    } else {
+        Unicode::strncpy(mTimeZoneTip, TypedText(T_TEXT_AUTO).getText(), kTipLength);
+    }
+    mTimeZoneTip[kTipLength] = 0;
+
+    MenuItemSelected *pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Clock::ID_TIMEZONE);
+    MenuItemNotSelected *pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Clock::ID_TIMEZONE);
+
+    pS->configTip(T_TEXT_TIME_ZONE, mTimeZoneTip);
+    pN->configTip(T_TEXT_TIME_ZONE, mTimeZoneTip);
+
+    menu.invalidate();
+}
+
 void SettingsClockView::handleKeyEvent(uint8_t key)
 {
     if (key == Gui::Config::Button::L1) {
@@ -125,25 +113,17 @@ void SettingsClockView::handleKeyEvent(uint8_t key)
         switch (id) {
             // ID_SECONDS is temporarily hidden - see GuiConfig.hpp.
             case Gui::Config::Menu::Top::Settings::Clock::ID_TIME_FORMAT:
-                presenter->setClockPickerDate(false);
+                presenter->setClockPicker(Model::ClockPicker::TIME_FORMAT);
                 application().gotoSettingsClockFormatScreenNoTransition();
                 break;
             case Gui::Config::Menu::Top::Settings::Clock::ID_DATE_FORMAT:
-                presenter->setClockPickerDate(true);
+                presenter->setClockPicker(Model::ClockPicker::DATE_ORDER);
                 application().gotoSettingsClockFormatScreenNoTransition();
                 break;
-            
-            /* each press cycles to the next timezone preset, 
-            updates the row immediately, and persists it*/
-
             case Gui::Config::Menu::Top::Settings::Clock::ID_TIMEZONE:
-            {
-                using TZ = WatchSettingsLocal::Clock::TimeZone;
-                const auto next = static_cast<TZ>((static_cast<uint8_t>(mTimeZone) + 1) % TZ::TZ_COUNT);
-                setTimeZone(next);
-                presenter->saveTimeZone(next);
+                presenter->setClockPicker(Model::ClockPicker::TIME_ZONE);
+                application().gotoSettingsClockFormatScreenNoTransition();
                 break;
-            }
             default:
                 break;
         };

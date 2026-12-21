@@ -6,7 +6,7 @@
  *
  * @code{.json}
  * {
- *   "version":5,
+ *   "version":6,
  *   "alertMute":false,
  *   "watchFaceId":"A1C0F5D38B26E479",
  *   "gpsPwrMode":0,
@@ -24,7 +24,8 @@
  *   "clock":{
  *     "format":0,
  *     "seconds":false,
- *     "dateOrder":0
+ *     "dateOrder":0,
+ *     "timeZone":"Europe/London"
  *   },
  *   "backlight":{
  *     "timeout":5,
@@ -52,6 +53,7 @@
 #include "main.h"
 #include "SDK/JSON/JsonStreamReader.hpp"
 #include "SDK/JSON/JsonStreamWriter.hpp"
+#include "Time/TimeZoneTable.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -64,6 +66,9 @@ namespace Settings
 
 namespace
 {
+
+static_assert(WatchSettingsLocal::Clock::kTimeZoneAuto == TimeZoneTable::kAuto,
+              "Auto is the same value in the settings and in the zone table");
 
 /// Keys of the sleep windows, in WatchSettingsLocal::Sleep::days order.
 constexpr const char *kDayKeys[WatchSettingsLocal::Sleep::kDays] = {
@@ -150,11 +155,11 @@ bool LocalManager::parse(const char*         buff,
         settings.clock.dateOrder = static_cast<WatchSettingsLocal::Clock::DateOrder>(dateOrder);
     }
 
-    uint8_t timeZone = 0;
-    if (r.get("clock.timeZone", timeZone)
-            && timeZone < WatchSettingsLocal::Clock::TimeZone::TZ_COUNT) {
-        settings.clock.timeZone = static_cast<WatchSettingsLocal::Clock::TimeZone>(timeZone);
-    }
+    // Version 6. The zone's IANA name, empty for Auto. A name this firmware's
+    // table does not have, or a value that is not a name, loads as Auto.
+    std::string_view timeZone;
+    r.get("clock.timeZone", timeZone);
+    settings.clock.timeZone = TimeZoneTable::find(timeZone);
 
     // Version 4. As with the clock map, a file written before these existed
     // leaves the defaults in place, so no migration branch is needed. A value
@@ -251,8 +256,8 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         SDK::JsonStreamWriter::KeyedMapScope m{w, "clock"};
         w.add("format", static_cast<uint8_t>(settings.clock.format));
         w.add("seconds", settings.clock.seconds);
-        w.add("dateOrder", static_cast<uint8_t>(settings.clock.dateOrder));  
-        w.add("timeZone", static_cast<uint8_t>(settings.clock.timeZone));
+        w.add("dateOrder", static_cast<uint8_t>(settings.clock.dateOrder));
+        w.add("timeZone", TimeZoneTable::settingName(settings.clock.timeZone));
     }
 
     {
