@@ -3058,14 +3058,13 @@ void Backend::onGpsFix(bool acquired)
 void Backend::onGpsTime(std::time_t utc)
 {
     std::time_t rtc = time(nullptr);
-    uint32_t diff = std::abs(utc - rtc);
+    int64_t diff = static_cast<int64_t>(utc) - static_cast<int64_t>(rtc);
 
-    //LOG_DEBUG("onGpsTime utc = %u, rtc = %u, diff = %d seconds\n", (uint32_t)utc, (uint32_t)rtc, diff);
-
-    if (diff > 5) {
-        std::tm gpstm {};
-        gmtime_r(&utc, &gpstm);
-        Driver::Rtc::GetInstance().set(gpstm);
+    if (diff > 5 || diff < -5) {
+        LOG_INFO("GPS time: clock off by %ld s, corrected\n", static_cast<long>(diff));
+        // The phone's path too: sets the RTC under the time lock and redraws
+        // the face now, rather than at the end of the minute.
+        setClockUtc(static_cast<int64_t>(utc));
     }
 }
 
