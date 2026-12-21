@@ -294,6 +294,8 @@ struct AppsIdle {
 // data, so the Glances screen needs a new list. Carries no PID: one list
 // answers for every app that reported, see App::GlanceListSignal.
 struct AppGlancesChanged {
+    /// The Glances screen visit it is for (App::GlanceListSignal::visit()).
+    uint32_t visit = 0;
 };
 
 // Internal (Backend-posted, NOT sent by the GUI): an app stopped while the
@@ -543,6 +545,8 @@ struct UserAppGlanceList {
     /// Sent while the Glances screen is closed, for the GUI to keep, rather
     /// than one of a visit's lists: it does not count as the list in flight.
     bool atRest = false;
+    /// The Glances screen visit it was built for (App::GlanceListSignal::visit()).
+    uint32_t visit = 0;
 };
 
 

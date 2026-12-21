@@ -31,7 +31,7 @@ using App::GlanceListSignal;
 TEST(GlanceListSignal, FirstReportAsksForAList)
 {
     GlanceListSignal s;
-    EXPECT_TRUE(s.markDirty());
+    EXPECT_TRUE(s.markDirty(s.visit()));
     EXPECT_TRUE(s.inFlight());
 }
 
@@ -39,24 +39,24 @@ TEST(GlanceListSignal, FirstReportAsksForAList)
 TEST(GlanceListSignal, ReportsWhileInFlightAreCoalesced)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    EXPECT_FALSE(s.markDirty());
-    EXPECT_FALSE(s.markDirty());
-    s.beginBuild();
-    EXPECT_FALSE(s.markDirty()) << "the list is still waiting for the GUI";
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    EXPECT_FALSE(s.markDirty(s.visit()));
+    EXPECT_FALSE(s.markDirty(s.visit()));
+    s.beginBuild(s.visit());
+    EXPECT_FALSE(s.markDirty(s.visit())) << "the list is still waiting for the GUI";
 }
 
 // Reported after the list was built: the GUI taking it asks for the next.
 TEST(GlanceListSignal, ReportAfterTheBuildIsDeliveredNext)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    s.beginBuild();
-    EXPECT_FALSE(s.markDirty());
-    EXPECT_TRUE(s.delivered());
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    s.beginBuild(s.visit());
+    EXPECT_FALSE(s.markDirty(s.visit()));
+    EXPECT_TRUE(s.delivered(s.visit()));
     EXPECT_TRUE(s.inFlight());
-    s.beginBuild();
-    EXPECT_FALSE(s.delivered()) << "nothing new since the second build";
+    s.beginBuild(s.visit());
+    EXPECT_FALSE(s.delivered(s.visit())) << "nothing new since the second build";
     EXPECT_FALSE(s.inFlight());
 }
 
@@ -64,19 +64,19 @@ TEST(GlanceListSignal, ReportAfterTheBuildIsDeliveredNext)
 TEST(GlanceListSignal, ReportBeforeTheBuildNeedsNoSecondList)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    EXPECT_FALSE(s.markDirty());
-    s.beginBuild();
-    EXPECT_FALSE(s.delivered());
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    EXPECT_FALSE(s.markDirty(s.visit()));
+    s.beginBuild(s.visit());
+    EXPECT_FALSE(s.delivered(s.visit()));
 }
 
 TEST(GlanceListSignal, ReportAfterDeliveryAsksAgain)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    s.beginBuild();
-    ASSERT_FALSE(s.delivered());
-    EXPECT_TRUE(s.markDirty());
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    s.beginBuild(s.visit());
+    ASSERT_FALSE(s.delivered(s.visit()));
+    EXPECT_TRUE(s.markDirty(s.visit()));
 }
 
 // A post dropped on a full queue is not the end of it: the state stays
@@ -84,21 +84,21 @@ TEST(GlanceListSignal, ReportAfterDeliveryAsksAgain)
 TEST(GlanceListSignal, FailedPostIsRecoveredByTheNextReport)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    s.postFailed();
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    s.postFailed(s.visit());
     EXPECT_FALSE(s.inFlight());
     EXPECT_TRUE(s.dirty());
-    EXPECT_TRUE(s.markDirty());
+    EXPECT_TRUE(s.markDirty(s.visit()));
 }
 
 // A list built, then not sent: what it held is still unseen.
 TEST(GlanceListSignal, ListNotSentStaysDirty)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
-    s.beginBuild();
+    ASSERT_TRUE(s.markDirty(s.visit()));
+    s.beginBuild(s.visit());
     EXPECT_FALSE(s.dirty());
-    s.postFailed();
+    s.postFailed(s.visit());
     EXPECT_FALSE(s.inFlight());
     EXPECT_TRUE(s.dirty());
 }
@@ -106,11 +106,56 @@ TEST(GlanceListSignal, ListNotSentStaysDirty)
 TEST(GlanceListSignal, ResetForgetsEverything)
 {
     GlanceListSignal s;
-    ASSERT_TRUE(s.markDirty());
+    ASSERT_TRUE(s.markDirty(s.visit()));
     s.reset();
     EXPECT_FALSE(s.inFlight());
     EXPECT_FALSE(s.dirty());
-    EXPECT_TRUE(s.markDirty());
+    EXPECT_TRUE(s.markDirty(s.visit()));
+}
+
+// A new visit starts clean, and nothing named for the last one reaches it.
+TEST(GlanceListSignal, ResetStartsANewVisit)
+{
+    GlanceListSignal s;
+    const uint32_t first = s.visit();
+    ASSERT_TRUE(s.markDirty(first));
+    s.reset();
+    EXPECT_NE(s.visit(), first);
+}
+
+// The last visit's list, taken by the GUI after the screen reopened, leaves
+// the new visit's list in flight, so a report still waits for that one.
+TEST(GlanceListSignal, OldListTakenLeavesTheNewVisitsInFlight)
+{
+    GlanceListSignal s;
+    const uint32_t old = s.visit();
+    ASSERT_TRUE(s.markDirty(old));
+    s.beginBuild(old);
+    EXPECT_FALSE(s.markDirty(old)) << "reported after the old list was built";
+
+    s.reset();    // closed
+    s.reset();    // open again
+    const uint32_t now = s.visit();
+    ASSERT_TRUE(s.markDirty(now));
+    s.beginBuild(now);
+
+    EXPECT_FALSE(s.delivered(old)) << "the old list asks for nothing";
+    EXPECT_TRUE(s.inFlight()) << "the new list is still waiting";
+    EXPECT_FALSE(s.markDirty(now)) << "so a report waits for it";
+    EXPECT_TRUE(s.delivered(now)) << "and is sent when it is taken";
+}
+
+// A report made in the last visit and handled in this one changes nothing.
+TEST(GlanceListSignal, OldReportChangesNothing)
+{
+    GlanceListSignal s;
+    const uint32_t old = s.visit();
+    s.reset();
+    EXPECT_FALSE(s.markDirty(old));
+    s.postFailed(old);
+    EXPECT_FALSE(s.dirty());
+    EXPECT_FALSE(s.inFlight());
+    EXPECT_TRUE(s.markDirty(s.visit()));
 }
 
 // The hand-off on real threads: reporters standing in for glance apps, one
@@ -152,7 +197,7 @@ TEST(GlanceListSignal, ThreadedNeverPilesUpAndNeverLosesTheLastReport)
                 continue;
             }
             backendQueue.pop_front();
-            signal.beginBuild();
+            signal.beginBuild(signal.visit());
             guiQueue.push_back(version.load());
             cv.notify_all();
         }
@@ -176,7 +221,7 @@ TEST(GlanceListSignal, ThreadedNeverPilesUpAndNeverLosesTheLastReport)
             }
             --inFlight;
             lastSeen = list;
-            if (signal.delivered()) {
+            if (signal.delivered(signal.visit())) {
                 post();
             }
             // Only now: until delivered() and its post are done, the signal can
@@ -191,7 +236,7 @@ TEST(GlanceListSignal, ThreadedNeverPilesUpAndNeverLosesTheLastReport)
         reporters.emplace_back([&] {
             for (int i = 0; i < kReportsEach; ++i) {
                 ++version;
-                if (signal.markDirty()) {
+                if (signal.markDirty(signal.visit())) {
                     post();
                 }
             }

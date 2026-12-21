@@ -9,6 +9,7 @@
 #define APP_GLANCE_LIST_SIGNAL_HPP
 
 #include <atomic>
+#include <cstdint>
 
 namespace App {
 
@@ -31,7 +32,15 @@ namespace App {
  * report is lost: one either finds nothing in flight and asks for a list
  * itself, or is seen by the delivery of the list in flight.
  *
+ * Each visit to the screen has its own number, and every call but reset()
+ * names the visit it is for. A call for a visit that has ended does nothing:
+ * a list built for the last visit and taken by the GUI after the screen
+ * reopened, or a report posted as the screen closed and handled after it
+ * reopened, cannot touch the new visit's state.
+ *
  * Who calls what:
+ *  - visit():      the visit to name. Read after the screen is known to be
+ *                  open, so a report for this visit names this visit.
  *  - markDirty():  whoever has news (an app thread, or the Backend for the
  *                  GUI's own request). True means "ask for a list now".
  *  - beginBuild(): the Backend thread, just before it reads the glance data.
@@ -39,54 +48,89 @@ namespace App {
  *                  means "ask for the next list now".
  *  - postFailed(): whoever was told to ask and could not (a full queue). The
  *                  state stays dirty, so the next report or delivery asks.
- *  - reset():      when the screen opens or closes.
+ *  - reset():      when the screen opens or closes. Starts a new visit.
  *
- * Sequentially consistent throughout: the guarantee that no report is lost
- * rests on a report's store to dirty and a delivery's store to busy being
- * seen in one order by both sides.
+ * The visit and both flags are one atomic word, changed by compare-exchange,
+ * so each call checks the visit and changes the flags in one step, and every
+ * thread sees the changes in one order: the guarantee that no report is lost
+ * rests on a report's dirty and a delivery's busy being seen in one order by
+ * both sides.
  */
 class GlanceListSignal {
 public:
-    bool markDirty()
+    uint32_t visit() const
     {
-        mDirty.store(true);
-        return !mBusy.exchange(true);
+        return mState.load() >> kVisitShift;
     }
 
-    void beginBuild()
+    bool markDirty(uint32_t visit)
     {
-        mDirty.store(false);
+        bool ask = false;
+        update(visit, [&ask](uint32_t s) {
+            ask = (s & kBusy) == 0;
+            return s | kDirty | kBusy;
+        });
+        return ask;
     }
 
-    bool delivered()
+    void beginBuild(uint32_t visit)
     {
-        mBusy.store(false);
-        return mDirty.load() && !mBusy.exchange(true);
+        update(visit, [](uint32_t s) { return s & ~kDirty; });
     }
 
-    void postFailed()
+    bool delivered(uint32_t visit)
+    {
+        bool ask = false;
+        update(visit, [&ask](uint32_t s) {
+            // Dirty: the next list is asked for at once, so the slot stays
+            // taken. Clean: the slot frees.
+            ask = (s & kDirty) != 0;
+            return ask ? (s | kBusy) : (s & ~kBusy);
+        });
+        return ask;
+    }
+
+    void postFailed(uint32_t visit)
     {
         // Dirty again before the slot frees: a list that was built and then
         // not sent still holds news nobody has seen.
-        mDirty.store(true);
-        mBusy.store(false);
+        update(visit, [](uint32_t s) { return (s | kDirty) & ~kBusy; });
     }
 
     void reset()
     {
-        mDirty.store(false);
-        mBusy.store(false);
+        uint32_t s = mState.load();
+        while (!mState.compare_exchange_weak(s, s + kVisitOne - (s & kFlags))) {
+        }
     }
 
     /// A list is posted for building or waiting in the GUI's queue.
-    bool inFlight() const { return mBusy.load(); }
+    bool inFlight() const { return (mState.load() & kBusy) != 0; }
 
     /// Something was reported that no list built since has read.
-    bool dirty() const { return mDirty.load(); }
+    bool dirty() const { return (mState.load() & kDirty) != 0; }
 
 private:
-    std::atomic<bool> mDirty {false};
-    std::atomic<bool> mBusy {false};
+    static constexpr uint32_t kDirty = 1u << 0;
+    static constexpr uint32_t kBusy = 1u << 1;
+    static constexpr uint32_t kFlags = kDirty | kBusy;
+    static constexpr uint32_t kVisitShift = 2;
+    static constexpr uint32_t kVisitOne = 1u << kVisitShift;
+
+    /// Applies change to the flags if the state is still on visit. The visit
+    /// counts on past its top and wraps: only equality is ever asked of it.
+    template <typename Change>
+    void update(uint32_t visit, Change change)
+    {
+        uint32_t s = mState.load();
+        do {
+            if ((s >> kVisitShift) != visit) {
+                return;
+            }
+        } while (!mState.compare_exchange_weak(s, change(s)));
+    }
+
+    std::atomic<uint32_t> mState {0};
 };
 
 } // namespace App

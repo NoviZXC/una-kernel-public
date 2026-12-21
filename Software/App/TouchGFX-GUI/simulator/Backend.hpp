@@ -252,7 +252,7 @@ public:
 
                 } else if constexpr (std::is_same_v<T, G2BEvent::UserAppGlancesListReq>) {
                     LOG_DEBUG("Backend. UserAppGlancesListReq\n");
-                    if (mGlanceSignal.markDirty()) {
+                    if (mGlanceSignal.markDirty(mGlanceSignal.visit())) {
                         sendGlanceList();
                     }
                 }
@@ -439,9 +439,10 @@ public:
             mGuiTxQueue.pop();
 
             // As the kernel's Backend does: the GUI taking a glance list is
-            // when the next one may be built, if anything changed since.
+            // when the next one may be built, if anything changed since. A
+            // list from a visit that has ended changes nothing.
             const auto *glances = std::get_if<B2GEvent::UserAppGlanceList>(&data);
-            if (glances && !glances->atRest && mGlanceSignal.delivered()) {
+            if (glances && !glances->atRest && mGlanceSignal.delivered(glances->visit)) {
                 sendGlanceList();
             }
             return true;
@@ -568,7 +569,7 @@ private:
             a.readyTick = mGlanceTick + skGlanceLoadTicks;
             mGlance[i].setPlaceholder();    // as on opening: "---" until a value
         }
-        if (mGlanceSignal.markDirty()) {
+        if (mGlanceSignal.markDirty(mGlanceSignal.visit())) {
             sendGlanceList();
         }
     }
@@ -582,7 +583,7 @@ private:
 
         // The kernel's Backend builds within milliseconds of the report; here
         // that is this tick, and the GUI sees it on the next, as it would.
-        if (mGlanceSignal.markDirty()) {
+        if (mGlanceSignal.markDirty(mGlanceSignal.visit())) {
             sendGlanceList();
         }
     }
@@ -674,7 +675,8 @@ private:
             mGlanceListDeferred = true;
             return;
         }
-        mGlanceSignal.beginBuild();
+        const uint32_t visit = mGlanceSignal.visit();
+        mGlanceSignal.beginBuild(visit);
         App::GlanceList::Builder v(static_cast<uint16_t>(skGlancesCount));
         for (uint32_t i = 0; i < skGlancesCount; ++i) {
             const MockGlanceApp &a = mGlanceApp[i];
@@ -707,6 +709,7 @@ private:
 
         B2GEvent::UserAppGlanceList rsp{};
         rsp.list = v.publish();
+        rsp.visit = visit;
         sendToGui(rsp);
     }
 
