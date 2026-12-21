@@ -479,6 +479,11 @@ protected:
     AppCache mUtilityCache {};
     AppCache mActivityCache {};
 
+    // Back restores a row in the current order. Keep the latest ranking
+    // separate until Home resets that row and prefetches its icons.
+    bool mHoldActivityOrder = false;
+    std::shared_ptr<std::vector<App::Item>> mNextActivityList;
+
     AppCache* cacheFor(App::Type type);
 
     /// Per channel: whether this screen started a notification alert that has
