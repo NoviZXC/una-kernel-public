@@ -508,7 +508,10 @@ void MenuGlances::update(const GlanceControl_t& ctrl, Drawable* d, const App::Gl
     {
         ImageDrawable& w = *(reinterpret_cast<ImageDrawable*>(d));
 
-        const bool shouldBeUpdated = w.getHeight() != ctrl.payload.image.size.h ||
+        // No bitmap: the last try found no free bitmap slot, so try again,
+        // even for the same pixels.
+        const bool shouldBeUpdated = w.id == BITMAP_INVALID ||
+                                     w.getHeight() != ctrl.payload.image.size.h ||
                                      w.getWidth()  != ctrl.payload.image.size.w ||
                                      w.getPixels() != ctrl.payload.image.buff;
 
