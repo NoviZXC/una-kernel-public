@@ -124,12 +124,12 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Logger</name>
+			<name>Libs/Header/LogBuffer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/LogBuffer</name>
+			<name>Libs/Header/Logger</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -174,12 +174,12 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Logger</name>
+			<name>Libs/Source/LogBuffer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/LogBuffer</name>
+			<name>Libs/Source/Logger</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -254,6 +254,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Backend.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Application/Components</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Application/Debug</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -274,17 +279,22 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/AppSurface.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/AppSurface.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Buzzer.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Buzzer.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/Compass</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
+			<name>Libs/Header/Components/ChargeThermalMonitor.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ChargeThermalMonitor.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/SleepMode</name>
+			<name>Libs/Header/Components/Compass</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -294,19 +304,14 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/ErrorMonitor.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ErrorMonitor.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/ChargeThermalMonitor.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ChargeThermalMonitor.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/ErrorArbiter.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ErrorArbiter.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/ErrorMonitor.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ErrorMonitor.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External</name>
@@ -329,6 +334,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Flash.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/FramePacer.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/FramePacer.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/FuelGauge.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/FuelGauge.hpp</locationURI>
@@ -349,19 +359,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/HeapStackMonitor.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/AppSurface.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/AppSurface.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/FramePacer.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/FramePacer.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/WordMove.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/WordMove.hpp</locationURI>
+			<name>Libs/Header/Components/Loggers</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/ModuleInfo</name>
@@ -404,6 +404,16 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Sink</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SleepMode</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Time</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -422,6 +432,11 @@
 			<name>Libs/Header/Components/Vibro.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Vibro.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/WordMove.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/WordMove.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/flash_diskio.h</name>
@@ -529,14 +544,14 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Logger/Logger.h</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Logger/Logger.h</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/LogBuffer/LogBuffer.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/LogBuffer/LogBuffer.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Logger/Logger.h</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Logger/Logger.h</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/ProdTest/Core</name>
@@ -684,6 +699,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/BacklightStub.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Stub/BarometerStub.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/BarometerStub.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Stub/BleServerStub.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/BleServerStub.hpp</locationURI>
@@ -699,24 +719,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/GpsReceiverStub.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Stub/MagnetometerStub.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/MagnetometerStub.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Stub/ImuStub.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/ImuStub.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Stub/BarometerStub.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/BarometerStub.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Stub/LcdStub.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/LcdStub.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Stub/MagnetometerStub.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Stub/MagnetometerStub.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Stub/VibroStub.hpp</name>
@@ -769,6 +784,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestAppQueue_Extended.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Test/TestBMI270.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestBMI270.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Test/TestBarometer.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestBarometer.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Test/TestBodySensor.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestBodySensor.hpp</locationURI>
@@ -802,11 +827,6 @@
 			<name>Libs/Header/Test/TestHikingSensors.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestHikingSensors.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Test/TestBMI270.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestBMI270.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Test/TestIMU.hpp</name>
@@ -849,6 +869,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorIMU.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Test/TestSensorJoinLeave.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorJoinLeave.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Test/TestSensorLayerMessage.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorLayerMessage.hpp</locationURI>
@@ -859,19 +884,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorMagnetometer.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Test/TestBarometer.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestBarometer.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Test/TestSensorPressure.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorPressure.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Test/TestSensorJoinLeave.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorJoinLeave.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Test/TestSensorRate.hpp</name>
@@ -889,14 +904,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSensorXL.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Test/TestSleepWakeup.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSleepWakeup.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Test/TestSleepTiming.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSleepTiming.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Test/TestSleepWakeup.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Test/TestSleepWakeup.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Test/TestWorkerPool.hpp</name>
@@ -934,6 +949,11 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/AppSurface.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/AppSurface.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/BleLogger.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/BleLogger.hpp</locationURI>
@@ -947,6 +967,11 @@
 			<name>Libs/Source/Components/CLI</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/ChargeThermalMonitor.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/ChargeThermalMonitor.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/Compass</name>
@@ -964,19 +989,14 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/ErrorMonitor.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/ErrorMonitor.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/ChargeThermalMonitor.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/ChargeThermalMonitor.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/ErrorArbiter.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/ErrorArbiter.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/ErrorMonitor.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/ErrorMonitor.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External</name>
@@ -1024,12 +1044,12 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/HeapStackMonitor.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/AppSurface.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/AppSurface.cpp</locationURI>
+			<name>Libs/Source/Components/LinkedList</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/LinkedList</name>
+			<name>Libs/Source/Components/Loggers</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -1070,6 +1090,11 @@
 		</link>
 		<link>
 			<name>Libs/Source/Components/SignalEmulator</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -1204,14 +1229,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Hardware/STUSB4500.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Logger/Logger.c</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Logger/Logger.c</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/LogBuffer/LogBuffer.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/LogBuffer/LogBuffer.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Logger/Logger.c</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Logger/Logger.c</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/ProdTest/Core</name>
@@ -1434,6 +1459,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestAppQueue_Extended.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Test/TestBMI270.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestBMI270.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Test/TestBarometer.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestBarometer.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Test/TestBodySensor.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestBodySensor.cpp</locationURI>
@@ -1467,11 +1502,6 @@
 			<name>Libs/Source/Test/TestHikingSensors.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestHikingSensors.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Test/TestBMI270.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestBMI270.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Test/TestIMU.cpp</name>
@@ -1514,6 +1544,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorIMU.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Test/TestSensorJoinLeave.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorJoinLeave.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Test/TestSensorLayerEventBased.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorLayerEventBased.cpp</locationURI>
@@ -1529,19 +1564,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorMagnetometer.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Test/TestBarometer.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestBarometer.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Test/TestSensorPressure.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorPressure.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Test/TestSensorJoinLeave.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorJoinLeave.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Test/TestSensorRate.cpp</name>
@@ -1559,14 +1584,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSensorXL.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Test/TestSleepWakeup.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSleepWakeup.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Test/TestSleepTiming.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSleepTiming.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Test/TestSleepWakeup.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Test/TestSleepWakeup.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Test/TestWorkerPool.cpp</name>
@@ -1764,6 +1789,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/ThirdParty/mpaland/printf/printf.h</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Application/Components/CLIUtils</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Application/Debug/ActivityWatcher.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Debug/ActivityWatcher.hpp</locationURI>
@@ -1782,6 +1812,16 @@
 			<name>Libs/Header/Application/Instances/InstanceI2C.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Instances/InstanceI2C.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Application/Instances/InstanceMagCal.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Instances/InstanceMagCal.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Application/Instances/InstanceMagCalRunner.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Instances/InstanceMagCalRunner.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Application/Instances/InstanceSPI.hpp</name>
@@ -1854,9 +1894,24 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Activity/Types.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/App/AccessoryManager.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AccessoryManager.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/App/ActivityFileRegistry.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/ActivityFileRegistry.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/App/AliasRules.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AliasRules.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/App/AppHeaders.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AppHeaders.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/App/AppMessageGuard.hpp</name>
@@ -1879,11 +1934,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/Application.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/App/AccessoryManager.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AccessoryManager.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/App/DualAppComm.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/DualAppComm.hpp</locationURI>
@@ -1892,6 +1942,16 @@
 			<name>Libs/Header/Components/App/FileSystem.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/FileSystem.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/App/ImageHeap.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/ImageHeap.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/App/ImageRegion.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/ImageRegion.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/App/InternalKernelMessages.hpp</name>
@@ -1919,16 +1979,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/Manager.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/App/ImageHeap.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/ImageHeap.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/App/ImageRegion.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/ImageRegion.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/App/MemAllocator.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/MemAllocator.hpp</locationURI>
@@ -1949,89 +1999,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/SensorListener.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/App/AliasRules.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AliasRules.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/App/AppHeaders.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/AppHeaders.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/App/Validator.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/App/Validator.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers/AccelLogger.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/AccelLogger.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers/AccelBleLogger.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/AccelBleLogger.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers/BatteryLogger.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/BatteryLogger.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers/CSVLogger.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/CSVLogger.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/AsyncFileWriter.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/AsyncFileWriter.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/PushFileWriter.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/PushFileWriter.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/PullFileWriter.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/PullFileWriter.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/SessionNaming.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionNaming.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/SessionFiles.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFiles.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/SessionFilesDetail.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFilesDetail.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Sink/SessionFileWriter.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFileWriter.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Loggers/SystemLogger.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/SystemLogger.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Compass/Compass.hpp</name>
@@ -2042,16 +2012,6 @@
 			<name>Libs/Header/Components/Compass/FaceTilt.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Compass/FaceTilt.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/SleepMode/SleepHolds.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepHolds.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/SleepMode/SleepSchedule.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepSchedule.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Compass/GravityTracker.hpp</name>
@@ -2104,6 +2064,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Backlight.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/Barometer</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/ComponentFactory.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/ComponentFactory.hpp</locationURI>
@@ -2120,11 +2085,6 @@
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/Magnetometer</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Barometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -2194,6 +2154,31 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Loggers/AccelBleLogger.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/AccelBleLogger.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Loggers/AccelLogger.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/AccelLogger.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Loggers/BatteryLogger.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/BatteryLogger.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Loggers/CSVLogger.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/CSVLogger.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Loggers/SystemLogger.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Loggers/SystemLogger.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/ModuleInfo/ModuleInfoStorage.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/ModuleInfo/ModuleInfoStorage.hpp</locationURI>
@@ -2209,14 +2194,14 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/Settings/SettingsAppSorting.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsAppSorting.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/Settings/SettingsAccessories.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsAccessories.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Settings/SettingsAppSorting.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsAppSorting.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Settings/SettingsDebugManager.hpp</name>
@@ -2237,6 +2222,11 @@
 			<name>Libs/Header/Components/Settings/SettingsManagerBase.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsManagerBase.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Shared/AppSurfaceInfo.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppSurfaceInfo.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/AppTypes.hpp</name>
@@ -2264,29 +2254,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/GuiBackendInterface.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/Shared/HeartRateZones.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/HeartRateZones.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/Shared/HeapTelemetry.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/HeapTelemetry.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/Shared/AppSurfaceInfo.hpp</name>
+			<name>Libs/Header/Components/Shared/HeartRateZones.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppSurfaceInfo.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/HeartRateZones.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/HomeWidget.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/HomeWidget.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/Shared/PhoneNotification.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/PhoneNotification.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/NowPlaying.hpp</name>
@@ -2297,6 +2277,11 @@
 			<name>Libs/Header/Components/Shared/NowPlayingTracker.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/NowPlayingTracker.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Shared/PhoneNotification.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/PhoneNotification.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/README.md</name>
@@ -2314,14 +2299,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettings.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/Shared/WatchSettingsAppSorting.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsAppSorting.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/Shared/WatchSettingsAccessories.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsAccessories.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Shared/WatchSettingsAppSorting.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsAppSorting.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Shared/WatchSettingsDebug.hpp</name>
@@ -2332,6 +2317,51 @@
 			<name>Libs/Header/Components/Shared/WatchSettingsLocal.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/WatchSettingsLocal.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/AsyncFileWriter.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/AsyncFileWriter.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/PullFileWriter.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/PullFileWriter.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/PushFileWriter.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/PushFileWriter.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/SessionFileWriter.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFileWriter.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/SessionFiles.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFiles.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/SessionFilesDetail.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionFilesDetail.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Sink/SessionNaming.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Sink/SessionNaming.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SleepMode/SleepHolds.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepHolds.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SleepMode/SleepSchedule.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepSchedule.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Time/TimePorting.hpp</name>
@@ -2564,6 +2594,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBacklight.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Interfaces/Components/IBarometer.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBarometer.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Interfaces/Components/IBle.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBle.hpp</locationURI>
@@ -2594,6 +2629,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IGps.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Interfaces/Components/IImu.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IImu.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Interfaces/Components/ILcd.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/ILcd.hpp</locationURI>
@@ -2612,16 +2652,6 @@
 			<name>Libs/Header/Interfaces/Components/IMagnetometer.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IMagnetometer.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Interfaces/Components/IImu.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IImu.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Interfaces/Components/IBarometer.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBarometer.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Interfaces/Components/IVibro.hpp</name>
@@ -2754,6 +2784,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstanceI2C.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Application/Instances/InstanceMagCal.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstanceMagCal.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Application/Instances/InstanceMagCalRunner.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstanceMagCalRunner.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Application/Instances/InstancePAH8316LS.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstancePAH8316LS.cpp</locationURI>
@@ -2809,9 +2849,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Activity/Service.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/App/AccessoryManager.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/AccessoryManager.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/App/ActivityFileRegistry.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/ActivityFileRegistry.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/App/AliasRules.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/AliasRules.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/App/AppSorterFreqUse.cpp</name>
@@ -2824,14 +2874,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/Application.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/App/AccessoryManager.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/AccessoryManager.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/App/DualAppComm.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/DualAppComm.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/App/ImageHeap.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/ImageHeap.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/App/ImageRegion.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/ImageRegion.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/App/Kernel.cpp</name>
@@ -2854,16 +2909,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/Manager.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/App/ImageHeap.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/ImageHeap.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/App/ImageRegion.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/ImageRegion.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/App/MemAllocator.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/MemAllocator.cpp</locationURI>
@@ -2882,11 +2927,6 @@
 			<name>Libs/Source/Components/App/SensorListener.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/SensorListener.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/App/AliasRules.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/App/AliasRules.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/App/Validator.cpp</name>
@@ -2934,66 +2974,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/CLI/UtilBase.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/Loggers/AccelLogger.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/AccelLogger.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Loggers/AccelBleLogger.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/AccelBleLogger.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Loggers/BatteryLogger.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/BatteryLogger.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Loggers/CSVLogger.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/CSVLogger.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Loggers</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink/AsyncFileWriter.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/AsyncFileWriter.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink/PushFileWriter.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/PushFileWriter.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink/SessionNaming.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionNaming.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink/SessionFiles.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionFiles.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Sink/SessionFileWriter.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionFileWriter.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/Loggers/SystemLogger.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/SystemLogger.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/Compass/Compass.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Compass/Compass.cpp</locationURI>
@@ -3034,6 +3014,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Backlight.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/External/Barometer</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/External/ComponentFactory.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/ComponentFactory.cpp</locationURI>
@@ -3050,11 +3035,6 @@
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/Magnetometer</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Barometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -3139,6 +3119,31 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/LinkedList/LinkedList.c</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/Loggers/AccelBleLogger.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/AccelBleLogger.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Loggers/AccelLogger.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/AccelLogger.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Loggers/BatteryLogger.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/BatteryLogger.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Loggers/CSVLogger.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/CSVLogger.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Loggers/SystemLogger.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Loggers/SystemLogger.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/MD5/md5.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/MD5/md5.cpp</locationURI>
@@ -3164,14 +3169,14 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/Settings/SettingsAppSorting.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsAppSorting.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/Settings/SettingsAccessories.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsAccessories.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Settings/SettingsAppSorting.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsAppSorting.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/Settings/SettingsDebugManager.cpp</name>
@@ -3192,6 +3197,31 @@
 			<name>Libs/Source/Components/SignalEmulator/SignalEmulator.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SignalEmulator/SignalEmulator.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink/AsyncFileWriter.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/AsyncFileWriter.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink/PushFileWriter.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/PushFileWriter.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink/SessionFileWriter.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionFileWriter.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink/SessionFiles.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionFiles.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Sink/SessionNaming.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Sink/SessionNaming.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/StrCheck/StrCheck.c</name>
@@ -3694,6 +3724,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/ThirdParty/ST/FreeRTOS/Source/timers.c</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Application/Components/CLIUtils/UtilMagCal.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Components/CLIUtils/UtilMagCal.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Activity/Features/ActivityTracker.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Activity/Features/ActivityTracker.hpp</locationURI>
@@ -3719,14 +3754,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Activity/Features/TouchTracker.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/CoreBlueNRG.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/CoreBlueNRG.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/PeripheralBlueNRG.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/PeripheralBlueNRG.hpp</locationURI>
+			<name>Libs/Header/Components/External/BLE/Discovery</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/BLE/EventRouter.hpp</name>
@@ -3734,79 +3774,44 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/EventRouter.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/GattClientOpsBlueNRG.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/GattClientOpsBlueNRG.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/IGattClientOps.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/IGattClientOps.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/ILinkClient.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/ILinkClient.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/IAccessoryProfile.hpp</name>
+			<name>Libs/Header/Components/External/BLE/PeripheralBlueNRG.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/IAccessoryProfile.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryAdvParser.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryAdvParser.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryLink.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryLink.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryPayloadReader.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryPayloadReader.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryScanner.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryScanner.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/GapScanOpsBlueNRG.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/GapScanOpsBlueNRG.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/IGapScanOps.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/IGapScanOps.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/ProfileCps.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileCps.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/ProfileCsc.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileCsc.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/RevolutionRateEstimator.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/RevolutionRateEstimator.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryCentral.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryCentral.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/PeripheralBlueNRG.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/BLE/Services</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Barometer/BaroCadence.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroCadence.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Barometer/BaroMs5837.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroMs5837.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Barometer/BaroRecoveryPolicy.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroRecoveryPolicy.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/GPS/GpsAiroha.hpp</name>
@@ -3829,39 +3834,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/IMU/ImuTimeBase.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagRateHandover.hpp</name>
+			<name>Libs/Header/Components/External/Magnetometer/MagBosch.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagRateHandover.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagRecoveryPolicy.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagRecoveryPolicy.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Barometer/BaroRecoveryPolicy.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroRecoveryPolicy.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Barometer/BaroCadence.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroCadence.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Barometer/BaroMs5837.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Barometer/BaroMs5837.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagTimeBase.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagTimeBase.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagLinearSolve.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagLinearSolve.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagBosch.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/Magnetometer/MagCalibration.hpp</name>
@@ -3869,9 +3844,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCalibration.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagCorrection.hpp</name>
+			<name>Libs/Header/Components/External/Magnetometer/MagCalibrationSession.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCorrection.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCalibrationSession.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/Magnetometer/MagCalibrationStoreRtc.hpp</name>
@@ -3884,9 +3859,29 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCalibrator.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/Magnetometer/MagCorrection.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCorrection.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/Magnetometer/MagEllipsoidFit.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagEllipsoidFit.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Magnetometer/MagLinearSolve.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagLinearSolve.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Magnetometer/MagRateHandover.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagRateHandover.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/Magnetometer/MagRecoveryPolicy.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagRecoveryPolicy.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/Magnetometer/MagSphereFit.hpp</name>
@@ -3894,79 +3889,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagSphereFit.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagCalibration.cpp</name>
+			<name>Libs/Header/Components/External/Magnetometer/MagTimeBase.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibration.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagCorrection.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCorrection.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagCalibrationStoreRtc.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrationStoreRtc.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagCalibrator.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrator.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagEllipsoidFit.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagEllipsoidFit.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagSphereFit.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagSphereFit.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Application/Instances/InstanceMagCalRunner.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Instances/InstanceMagCalRunner.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Application/Instances/InstanceMagCal.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Instances/InstanceMagCal.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Application/Instances/InstanceMagCalRunner.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstanceMagCalRunner.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Application/Instances/InstanceMagCal.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Instances/InstanceMagCal.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Application/Components/CLIUtils/UtilMagCal.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Components/CLIUtils/UtilMagCal.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Application/Components/CLIUtils/UtilMagCal.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilMagCal.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagCalibrationSession.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagCalibrationSession.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/Magnetometer/MagCalibrationSession.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrationSession.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/Magnetometer/MagBosch.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagBosch.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/Magnetometer/MagTimeBase.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/Filters/Debounce/Debounce.hpp</name>
@@ -4059,6 +3984,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Core/SourceTick.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -4094,7 +4024,7 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer</name>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Magnetometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -4129,6 +4059,11 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Application/Components/CLIUtils/UtilBoot.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilBoot.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Application/Components/CLIUtils/UtilButton.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilButton.cpp</locationURI>
@@ -4139,29 +4074,24 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilCrash.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Application/Components/CLIUtils/UtilFormat.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilFormat.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Application/Components/CLIUtils/UtilModuleInfo.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilModuleInfo.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Application/Components/CLIUtils/UtilBoot.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilBoot.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Application/Components/CLIUtils/UtilDev.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilDev.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Application/Components/CLIUtils/UtilUsb.cpp</name>
+			<name>Libs/Source/Application/Components/CLIUtils/UtilFormat.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilUsb.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilFormat.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Application/Components/CLIUtils/UtilMagCal.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilMagCal.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Application/Components/CLIUtils/UtilModuleInfo.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilModuleInfo.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Application/Components/CLIUtils/UtilReset.cpp</name>
@@ -4177,6 +4107,11 @@
 			<name>Libs/Source/Application/Components/CLIUtils/UtilTime.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilTime.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Application/Components/CLIUtils/UtilUsb.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/UtilUsb.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Application/Components/CLIUtils/UtilUsbMsd.cpp</name>
@@ -4219,19 +4154,9 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Activity/Features/TouchTracker.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/CoreBlueNRG.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/CoreBlueNRG.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/PeripheralBlueNRG.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/PeripheralBlueNRG.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/EventRouter.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/EventRouter.cpp</locationURI>
+			<name>Libs/Source/Components/External/BLE/Accessory</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/BLE/BleEventDispatch.cpp</name>
@@ -4239,59 +4164,39 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/BleEventDispatch.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory</name>
+			<name>Libs/Source/Components/External/BLE/CoreBlueNRG.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/CoreBlueNRG.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Discovery</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryAdvParser.cpp</name>
+			<name>Libs/Source/Components/External/BLE/EventRouter.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryAdvParser.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/EventRouter.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryLink.cpp</name>
+			<name>Libs/Source/Components/External/BLE/GattClientOpsBlueNRG.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryLink.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/GattClientOpsBlueNRG.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryScanner.cpp</name>
+			<name>Libs/Source/Components/External/BLE/PeripheralBlueNRG.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryScanner.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/GapScanOpsBlueNRG.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/GapScanOpsBlueNRG.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/ProfileCps.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileCps.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/RevolutionRateEstimator.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/RevolutionRateEstimator.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryCentral.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryCentral.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/PeripheralBlueNRG.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/BLE/Services</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Barometer/BaroMs5837.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Barometer/BaroMs5837.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/GPS/GpsAiroha.cpp</name>
@@ -4309,9 +4214,39 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagBosch.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/Barometer/BaroMs5837.cpp</name>
+			<name>Libs/Source/Components/External/Magnetometer/MagCalibration.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Barometer/BaroMs5837.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibration.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagCalibrationSession.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrationSession.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagCalibrationStoreRtc.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrationStoreRtc.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagCalibrator.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCalibrator.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagCorrection.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagCorrection.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagEllipsoidFit.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagEllipsoidFit.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/Magnetometer/MagSphereFit.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/Magnetometer/MagSphereFit.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/Filters/Debounce/Debounce.cpp</name>
@@ -4374,6 +4309,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Core/SensorManager.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -4409,7 +4349,7 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer</name>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Magnetometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -5379,6 +5319,91 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryAdvParser.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryAdvParser.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryCentral.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryCentral.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryLink.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryLink.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryPayloadReader.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryPayloadReader.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/AccessoryScanner.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/AccessoryScanner.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/GapScanOpsBlueNRG.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/GapScanOpsBlueNRG.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/IAccessoryProfile.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/IAccessoryProfile.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/IGapScanOps.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/IGapScanOps.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/ProfileCps.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileCps.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/ProfileCsc.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileCsc.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/ProfileHrs.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Accessory/RevolutionRateEstimator.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Accessory/RevolutionRateEstimator.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Discovery/IGattClient.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/IGattClient.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Discovery/IGattScheduler.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/IGattScheduler.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Discovery/PeripheralLinkClients.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/PeripheralLinkClients.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Services/AMS</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/Services/ANCS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -5389,12 +5414,12 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/BatteryService.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/Services/CANS</name>
+			<name>Libs/Header/Components/External/BLE/Services/CAMS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/Services/CAMS</name>
+			<name>Libs/Header/Components/External/BLE/Services/CANS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -5419,6 +5444,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/FileTransferService.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Services/MediaService.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/MediaService.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/Services/NordicUartService.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/NordicUartService.hpp</locationURI>
@@ -5429,9 +5459,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/NotificationService.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/Services/MediaService.hpp</name>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/MediaService.hpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/SensorBarometer.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/SensorBarometer.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRate.hpp</name>
@@ -5444,14 +5484,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body/SensorBody.hpp</name>
@@ -5609,16 +5649,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Imu/SensorImu.hpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.hpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorField.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorField.hpp</locationURI>
@@ -5627,11 +5657,6 @@
 			<name>Libs/Header/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorFieldRaw.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorFieldRaw.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer/SensorBarometer.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Barometer/SensorBarometer.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Magnetometer/SensorMagnetometer.hpp</name>
@@ -5684,6 +5709,66 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Application/Components/CLIUtils/FS/utilFS.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryAdvParser.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryAdvParser.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryCentral.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryCentral.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryLink.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryLink.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/AccessoryScanner.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/AccessoryScanner.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/GapScanOpsBlueNRG.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/GapScanOpsBlueNRG.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/ProfileCps.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileCps.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileCsc.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/ProfileHrs.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Accessory/RevolutionRateEstimator.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Accessory/RevolutionRateEstimator.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Services/AMS</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/External/BLE/Services/ANCS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -5694,12 +5779,12 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/BatteryService.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Services/CANS</name>
+			<name>Libs/Source/Components/External/BLE/Services/CAMS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Services/CAMS</name>
+			<name>Libs/Source/Components/External/BLE/Services/CANS</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
@@ -5724,6 +5809,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/FileTransferService.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/External/BLE/Services/MediaService.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/MediaService.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/External/BLE/Services/NordicUartService.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/NordicUartService.cpp</locationURI>
@@ -5734,9 +5824,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/NotificationService.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/External/BLE/Services/MediaService.cpp</name>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/MediaService.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/SensorBarometer.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/SensorBarometer.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRate.cpp</name>
@@ -5749,14 +5849,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/SensorLayer/Sensors/Body/HrSourceArbiter.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/HrSourceArbiter.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorTouch.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Body/HrSourceArbiter.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/HrSourceArbiter.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/SensorBody.cpp</name>
@@ -5904,16 +6004,6 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Imu/SensorImu.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroP0Adjuster.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/BaroSubSensor.cpp</locationURI>
-		</link>
-		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorField.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorField.cpp</locationURI>
@@ -5922,11 +6012,6 @@
 			<name>Libs/Source/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorFieldRaw.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Magnetometer/MagSubSensorFieldRaw.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/SensorLayer/Sensors/Barometer/SensorBarometer.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Barometer/SensorBarometer.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Magnetometer/SensorMagnetometer.cpp</name>
@@ -6029,6 +6114,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/ThirdParty/ST/FreeRTOS/Source/portable/MemMang/heap_4.c</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Services/AMS/ClientAMS.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/AMS/ClientAMS.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Services/AMS/ParserAMS.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/AMS/ParserAMS.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/External/BLE/Services/ANCS/ClientANCS.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/ANCS/ClientANCS.hpp</locationURI>
@@ -6037,16 +6132,6 @@
 			<name>Libs/Header/Components/External/BLE/Services/ANCS/ParserANCS.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/ANCS/ParserANCS.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Services/CANS/CANS.md</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/CANS/CANS.md</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Services/CANS/ParserCANS.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/CANS/ParserCANS.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/External/BLE/Services/CAMS/CAMS.md</name>
@@ -6059,6 +6144,26 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/CAMS/ParserCAMS.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/External/BLE/Services/CANS/CANS.md</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/CANS/CANS.md</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/External/BLE/Services/CANS/ParserCANS.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/CANS/ParserCANS.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Services/AMS/ClientAMS.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/AMS/ClientAMS.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/External/BLE/Services/ANCS/ClientANCS.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/ANCS/ClientANCS.cpp</locationURI>
@@ -6069,99 +6174,14 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp</locationURI>
 		</link>
 		<link>
-			<name>Libs/Header/Components/External/BLE/Discovery</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Services/AMS</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Discovery</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Services/AMS</name>
-			<type>2</type>
-			<locationURI>virtual:/virtual</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/IGattClientOps.hpp</name>
+			<name>Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp</name>
 			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/IGattClientOps.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Discovery/IGattScheduler.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/IGattScheduler.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Discovery/IGattClient.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/IGattClient.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Discovery/PeripheralLinkClients.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/PeripheralLinkClients.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/GattClientOpsBlueNRG.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/GattClientOpsBlueNRG.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Services/AMS/ParserAMS.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/AMS/ParserAMS.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Header/Components/External/BLE/Services/AMS/ClientAMS.hpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/External/BLE/Services/AMS/ClientAMS.hpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Discovery/PeripheralLinkClients.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/GattClientOpsBlueNRG.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/GattClientOpsBlueNRG.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Discovery/PeripheralGattSchedulerOs.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/AMS/ParserAMS.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Services/AMS/ClientAMS.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/AMS/ClientAMS.cpp</locationURI>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/BLE/Services/CANS/ParserCANS.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/CANS/ParserCANS.cpp</locationURI>
-		</link>
-		<link>
-			<name>Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp</name>
-			<type>1</type>
-			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp</locationURI>
 		</link>
 		<link>
 			<name>ThirdParty/ST/AL94_USB_Composite/COMPOSITE/Class/CDC_ACM/Inc/usbd_cdc_acm.h</name>

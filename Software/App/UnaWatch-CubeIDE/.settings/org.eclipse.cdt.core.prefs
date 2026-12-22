@@ -15,7 +15,7 @@ environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/UNA_SDK/value=../../../../SDK
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/__BUILD_VERSION__/delimiter=;
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/__BUILD_VERSION__/operation=replace
-environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/__BUILD_VERSION__/value=0.1.8-rc4-1-997e2474-dirty
+environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/__BUILD_VERSION__/value=1.8.0-21-2ab5a8a
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/__PROJECT_NAME__/value=UNA Watch
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/append=true
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.1650592633/appendContributed=true
@@ -31,7 +31,7 @@ environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/UNA_SDK/value=../../../../SDK
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__BUILD_VERSION__/delimiter=;
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__BUILD_VERSION__/operation=replace
-environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__BUILD_VERSION__/value=0.0.0-local_build
+environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__BUILD_VERSION__/value=1.8.0-21-2ab5a8a
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__GIT_BRANCH__/delimiter=;
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__GIT_BRANCH__/operation=replace
 environment/project/com.st.stm32cube.ide.mcu.gnu.managedbuild.config.exe.debug.1024845547.79092882.966990385/__GIT_BRANCH__/value=none

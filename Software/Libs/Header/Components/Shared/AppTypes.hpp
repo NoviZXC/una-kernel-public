@@ -74,16 +74,7 @@ struct Capabilities {
 
 constexpr uint32_t kGlanceControlsMax = 32;     ///< Maximum number of GlanceControls for a single application
 
-// Only the icons have pointers to data,
-// but since this data is only used for display,
-// even if it is not valid it will not crash,
-// it will just display garbage.
-// All other data is a copy.
-struct GlanceData {
-    uint8_t count = 0;
-    GlanceControl_t ctrls[App::kGlanceControlsMax];
-    char altname[App::kNameLen] {};
-};
+// A glance as the Glances screen draws it: App::GlanceEntry, GlanceEntry.hpp.
 
 /**
  * @struct Item

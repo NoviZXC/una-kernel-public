@@ -22,6 +22,7 @@
 #include "WatchSettings.hpp"
 #include "WatchSettingsLocal.hpp"
 #include "AppTypes.hpp"
+#include "GlanceEntry.hpp"
 #include "../App/IconPool.hpp"
 #include "BleChannelsFCC.hpp"
 #include "IBuzzer.hpp"
@@ -38,6 +39,7 @@
 #include "../../../../Libs/Header/Components/Shared/WatchSettings.hpp"
 #include "../../../../Libs/Header/Components/Shared/WatchSettingsLocal.hpp"
 #include "../../../../Libs/Header/Components/Shared/AppTypes.hpp"
+#include "../../../../Libs/Header/Components/Shared/GlanceEntry.hpp"
 #include "../../../../Libs/Header/Components/App/IconPool.hpp"
 #include "../../../../Libs/Header/Components/Shared/BleChannelsFCC.hpp"
 #include "../../../../Libs/Header/Components/Shared/SystemError.hpp"
@@ -174,7 +176,11 @@ struct UserAppStart {
 };
 
 // Request to start an all glance-apps
-struct UserAppGlancesStart {};
+struct UserAppGlancesStart {
+    /// The glance the screen opens on (its service PID), or 0 for
+    /// Notifications: the glances nearest it on the wheel start first.
+    uint32_t nearPid = 0;
+};
 // Request to stop an all glance-apps
 struct UserAppGlancesStop {};
 // Request to get the list of glances data
@@ -297,6 +303,20 @@ struct WatchFaceStopped {
 struct AppsIdle {
 };
 
+// Internal (Backend-posted, NOT sent by the GUI): a glance app has sent new
+// data, so the Glances screen needs a new list. Carries no PID: one list
+// answers for every app that reported, see App::GlanceListSignal.
+struct AppGlancesChanged {
+    /// The Glances screen visit it is for (App::GlanceListSignal::visit()).
+    uint32_t visit = 0;
+};
+
+// Internal (Backend-posted, NOT sent by the GUI): an app stopped while the
+// Glances screen is open, so an image slot may have come free for a glance
+// that was refused. Coalesced like AppsIdle: one in the queue at a time.
+struct GlancesRetry {
+};
+
 // Internal (Backend-posted, NOT sent by the GUI): a running service asked for
 // its GUI and it did not fit. Reported from the app's own thread, so the room
 // is made on the Backend thread.
@@ -371,6 +391,8 @@ using Data = std::variant<
 
         WatchFaceStopped,
         AppsIdle,
+        AppGlancesChanged,
+        GlancesRetry,
         AppGuiDidNotFit
         >;
 };
@@ -533,7 +555,13 @@ struct UserAppCapabilities {
 
 // Notify GUI about the glances data of the apps
 struct UserAppGlanceList {
-    std::shared_ptr<std::vector<App::GlanceData>> list;
+    /// Null: no glances (or none could be listed).
+    App::GlanceListRef list;
+    /// Sent while the Glances screen is closed, for the GUI to keep, rather
+    /// than one of a visit's lists: it does not count as the list in flight.
+    bool atRest = false;
+    /// The Glances screen visit it was built for (App::GlanceListSignal::visit()).
+    uint32_t visit = 0;
 };
 
 

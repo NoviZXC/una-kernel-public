@@ -43,8 +43,11 @@ public:
     uint16_t getPosMenuTracking();
     void setPosNotificationListUid(uint32_t p);
     uint32_t getPosNotificationListUid();
-    void setPosMenuGlances(uint16_t p);
-    uint16_t getPosMenuGlances();
+    /// The Glances item selected when the screen was last left, by identity
+    /// (App::GlanceListOrder): an app's PID, or 0 for Notifications. By app
+    /// rather than by row, so it survives a glance being added or removed.
+    void setGlancesSelected(uint32_t id) { mMenuPosition.glancesId = id; }
+    uint32_t getGlancesSelected() const { return mMenuPosition.glancesId; }
     void setPosMenuBleFCC(uint16_t p);
     uint16_t getPosMenuBleFCC();
     void setPosMenuGNSS(uint16_t p);
@@ -229,6 +232,17 @@ public:
     bool appGlancesStart();
     bool appGlancesStop();
     bool appGlancesUpdate();
+
+    /**
+     * @brief   The last glance list the kernel sent, kept between visits.
+     * @details The Glances screen draws it on the frame it opens, before the
+     *          kernel's first list can arrive: the glance apps are still
+     *          loading then, and that takes long enough to see. Safe to draw
+     *          after the apps have exited: every image in it points at the
+     *          kernel's own copy of the pixels, which the list keeps alive.
+     * @retval  The list, or null before the first visit.
+     */
+    App::GlanceListRef getLastGlanceList() const { return mLastGlanceList; }
     bool appResume();
     void appPause();
     void appStopAll();
@@ -418,7 +432,7 @@ protected:
         uint16_t settings = 0;
         uint16_t tracking = 0;
         uint32_t notificationListUid = 0;  // Position determinates by UID
-        uint16_t glances = 0;
+        uint32_t glancesId = 0;     // Notifications
         uint16_t bleFCC = 0;
         uint16_t gnss = 0;
         uint16_t clock = 0;
@@ -429,6 +443,9 @@ protected:
 
     /// Which value the shared clock "FORMAT" picker currently edits (see setClockPickerDate).
     bool mClockPickerDate = false;
+
+    /// See getLastGlanceList().
+    App::GlanceListRef mLastGlanceList;
 
     /// The day the sleep window editor edits (see setSleepEditDay).
     uint8_t mSleepEditDay = 0;

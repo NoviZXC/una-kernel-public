@@ -41,6 +41,8 @@
 #include "AppTypes.hpp"
 #include "AppSurface.hpp"
 #include "App/Manager.hpp"
+#include "App/GlanceListSignal.hpp"
+#include "App/GlanceRetry.hpp"
 
 #include "DailyHealth/Service.hpp"
 
@@ -417,6 +419,45 @@ private:
     SleepMode::Holds mSleepHolds;
     std::atomic<uint8_t> mSleepHoldCount {0};
 
+    /// When a new glance list is built, see App::GlanceListSignal. Glance
+    /// apps report on their own threads, the Backend builds, and the GUI
+    /// thread says when it has taken a list (receiveGuiEvent()).
+    App::GlanceListSignal mGlanceList;
+
+    /// The Glances screen is open. Set and cleared on the Backend thread, read
+    /// on the app threads, so a glance reporting after the screen closed does
+    /// not post a list nobody will look at.
+    std::atomic<bool> mGlancesOpen {false};
+
+    /// Build the glance list and send it to the GUI. Backend thread only.
+    /// @param reason: why, for the log ("request" or "push").
+    void sendGlanceList(const char *reason);
+
+    /// A GlancesRetry is in the queue and not yet handled. Set by the app
+    /// thread that posts it, cleared by the Backend thread as it handles it.
+    std::atomic<bool> mGlanceRetryPending {false};
+
+    /// How many refused glances to ask again, from image slot releases.
+    /// Started when the Glances screen opens. Backend thread only.
+    App::GlanceRetryGate mGlanceRetryGate;
+
+    /// The glance the screen opened on (0 for Notifications): retries go
+    /// nearest it first, as the starts did. Backend thread only.
+    uint32_t mGlanceNearPid = 0;
+
+    /// From an app thread: an app stopped, so a slot may be free. Posts one
+    /// GlancesRetry while the Glances screen is open.
+    void postGlanceRetry();
+
+    /// Ask refused glances to start again if slots have been released since
+    /// the last look (App::GlanceRetryGate). Backend thread only.
+    void retryRefusedGlances();
+
+    /// Send every installed glance (App::Manager::getGlancesAtRest()) for the
+    /// GUI to keep, while the Glances screen is closed. Backend thread only.
+    /// @param reason: why, for the log ("boot", "usb closed").
+    void sendGlancesAtRest(const char *reason);
+
     /// Mass storage opened and not yet closed. Set and cleared on the Backend
     /// thread only, by the MsdOpen and MsdClose handlers; atomic so the CLI
     /// can read it.
@@ -460,6 +501,12 @@ private:
     void guiHandler(const G2BEvent::WatchFaceStopped &evt);
     // Internal: frees the instances of apps that have gone idle (see AppsIdle).
     void guiHandler(const G2BEvent::AppsIdle &evt);
+
+    // Internal: an app stopped while Glances is open (see GlancesRetry).
+    void guiHandler(const G2BEvent::GlancesRetry &evt);
+    // Internal: sends the Glances screen a list with new glance data (see
+    // AppGlancesChanged).
+    void guiHandler(const G2BEvent::AppGlancesChanged &evt);
     // Internal: makes room for a GUI a service asked for (see AppGuiDidNotFit).
     void guiHandler(const G2BEvent::AppGuiDidNotFit &evt);
     void guiHandler(const G2BEvent::PlayError &evt);
@@ -505,7 +552,7 @@ private:
     /// for its own faster field rate itself.
     Compass mCompass { *this };
 
-    void sortGlances(std::vector<App::GlanceData>& list) const;
+    void sortGlances(App::GlanceList::Builder& list) const;
     void sortAppsByType(App::Type type, std::vector<App::Item>& apps);
 
     /**
@@ -582,6 +629,7 @@ private:
      virtual void onGuiStart(App::Application *app) override;
      virtual void onGuiStop(App::Application *app) override;
      virtual void onIdle(App::Application *app) override;
+     virtual void onGlanceUpdate(App::Application *app) override;
      virtual void onGuiResume(App::Application *app) override;
      virtual void onGuiSuspend(App::Application *app) override;
      virtual void onGuiResumeRequest(App::Application *app) override;

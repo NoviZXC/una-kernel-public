@@ -40,7 +40,6 @@ void HomePresenter::activate()
     model->setPosMenuTop(Gui::Config::Menu::Top::ID_DEFAULT);
     model->setPosMenuTracking(0);
     model->phoneNotificationSetUidForDetails(0);
-    model->setPosMenuGlances(0);
 
     // Applied before the first draw, so the clock lines are composed in the
     // configured format straight away.

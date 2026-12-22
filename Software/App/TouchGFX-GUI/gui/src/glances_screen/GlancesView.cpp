@@ -17,17 +17,22 @@ void GlancesView::tearDownScreen()
     GlancesViewBase::tearDownScreen();
 }
 
-void GlancesView::setPositionId(uint16_t id)
+void GlancesView::selectGlance(uint32_t id)
 {
-    menu.selectItem(id);
+    menu.selectGlance(id);
 }
 
-uint16_t GlancesView::getPositionId()
+uint32_t GlancesView::getSelectedGlance()
 {
-    return menu.getSelectedItem();
+    return menu.getGlanceToRemember();
 }
 
-void GlancesView::updAppList(const std::shared_ptr<std::vector<App::GlanceData>> &list)
+void GlancesView::updAppList(const App::GlanceListRef &list)
+{
+    menu.updAppList(list);
+}
+
+void GlancesView::showKeptList(const App::GlanceListRef &list)
 {
     menu.updAppList(list);
 }
@@ -63,6 +68,9 @@ void GlancesView::handleKeyEvent(uint8_t key)
 
 void GlancesView::handleTickEvent()
 {
+    // A list that came in during a scroll, now that the wheel has settled.
+    menu.applyPendingList();
+
     if (mCounter > 0) {
         mCounter--;
     }

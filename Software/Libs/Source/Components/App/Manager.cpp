@@ -11,6 +11,12 @@
 #include "App/Validator.hpp"
 #include "App/AliasRules.hpp"
 #include "App/IconPool.hpp"
+#include "App/GlanceTiming.hpp"
+#include "App/GlanceSelect.hpp"
+#include "App/AppSorter.hpp"
+#include "App/GlanceRetry.hpp"
+#include "App/ImageHeap.hpp"
+#include "Shared/GlanceListOrder.hpp"
 
 #include <algorithm>
 #include <string>
@@ -42,12 +48,16 @@ Manager::Manager()
         , mWidgetMutex {}
         , mGuiTickTimer {}
         , mGlanceTickTimer {}
+        , mGlanceSettleTimer {}
+        , mGlanceTimerMutex {}
         , mAppLifecycleMutex {}
 {
     mAppLifecycleMutex.init("AppLifecycle");
     mWidgetMutex.init("Widget");
+    mGlanceTimerMutex.init("GlanceTimer");
     mGuiTickTimer.init("AppGuiTick", this, &App::Manager::guiTickTimCb, true, this);
     mGlanceTickTimer.init("AppGlanceTick", this, &App::Manager::glanceTickTimCb, true, this);
+    mGlanceSettleTimer.init("AppGlanceSettle", this, &App::Manager::glanceSettleTimCb, true, this);
     HWButtons::GetInstance().attachCallback(this);
 }
 
@@ -726,31 +736,95 @@ App::IconRef Manager::getIconSet(uint64_t appId)
     return set;
 }
 
-std::vector<App::GlanceData> Manager::getGlancesData()
+uint16_t Manager::glanceListCapacity(bool atRest) const
 {
-    std::vector<App::GlanceData> result;
-    uint32_t cnt = 0;
+    uint32_t n = 0;
+    for (const auto &app : mApps) {
+        if (app.isType(App::Type::kGlance) && (atRest || app.mGlanceRequested)) {
+            n++;
+        }
+    }
+    return static_cast<uint16_t>(n > UINT16_MAX ? UINT16_MAX : n);
+}
+
+uint32_t Manager::getGlancesData(App::GlanceList::Builder &out)
+{
+    uint32_t leftOut = 0;
     for (auto &app : mApps) {
         if (!app.isType(App::Type::kGlance)) {
             continue;
         }
-        cnt++;
-    }
-    result.reserve(cnt);
 
+        // A pointer to what it last sent, not a copy of it.
+        const App::GlanceSnapshot s = app.getGlanceSnapshot();
+
+        App::GlanceInputs in;
+        in.requested     = app.mGlanceRequested;
+        in.alive         = s.alive;
+        in.glanceRunning = s.glanceRunning;
+        in.updates       = s.updates;
+        in.hasData       = s.data && s.data->count() > 0;
+        // Read after the snapshot: a glance that starts while the list is
+        // built must not look as if it started in the future.
+        in.msSinceStart  = GlanceTiming::ElapsedMs(s.startMs, OS::GetTimeMs());
+        in.hasCache      = static_cast<bool>(app.mLastGlance);
+
+        switch (App::SelectGlance(in)) {
+            case App::GlanceSource::kLive:
+                // The same entry becomes the cache: shared, not copied.
+                app.mLastGlance = s.data;
+                out.push(s.data);
+                break;
+
+            case App::GlanceSource::kCached:
+                // Starting, refused or gone: the row keeps what it showed
+                // last time.
+                out.push(app.mLastGlance);
+                break;
+
+            case App::GlanceSource::kPlaceholder:
+                // Its name and nothing else: the row is there from the first
+                // list, so the list does not grow as the apps report.
+                if (!out.push(glancePlaceholder(app))) {
+                    leftOut++;
+                }
+                break;
+
+            case App::GlanceSource::kOmit:
+                break;
+        }
+    }
+    return leftOut;
+}
+
+uint32_t Manager::getGlancesAtRest(App::GlanceList::Builder &out)
+{
+    uint32_t leftOut = 0;
     for (auto &app : mApps) {
-        if (!app.isType(App::Type::kGlance) || !app.isGlanceRun()) {
+        if (!app.isType(App::Type::kGlance)) {
             continue;
         }
-        App::GlanceData data = app.getGlanceData();
-
-        // Skip empty objects
-        if (data.count > 0) {
-            result.push_back(data);
+        if (App::SelectGlanceAtRest(static_cast<bool>(app.mLastGlance)) == App::GlanceSource::kCached) {
+            out.push(app.mLastGlance);
+        } else if (!out.push(glancePlaceholder(app))) {
+            leftOut++;
         }
     }
+    return leftOut;
+}
 
-    return result;
+// The same row on both paths, so the list the GUI keeps from boot and the
+// first list of a visit name and order each app the same way.
+App::GlanceEntryRef Manager::glancePlaceholder(App::Application &app)
+{
+    if (!app.mGlanceName) {
+        app.mGlanceName = App::MakeGlanceName(app.getName(), app.getSrvPID());
+        if (!app.mGlanceName) {
+            LOG_WARNING("[%s] left out of the glance list: no memory for its name (%lu bytes)\n",
+                        app.getName(), static_cast<unsigned long>(App::GlanceEntry::BlockBytes(0)));
+        }
+    }
+    return app.mGlanceName;
 }
 
 void Manager::autoRun()
@@ -784,14 +858,105 @@ void Manager::stopAll()
 // which the header says nothing about. Every app carrying the legacy bit would
 // be started on every visit to the glances screen and left to release itself by
 // code that was never written for the case.
-void Manager::startGlances()
+//
+// The order matters when there is not room for every glance: the image slots
+// go to the apps that load first, and an app asked earlier tends to load
+// earlier. Nearest first, the ones refused tend to be those furthest round the
+// wheel from where the user is.
+void Manager::startGlances(const App::Sorter &order, uint32_t nearPid)
 {
     LOG_INFO("Start all glances\n");
+
+    // A new visit: every glance may be asked again after a refusal.
+    for (auto &app : mApps) {
+        app.mGlanceRetries = 0;
+    }
+
+    App::NothrowVec<App::Application *> glances;
+    size_t at = 0;
+    if (!sortedGlances(order, nearPid, glances, at)) {
+        LOG_WARNING("Glances started in install order: no memory to sort them\n");
+        for (auto &app : mApps) {
+            if (app.getType() == App::Type::kGlance) {
+                app.runGlance();
+            }
+        }
+        return;
+    }
+
+    App::GlanceListOrder::ForEachNearestFirst(glances.size(), at, [&](size_t i) {
+        glances[i]->runGlance();
+    });
+}
+
+bool Manager::sortedGlances(const App::Sorter &order, uint32_t nearPid,
+                            App::NothrowVec<App::Application *> &out, size_t &at)
+{
+    at = 0;    // Notifications, and where an app no longer there leaves the user
+    if (!out.reserve(mApps.size())) {
+        return false;
+    }
     for (auto &app : mApps) {
         if (app.getType() == App::Type::kGlance) {
-            app.runGlance();
+            out.push_back(&app);
         }
     }
+
+    // The wheel's order: the same sort as the lists, by the same names.
+    order.sort(out.begin(), out.end(), [](App::Application *app) -> std::string_view {
+        return std::string_view{app->getName()};
+    });
+
+    for (size_t i = 0; i < out.size(); ++i) {
+        if (nearPid != App::GlanceListOrder::kNotifications && out[i]->getSrvPID() == nearPid) {
+            at = i + 1;
+            break;
+        }
+    }
+    return true;
+}
+
+bool Manager::mayRetryGlance(const App::Application &app)
+{
+    return app.getType() == App::Type::kGlance && app.mGlanceRequested &&
+           app.glanceRunFailed() && app.mGlanceRetries < App::kGlanceRetriesPerVisit;
+}
+
+uint32_t Manager::refusedGlances() const
+{
+    uint32_t n = 0;
+    for (const auto &app : mApps) {
+        if (mayRetryGlance(app)) {
+            n++;
+        }
+    }
+    return n;
+}
+
+uint32_t Manager::retryRefusedGlances(const App::Sorter &order, uint32_t nearPid, uint32_t max)
+{
+    App::NothrowVec<App::Application *> glances;
+    size_t at = 0;
+    if (!sortedGlances(order, nearPid, glances, at)) {
+        // Not lost: the gate is asked again on the next list request, but
+        // only a later release lets it try.
+        LOG_WARNING("Glance retry skipped: no memory to sort the glances\n");
+        return 0;
+    }
+
+    return static_cast<uint32_t>(App::ForNearestWanted(glances.size(), at, max,
+        [&](size_t i) { return mayRetryGlance(*glances[i]); },
+        [&](size_t i) {
+            App::Application &app = *glances[i];
+            app.mGlanceRetries++;
+            LOG_INFO("Glance retry: [%s] after an image slot freed (try %u of %u, %u of %u slots in use)\n",
+                     app.getName(),
+                     static_cast<unsigned>(app.mGlanceRetries),
+                     static_cast<unsigned>(App::kGlanceRetriesPerVisit),
+                     static_cast<unsigned>(App::ImageHeap::count()),
+                     static_cast<unsigned>(App::ImageHeap::slots()));
+            app.runGlance();
+        }));
 }
 
 // Every app rather than the one that reported: the reports are coalesced into
@@ -867,9 +1032,37 @@ void Manager::glanceTickTimCb(void *arg)
         app.dispatchGlanceTick(timestamp);
     }
 
-    if (!isGlanceTimerRequired() && mGlanceTickTimer.isRunning()) {
+    // Not tested against mGlanceTickOn: the callback runs, so the timer is
+    // running, even if an earlier stop was lost to a full timer queue.
+    OS::MutexCS cs(mGlanceTimerMutex);
+    if (!isGlanceTimerRequired()) {
         mGlanceTickTimer.stop();
+        mGlanceTickOn = false;
         LOG_DEBUG("Glance timer deactivated\n");
+    }
+}
+
+void Manager::glanceSettleTimCb(void *arg)
+{
+    const uint32_t timestamp = OS::GetTimeMs();
+    bool settling = false;
+    for (auto &app : mApps) {
+        if (app.dispatchGlanceSettleTick(timestamp)) {
+            settling = true;
+        }
+    }
+    if (settling) {
+        return;
+    }
+
+    // Asked again under the lock rather than trusting the walk above: a glance
+    // that started after the walk has found this timer running and left it to
+    // tick for it.
+    OS::MutexCS cs(mGlanceTimerMutex);
+    if (!isGlanceSettleTimerRequired(OS::GetTimeMs())) {
+        mGlanceSettleTimer.stop();
+        mGlanceSettleOn = false;
+        LOG_DEBUG("Glance settle timer deactivated\n");
     }
 }
 
@@ -891,6 +1084,16 @@ bool Manager::isGlanceTimerRequired()
 {
     for (auto &app : mApps) {
         if (app.isType(App::Type::kGlance) && app.isGlanceRun()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Manager::isGlanceSettleTimerRequired(uint32_t nowMs)
+{
+    for (auto &app : mApps) {
+        if (app.isType(App::Type::kGlance) && app.isGlanceSettling(nowMs)) {
             return true;
         }
     }
@@ -1046,11 +1249,24 @@ void Manager::onGuiSuspend(App::Application *app)
     }
 }
 
+// Runs on the starting app's own thread, after its glance has started and been
+// ticked once (AppInstance::runGlc()).
 void Manager::onGlanceRun(App::Application *app)
 {
-    if (!mGlanceTickTimer.isRunning()) {
-        LOG_DEBUG("Glance timer activated\n");
-        mGlanceTickTimer.start(1000/App::kGlanceRate);
+    {
+        OS::MutexCS cs(mGlanceTimerMutex);
+        if (!mGlanceTickOn) {
+            mGlanceTickOn = mGlanceTickTimer.start(1000/App::kGlanceRate);
+            if (!mGlanceTickOn) {
+                LOG_WARNING("Glance timer not started: timer queue full\n");
+            }
+        }
+        if (!mGlanceSettleOn) {
+            mGlanceSettleOn = mGlanceSettleTimer.start(GlanceTiming::kSettlePeriodMs);
+            if (!mGlanceSettleOn) {
+                LOG_WARNING("Glance settle timer not started: timer queue full\n");
+            }
+        }
     }
 
     if (mLifeCycleCb) {
@@ -1060,13 +1276,26 @@ void Manager::onGlanceRun(App::Application *app)
 
 void Manager::onGlanceStop(App::Application *app)
 {
-    if (!isGlanceTimerRequired() && mGlanceTickTimer.isRunning()) {
-        mGlanceTickTimer.stop();
-        LOG_DEBUG("Glance timer deactivated\n");
+    // The settle timer is left to stop itself: within a tick it finds no
+    // glance settling, this one included.
+    {
+        OS::MutexCS cs(mGlanceTimerMutex);
+        if (!isGlanceTimerRequired() && mGlanceTickOn) {
+            mGlanceTickTimer.stop();
+            mGlanceTickOn = false;
+            LOG_DEBUG("Glance timer deactivated\n");
+        }
     }
 
     if (mLifeCycleCb) {
         mLifeCycleCb->onGlanceStop(app);
+    }
+}
+
+void Manager::onGlanceUpdate(App::Application *app)
+{
+    if (mLifeCycleCb) {
+        mLifeCycleCb->onGlanceUpdate(app);
     }
 }
 

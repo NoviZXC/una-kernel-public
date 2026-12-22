@@ -45,6 +45,7 @@
 
 #include "App/AppSorter.hpp"
 #include "App/AppSorterFreqUse.hpp"
+#include "App/ImageHeap.hpp"
 
 #include "flash_diskio.h"
 
@@ -333,6 +334,11 @@ void Backend::thread()
     AppSurface::GetInstance().attachCallback(this);
     if (HWButtons::GetInstance().get(Interface::IButtons::Id::SW1) == false) {
         appmgr.scan();
+
+        // Every installed glance by name, kept by the GUI until the first
+        // visit: the screen opens with all its rows on its first frame
+        // instead of waiting for the glance apps to be asked to start.
+        sendGlancesAtRest("boot");
 
         // Loaded before the autorun services, so it is ready to draw the
         // moment the home screen asks for it, rather than being read off the
@@ -645,7 +651,23 @@ void Backend::sendEpoTimeToGui(Interface::IGps::EpoPeriod period)
 
 bool Backend::receiveGuiEvent(B2GEvent::Data &data)
 {
-    return mGuiTxQueue.pop(data, 0);
+    if (!mGuiTxQueue.pop(data, 0)) {
+        return false;
+    }
+
+    // On the GUI thread, as it takes the event. A glance list taken is the
+    // moment the next one may be built: anything reported since this one was
+    // built asks for it now, so the screen gets it on its next frame and never
+    // has two lists waiting (see App::GlanceListSignal). A list sent at rest
+    // was never in flight, so taking it says nothing about the visit's, and
+    // a list from a visit that has ended says nothing about this one.
+    const auto *glances = std::get_if<B2GEvent::UserAppGlanceList>(&data);
+    if (glances && !glances->atRest && mGlanceList.delivered(glances->visit)) {
+        if (!sendEventToBackend(G2BEvent::AppGlancesChanged{glances->visit})) {
+            mGlanceList.postFailed(glances->visit);
+        }
+    }
+    return true;
 }
 
 bool Backend::sendEventToBackend(const G2BEvent::Data &data)
@@ -1250,29 +1272,170 @@ void Backend::guiHandler(const G2BEvent::UserAppGlancesStart &evt)
 {
     LOG_DEBUG("UserAppGlancesStart\n");
 
+    // Open before the apps are asked to start, so the first of them to report
+    // is pushed, and as a new visit, which nothing from the last one can
+    // reach.
+    mGlanceList.reset();
+    mGlancesOpen.store(true);
+
+    // Only slots released from here on can let a refused glance start.
+    mGlanceRetryGate.start(App::ImageHeap::releases());
+    mGlanceNearPid = evt.nearPid;
+
     App::Manager& appmgr = App::Manager::GetInstance();
-    appmgr.startGlances();
+    appmgr.startGlances(App::Sorter(mSettings.glances), evt.nearPid);
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppGlancesStop &evt)
 {
     LOG_DEBUG("UserAppGlancesStop\n");
 
+    mGlancesOpen.store(false);
+    mGlanceList.reset();
+
     App::Manager& appmgr = App::Manager::GetInstance();
     appmgr.stopGlances();
 }
 
+// The GUI asks on opening, then once a second. Since glance apps' reports are
+// pushed, the second-by-second ask is a fallback: it recovers a push lost to a
+// full queue, for an app whose value then stops changing. It goes through the
+// same signal as the pushes, so it never puts a second list in the GUI's
+// queue: with one in flight it only makes sure another follows it.
 void Backend::guiHandler(const G2BEvent::UserAppGlancesListReq &evt)
 {
     LOG_DEBUG("UserAppListGlancesReq\n");
+
+    // A request that reaches the Backend after the screen closed, or whose
+    // start was lost to a full queue: no glance is asked to start, so the list
+    // would be empty, and the GUI would keep it for the next visit.
+    if (!mGlancesOpen.load()) {
+        return;
+    }
+
+    // The GUI asks about once a second while the screen is open: the tick on
+    // which a release that posted no GlancesRetry is still noticed.
+    retryRefusedGlances();
+
+    if (mGlanceList.markDirty(mGlanceList.visit())) {
+        sendGlanceList("request");
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::GlancesRetry &evt)
+{
+    // Cleared first, as AppsIdle is: an app stopping while this runs posts
+    // again rather than waiting for the next list request.
+    mGlanceRetryPending.store(false);
+    retryRefusedGlances();
+}
+
+void Backend::retryRefusedGlances()
+{
+    if (!mGlancesOpen.load()) {
+        return;
+    }
+
+    App::Manager &appmgr = App::Manager::GetInstance();
+    const uint32_t releases = App::ImageHeap::releases();
+    const size_t used = App::ImageHeap::count();
+    const size_t slots = App::ImageHeap::slots();
+    const uint32_t freeSlots = static_cast<uint32_t>(used < slots ? slots - used : 0);
+
+    // Taken every time, so a release nobody could use is dropped now and
+    // never starts anything later.
+    const uint32_t n = mGlanceRetryGate.take(releases, freeSlots, appmgr.refusedGlances());
+    if (n == 0) {
+        return;
+    }
+
+    appmgr.retryRefusedGlances(App::Sorter(mSettings.glances), mGlanceNearPid, n);
+}
+
+// Posted by onGlanceUpdate() or by the GUI taking the last list.
+void Backend::guiHandler(const G2BEvent::AppGlancesChanged &evt)
+{
+    // A report from a visit that has since ended, the screen closed or open
+    // again: whatever it asked of the signal was for that visit.
+    if (!mGlancesOpen.load() || evt.visit != mGlanceList.visit()) {
+        return;
+    }
+    sendGlanceList("push");
+}
+
+void Backend::sendGlanceList(const char *reason)
+{
     App::Manager& appmgr = App::Manager::GetInstance();
 
+    // The visit only changes on this thread, so it is the one this list is for.
+    const uint32_t visit = mGlanceList.visit();
+
+    // Before the data is read: anything reported from here on is either in
+    // this list or asks for the next one.
+    mGlanceList.beginBuild(visit);
+
+    // One pointer per glance asked to start, taken without throwing; the
+    // entries themselves are shared, not copied.
+    App::GlanceList::Builder list(appmgr.glanceListCapacity(false));
+    if (!list.ok()) {
+        // Nothing in flight: the GUI keeps the list it has, and the next
+        // report or ask tries again.
+        mGlanceList.postFailed(visit);
+        LOG_WARNING("Glance list (%s) not sent: no memory for it (%lu bytes)\n", reason,
+                    static_cast<unsigned long>(App::GlanceList::BlockBytes(appmgr.glanceListCapacity(false))));
+        return;
+    }
+    const uint32_t leftOut = appmgr.getGlancesData(list);
+    sortGlances(list);
+
     B2GEvent::UserAppGlanceList rsp {};
-    rsp.list = std::make_shared<std::vector<App::GlanceData>>(appmgr.getGlancesData());
+    rsp.list = list.publish();
+    rsp.visit = visit;
 
-    sortGlances(*rsp.list);
+    if (!sendEventToGui(rsp)) {
+        // Nothing in flight after all. What this list held is shown by the
+        // next report or the GUI's next ask.
+        mGlanceList.postFailed(visit);
+        LOG_DEBUG("Glance list (%s) dropped: GUI queue full\n", reason);
+    }
+    if (leftOut > 0) {
+        LOG_WARNING("Glance list (%s): %lu glance(s) left out, no memory for their names\n", reason,
+                    static_cast<unsigned long>(leftOut));
+    }
+}
 
-    sendEventToGui(rsp);
+// Only while the screen is closed, and not through mGlanceList: nothing is in
+// flight then, and a visit's lists keep their one-at-a-time rule untouched.
+// The GUI keeps the newest list it is given (Model::mLastGlanceList), so this
+// is what the next visit draws on its first frame.
+void Backend::sendGlancesAtRest(const char *reason)
+{
+    App::Manager& appmgr = App::Manager::GetInstance();
+
+    App::GlanceList::Builder list(appmgr.glanceListCapacity(true));
+    if (!list.ok()) {
+        // The first visit then opens on Notifications alone, and the rows
+        // arrive with the visit's first list.
+        LOG_WARNING("Glance list at rest (%s) not sent: no memory for it (%lu bytes)\n", reason,
+                    static_cast<unsigned long>(App::GlanceList::BlockBytes(appmgr.glanceListCapacity(true))));
+        return;
+    }
+    const uint32_t leftOut = appmgr.getGlancesAtRest(list);
+    sortGlances(list);
+
+    B2GEvent::UserAppGlanceList rsp {};
+    rsp.atRest = true;
+    rsp.list = list.publish();
+
+    if (leftOut > 0) {
+        LOG_WARNING("Glance list at rest (%s): %lu glance(s) left out, no memory for their names\n", reason,
+                    static_cast<unsigned long>(leftOut));
+    }
+    if (!sendEventToGui(rsp)) {
+        // The first visit then opens on Notifications alone, and the rows
+        // arrive with the visit's first list.
+        LOG_WARNING("Glance list at rest (%s) dropped: GUI queue full\n", reason);
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppPause &evt)
@@ -1714,6 +1877,11 @@ void Backend::guiHandler(const G2BEvent::MsdOpen &evt)
 
 void Backend::guiHandler(const G2BEvent::MsdClose &evt)
 {
+    // Read first: a close that finds the drive already closed (the second of
+    // an unplug's two closes, or one with no open before it) has nothing new
+    // for the glance list below.
+    const bool wasOpen = mMsdOpen;
+
     // An unplug and `usb drive off` have taken mass storage off and the volume
     // back already. This covers an open handled after the unplug that posted
     // this close, and an open that gave up: mass storage first, so the host
@@ -1738,6 +1906,15 @@ void Backend::guiHandler(const G2BEvent::MsdClose &evt)
     mgr.autoRun();
 
     OS::Delay(100); // TOTO: Fix App manager
+
+    // The glance order may have been edited over USB. The GUI's kept list is
+    // what the next visit draws first, so it should be in the order the
+    // kernel will send. Here, with the volume taken back and the settings
+    // reloaded, and ahead of MsdState so the GUI has the list before it
+    // leaves the charging screen.
+    if (wasOpen && !mGlancesOpen.load()) {
+        sendGlancesAtRest("usb closed");
+    }
 
     mMsdOpen = false;
     sendEventToGui(B2GEvent::MsdState{false});
@@ -2084,26 +2261,13 @@ void Backend::sendAccessoryConfig()
     sendEventToGui(out);
 }
 
-void Backend::sortGlances(std::vector<App::GlanceData>& list) const
+// Sorts the pointers, 4 bytes each, not the entries.
+void Backend::sortGlances(App::GlanceList::Builder& list) const
 {
-#if 0
-    LOG_INFO("before\n");
-    for (const auto& g : list) {
-        LOG_INFO("glance name : %s\n", g.altname);
-    }
-#endif
-
     App::Sorter sorter(mSettings.glances);
-    sorter.sort(list, [](const App::GlanceData& g) -> std::string_view {
-        return std::string_view{g.altname};
+    sorter.sort(list.begin(), list.end(), [](const App::GlanceEntryRef& g) -> std::string_view {
+        return std::string_view{g->name()};
     });
-
-#if 0
-    LOG_INFO("after\n");
-    for (const auto& g : list) {
-        LOG_INFO("glance name : %s\n", g.altname);
-    }
-#endif
 }
 
 void Backend::sortAppsByType(App::Type type, std::vector<App::Item>& apps)
@@ -2949,6 +3113,9 @@ void Backend::onSrvStop(App::Application *app)
     if (mSleepHoldCount.load() != 0) {
         (void)sendEventToBackend(G2BEvent::SleepHoldCheck {app->getAppID()});
     }
+
+    // Its image slot may be free now, for a glance that was refused.
+    postGlanceRetry();
 }
 
 void Backend::onGuiStop(App::Application *app)
@@ -2974,6 +3141,9 @@ void Backend::onGuiStop(App::Application *app)
 
     sendEventToGui(B2GEvent::UserAppStopped{app->getGuiPID()});
 
+    // Its image slot may be free now, for a glance that was refused.
+    postGlanceRetry();
+
     // For debug only
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
     // Matches the launcher name from the app's manifest (APP_USER_NAME).
@@ -2985,6 +3155,19 @@ void Backend::onGuiStop(App::Application *app)
         if (settingsDebug.fusionCfg.logToBLE) {
             mAccelBleLogger.stop();
         }
+    }
+}
+
+void Backend::postGlanceRetry()
+{
+    // On the stopping app's own thread. Nothing to do unless a glance could
+    // be waiting for the slot, and one event in the queue is enough.
+    if (!mGlancesOpen.load() || mGlanceRetryPending.exchange(true)) {
+        return;
+    }
+    if (!sendEventToBackend(G2BEvent::GlancesRetry{})) {
+        // Not lost: the GUI's next list request looks at the releases too.
+        mGlanceRetryPending.store(false);
     }
 }
 
@@ -3005,6 +3188,32 @@ void Backend::onIdle(App::Application *app)
         // instance that stays only costs memory until then.
         mAppsIdlePending.store(false);
         LOG_WARNING("Idle app release dropped (backend queue full)\n");
+    }
+}
+
+void Backend::onGlanceUpdate(App::Application *app)
+{
+    (void)app;
+
+    // On the reporting app's own thread, which must not build the list: that
+    // reads every glance app and the sort settings, which belong to the
+    // Backend thread. Carried there as onIdle() carries its report, and as
+    // that one is, coalesced: a dozen glances starting together ask for one
+    // list, not a dozen.
+    if (!mGlancesOpen.load()) {
+        return;
+    }
+    // Read after the screen is seen open, so it is this visit's or a later
+    // one's, never the one before.
+    const uint32_t visit = mGlanceList.visit();
+    if (!mGlanceList.markDirty(visit)) {
+        return;
+    }
+    if (!sendEventToBackend(G2BEvent::AppGlancesChanged{visit})) {
+        // Not lost for good: the state stays dirty, so the next report or the
+        // GUI's next ask sends it.
+        mGlanceList.postFailed(visit);
+        LOG_WARNING("Glance list push dropped (backend queue full)\n");
     }
 }
 

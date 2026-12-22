@@ -26,6 +26,7 @@
 #include "App/FileSystem.hpp"
 #include "App/SensorListener.hpp"
 #include "App/ActivityFileRegistry.hpp"
+#include "App/GlanceCache.hpp"
 
 // Forward declaration
 namespace App
@@ -67,13 +68,15 @@ struct Info {
     uint64_t targetAppID = 0;
 };
 
-class IGlance {
-public:
-    virtual ~IGlance() = default;
-
-    virtual App::GlanceData glanceGetInfo() = 0;
-    virtual void glanceUpdate()  = 0;
-    virtual void glanceClose()   = 0;
+/**
+ * @brief   A glance app's state, read in one go for building a glance list.
+ */
+struct GlanceSnapshot {
+    App::GlanceEntryRef data;      ///< what it last sent (may be from an earlier visit); a pointer, not a copy
+    bool alive = false;            ///< service running, or a request still pending
+    bool glanceRunning = false;    ///< in glance mode
+    uint32_t updates = 0;          ///< updates sent since its glance started
+    uint32_t startMs = 0;          ///< when its glance started
 };
 
 /// Sanitized content of the home-screen widget an app pushes via
@@ -153,6 +156,14 @@ public:
      * @param   app: pointer to the Application.
      */
     virtual void onGlanceStop(App::Application *app) {}
+
+    /**
+     * @brief   Called when a glance app has sent new glance data.
+     * @details Called from the app's own thread, after the data is stored, so
+     *          a receiver that wants it shown carries that to its own thread.
+     * @param   app: pointer to the Application.
+     */
+    virtual void onGlanceUpdate(App::Application *app) {}
 
     /**
      * @brief   Called when the APP wants to wake up GUI.
@@ -261,6 +272,13 @@ public:
     bool isGlanceRun() const { return mSrvState == AppPartState::GLANCE; }
 
     /**
+     * @brief   Whether the glance is running and still inside the first
+     *          GlanceTiming::kSettleWindowMs after it started, when it is
+     *          ticked faster than once a second.
+     */
+    bool isGlanceSettling(uint32_t nowMs) const;
+
+    /**
      * @brief   Whether a lifecycle request is still queued or being handled.
      */
     bool hasPendingRequests() const { return mRequestsInFlight.load() != 0; }
@@ -276,12 +294,18 @@ public:
     bool isIdle() const;
 
     App::Capabilities getCapabilities();
-    App::GlanceData getGlanceData();
+
+    /// The glance's state for a list. The update count is read before the
+    /// data, so a count that says it has sent something always comes with
+    /// what it sent.
+    GlanceSnapshot getGlanceSnapshot();
 
     void onFrameTick(uint32_t timestamp);
 
 
-    void onGlanceTick(uint32_t timestamp);
+    /// @param pushTimeoutMs: how long to wait for room in the service's queue.
+    void onGlanceTick(uint32_t timestamp,
+                      uint32_t pushTimeoutMs = DualAppComm::SEND_TIMEOUT_MS);
     void onGlanceStop();
 
     void onEventButton(uint32_t timestamp, SDK::Message::EventButton::Id id, SDK::Message::EventButton::Event event);
@@ -323,7 +347,10 @@ protected:
     AppSurface &mSurface;
 
     App::Capabilities mCapabilities;
-    App::GlanceData mGlanceData;
+
+    /// What the glance last sent, shared with every list and cache that has
+    /// it. Replaced (never changed) on the app thread under mMutex.
+    App::GlanceEntryRef mGlanceEntry;
 
 
     /// Indicates that the app is initialized
@@ -349,8 +376,22 @@ protected:
     OS::Thread<App::AppInstance, 4*1024> mThread;
 
     uint32_t mGuiTickNumber;
-    uint32_t mGlanceTickNumber;
+
+    /// Atomic because a glance is ticked from two threads: once from its own
+    /// app thread as it starts (runGlc()), then from the timer daemon.
+    std::atomic<uint32_t> mGlanceTickNumber;
     uint32_t mStartGuiTime;
+
+    /// When the glance last started. Written on the app thread, read by the
+    /// timer daemon to decide whether the glance is still settling, hence
+    /// atomic.
+    std::atomic<uint32_t> mGlanceStartMs {0};
+
+    /// Updates the app has sent since its glance started: the first is
+    /// usually a placeholder, the second its first real value, and the time
+    /// to each is what the Glances screen waits for. Counted on the app
+    /// thread, after the data is stored; read by the Backend for its lists.
+    std::atomic<uint32_t> mGlanceUpdates {0};
 
     enum class AppPartState {
         NONE,
@@ -450,7 +491,9 @@ public:
     uint32_t getGuiPID() const {return mInfo.guiPID;}
     const char* getName() const {return mInfo.name;}
     App::Capabilities getCapabilities();
-    App::GlanceData getGlanceData();
+
+    /// The glance's state for a list; an empty one when there is no instance.
+    GlanceSnapshot getGlanceSnapshot();
 
     /**
      * @brief   Base type of the application.
@@ -496,6 +539,14 @@ public:
     bool resume(uint32_t timeout = 0);
     bool runGlance(uint32_t timeout = 0);
     bool stopGlance(uint32_t timeout = 0);
+
+    /// The last glance start failed (no instance, or the service did not
+    /// load: no image slot, for one) and nothing has asked again since.
+    /// Set on the app's thread, read on the Backend thread.
+    bool glanceRunFailed() const { return mGlanceRunFailed.value.load(); }
+
+    /// Called by the app's instance when a glance start fails.
+    void noteGlanceRunFailed() { mGlanceRunFailed.value.store(true); }
 
     /**
      * @brief   Start the GUI of an app whose service is already running, as
@@ -546,6 +597,7 @@ public:
     bool isGuiRun() const;
     bool isGuiResumed() const;
     bool isGlanceRun() const;
+    bool isGlanceSettling(uint32_t nowMs) const;
 
     // Temporary for testing
     bool create();
@@ -573,6 +625,41 @@ private:
     App::LaunchFailure mCreateFailure {App::LaunchFailure::NONE};
     App::LifeCycleCallback *mLifeCycleCb;
     AppSurface &mSurface;
+
+    /// Asked to start its glance on this visit to the Glances screen, and not
+    /// yet told to stop. Backend thread only, like every glance request.
+    bool mGlanceRequested = false;
+
+    /// What the glance showed last, for its next visit: kept here rather than
+    /// in the instance, which goes when the app exits. The same entry the
+    /// app sent, shared, not a copy. Backend thread only: it is read and
+    /// written while a glance list is built.
+    App::GlanceEntryRef mLastGlance;
+
+    /// The glance by its name alone, for a list while it has nothing to
+    /// show. Made the first time it is needed and kept. Backend thread only.
+    App::GlanceEntryRef mGlanceName;
+
+    /// An atomic flag a std::vector can copy or move. The Manager fills mApps
+    /// before any app runs, so a copy reads a value no other thread touches.
+    struct MovableFlag {
+        std::atomic<bool> value {false};
+        MovableFlag() = default;
+        MovableFlag(const MovableFlag &other) noexcept : value(other.value.load()) {}
+        MovableFlag &operator=(const MovableFlag &other) noexcept
+        {
+            value.store(other.value.load());
+            return *this;
+        }
+    };
+
+    /// See glanceRunFailed().
+    MovableFlag mGlanceRunFailed;
+
+    /// Times the glance was asked again on this visit after a refusal (see
+    /// App::GlanceRetryGate). Backend thread only.
+    uint8_t mGlanceRetries = 0;
+
     ActivityFileRegistry mActivityFileRegistry;
     char mActivityFilePrefix[FS::FileSystem::skMaxPathLen];
     bool mHasNewActivity;
@@ -591,6 +678,10 @@ private:
     // destroy(), closing the use-after-free window on the raw instance pointer.
     void dispatchFrameTick(uint32_t timestamp);
     void dispatchGlanceTick(uint32_t timestamp);
+
+    /// The extra tick a settling glance gets, on top of dispatchGlanceTick().
+    /// Returns whether the glance is still settling.
+    bool dispatchGlanceSettleTick(uint32_t timestamp);
     void dispatchButton(uint32_t timestamp,
                         SDK::Message::EventButton::Id id,
                         SDK::Message::EventButton::Event event);

@@ -7,6 +7,7 @@
 #include "Logger.h"
 
 #include "App/InternalKernelMessages.hpp"
+#include "App/GlanceTiming.hpp"
 
 
 #include "FileSystem.hpp"
@@ -88,14 +89,14 @@ App::Capabilities Application::getCapabilities()
     return mApp->getCapabilities();
 }
 
-App::GlanceData Application::getGlanceData()
+GlanceSnapshot Application::getGlanceSnapshot()
 {
     OS::MutexCS cs(*mpLifecycleMutex);
     if (mApp == nullptr) {
         return {};
     }
 
-    return mApp->getGlanceData();
+    return mApp->getGlanceSnapshot();
 }
 
 App::Type Application::getType() const
@@ -189,7 +190,11 @@ bool Application::resume(uint32_t timeout)
 
 bool Application::runGlance(uint32_t timeout)
 {
+    mGlanceRequested = true;
+    // Asked again: whatever happened to the last start no longer stands.
+    mGlanceRunFailed.value.store(false);
     if(!create()) {
+        noteGlanceRunFailed();
         return false;
     }
 
@@ -214,6 +219,8 @@ bool Application::hasPendingRequests() const
 
 bool Application::stopGlance(uint32_t timeout)
 {
+    mGlanceRequested = false;
+    mGlanceRunFailed.value.store(false);
     if (!isCreated()) {
         return true;
     }
@@ -244,6 +251,12 @@ bool Application::isGlanceRun() const
 {
     OS::MutexCS cs(*mpLifecycleMutex);
     return mApp != nullptr && mApp->isGlanceRun();
+}
+
+bool Application::isGlanceSettling(uint32_t nowMs) const
+{
+    OS::MutexCS cs(*mpLifecycleMutex);
+    return mApp != nullptr && mApp->isGlanceSettling(nowMs);
 }
 
 bool Application::create()
@@ -367,10 +380,28 @@ void Application::dispatchFrameTick(uint32_t timestamp)
 
 void Application::dispatchGlanceTick(uint32_t timestamp)
 {
+    // Only an app showing its glance: a service running for any other reason
+    // has no glance to update.
     OS::MutexCS cs(*mpLifecycleMutex);
-    if (mApp != nullptr && mApp->isSrvRun()) {
+    if (mApp != nullptr && mApp->isGlanceRun()) {
         mApp->onGlanceTick(timestamp);
     }
+}
+
+bool Application::dispatchGlanceSettleTick(uint32_t timestamp)
+{
+    // Glances only: these ticks are there to get a starting glance's first
+    // value on screen, and a service that is not showing a glance has nothing
+    // to show sooner.
+    OS::MutexCS cs(*mpLifecycleMutex);
+    if (mApp == nullptr || !mApp->isGlanceSettling(timestamp)) {
+        return false;
+    }
+    // Without waiting: these run on the timer daemon, which also paces the
+    // GUI's frames, and a tick that finds the queue full has nothing to add
+    // to the messages already in it.
+    mApp->onGlanceTick(timestamp, 0);
+    return true;
 }
 
 void Application::dispatchButton(uint32_t timestamp,
@@ -485,7 +516,7 @@ AppInstance::AppInstance(App::Info &info,
     , mBase(base)
     , mSurface(surface)
     , mCapabilities {}
-    , mGlanceData {}
+    , mGlanceEntry {}
     , mMutex{}
     , mFlags {}
     , mThread {}
@@ -750,8 +781,27 @@ bool AppInstance::runGlance(uint32_t timeout)
         return false;
     }
 
+    // A request that never reaches the app's queue fails as surely as one the
+    // app refuses, and may be asked again the same way. One that does reach
+    // it is the app's to answer: without a timeout this returns false either
+    // way.
     auto* msg = mMessageMgr.allocateMessage<App::InternalAppGlanceRun>();
-    return sendToAppAndRelease(msg, timeout);
+    if (msg == nullptr) {
+        if (mBase) {
+            mBase->noteGlanceRunFailed();
+        }
+        return false;
+    }
+    if (!sendToAppQueue(msg, timeout)) {
+        if (mBase) {
+            mBase->noteGlanceRunFailed();
+        }
+        mMessageMgr.releaseMessage(msg);
+        return false;
+    }
+    const bool result = msg->getResult() == SDK::MessageResult::SUCCESS;
+    mMessageMgr.releaseMessage(msg);
+    return result;
 }
 
 bool AppInstance::runGuiForService(uint32_t timeout)
@@ -780,10 +830,20 @@ App::Capabilities AppInstance::getCapabilities()
     return mCapabilities;
 }
 
-App::GlanceData AppInstance::getGlanceData()
+GlanceSnapshot AppInstance::getGlanceSnapshot()
 {
-    OS::MutexCS cs(mMutex);
-    return mGlanceData;
+    GlanceSnapshot s;
+    // The count first: it is raised only after the data is stored, so having
+    // seen it raised, the data read next is at least that new.
+    s.updates = mGlanceUpdates.load();
+    s.startMs = mGlanceStartMs.load(std::memory_order_relaxed);
+    {
+        OS::MutexCS cs(mMutex);
+        s.data = mGlanceEntry;    // a holder more, not a copy
+    }
+    s.glanceRunning = isGlanceRun();
+    s.alive = isSrvRun() || hasPendingRequests();
+    return s;
 }
 
 void AppInstance::onFrameTick(uint32_t timestamp)
@@ -816,18 +876,24 @@ void AppInstance::onFrameTick(uint32_t timestamp)
     }
 }
 
-void AppInstance::onGlanceTick(uint32_t timestamp)
+void AppInstance::onGlanceTick(uint32_t timestamp, uint32_t pushTimeoutMs)
 {
     if (isSrvRun()) {
+        const uint32_t frameNumber = mGlanceTickNumber.fetch_add(1, std::memory_order_relaxed);
         auto* msg = mMessageMgr.allocateMessage<SDK::Message::EventGlanceTick>();
         if (msg) {
             msg->timestamp = timestamp;
-            msg->frameNumber = mGlanceTickNumber;
-            mAppComm.sendToService(msg);
+            msg->frameNumber = frameNumber;
+            mAppComm.sendToService(msg, pushTimeoutMs);
             mMessageMgr.releaseMessage(msg);
         }
-        mGlanceTickNumber++;
     }
+}
+
+bool AppInstance::isGlanceSettling(uint32_t nowMs) const
+{
+    return isGlanceRun() &&
+           GlanceTiming::InSettleWindow(mGlanceStartMs.load(std::memory_order_relaxed), nowMs);
 }
 
 void AppInstance::onGlanceStop()
@@ -1249,6 +1315,12 @@ bool AppInstance::runGlc()
     bool result = false;
     LOG_DEBUG("[%s] Glance activating...\n", mInfo.name);
 
+    // Before the state says GLANCE, so the timer daemon never sees a running
+    // glance with the last visit's start time. Relaxed is enough even if it
+    // did: one settle tick more or less is all it could change.
+    mGlanceStartMs.store(OS::GetTimeMs(), std::memory_order_relaxed);
+    mGlanceUpdates = 0;
+
     auto* msg = mMessageMgr.allocateMessage<SDK::Message::EventGlanceStart>();
     if (msg) {
         result = mAppComm.sendToService(msg);
@@ -1413,6 +1485,12 @@ void AppInstance::appLifeCycle(SDK::MessageBase* msg)
                     mLifeCycleCb->onSrvStart(mBase);
                 }
                 mLifeCycleCb->onGlanceRun(mBase);
+            }
+
+            // Refused (no image slot, for one): the Backend may ask again
+            // once a slot frees, while the Glances screen is open.
+            if (!status && mBase) {
+                mBase->noteGlanceRunFailed();
             }
         } break;
 
@@ -1838,25 +1916,62 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
             LOG_DEBUG("[%s] Requests glance update\n", mInfo.name);
             auto* gl = static_cast<SDK::Message::RequestGlanceUpdate*>(msg);
 
-            // Safety saving
-            {
-                OS::MutexCS cs(mMutex);
-                mGlanceData.count = 0;
+            if (gl->controlsNumber > App::kGlanceControlsMax) {
+                LOG_DEBUG("[%s] %lu glance controls sent, the first %lu kept\n", mInfo.name,
+                          static_cast<unsigned long>(gl->controlsNumber),
+                          static_cast<unsigned long>(App::kGlanceControlsMax));
+            }
 
-                snprintf(mGlanceData.altname, sizeof(mGlanceData.altname), "%s", mInfo.name);
+            // Here, on this thread, while the app waits for the completion:
+            // the one moment its icons are certain to be loaded. The entry
+            // holds copies of them, so it can be shown again on the next
+            // visit after the app has exited. Built whole before it is
+            // stored, and never changed after: every list and cache that
+            // takes it shares this one block. Only this thread writes
+            // mGlanceEntry, so reading its pixels here needs no lock.
+            App::GlanceBuildReport built;
+            App::GlanceEntryRef fresh = App::MakeGlanceEntry(
+                    mInfo.name, mInfo.srvPID, gl->controls, gl->controlsNumber,
+                    mGlanceEntry ? mGlanceEntry->pixels() : App::GlancePixelsRef(), &built);
 
-                for (uint32_t i = 0; i < gl->controlsNumber; i++) {
-                    LOG_DEBUG("ctrl %d, id %u, valid %d\n", i, gl->controls[i].id, gl->controls[i].valid);
-                    mGlanceData.ctrls[i] = gl->controls[i];
-                    mGlanceData.count++;
-                    if(mGlanceData.count == App::kGlanceControlsMax) {
-                        LOG_DEBUG("[%s] Maximum number of glance controls reached\n", mInfo.name);
-                        break;
-                    }
+            if (built.imagesDropped > 0) {
+                LOG_DEBUG("[%s] %u glance image(s) with no pixels or too large, left out\n",
+                          mInfo.name, static_cast<unsigned>(built.imagesDropped));
+            }
+            if (built.imagesFailed) {
+                LOG_WARNING("[%s] glance update without its images: no memory for them\n", mInfo.name);
+            }
+
+            uint32_t updates = 0;
+            if (fresh) {
+                {
+                    // The mutex publishes the finished entry to the Backend
+                    // thread, which reads it under the same mutex.
+                    OS::MutexCS cs(mMutex);
+                    mGlanceEntry = std::move(fresh);
                 }
+                // After the store, before the push below: a list built
+                // because of this update must count it.
+                updates = ++mGlanceUpdates;
+            } else {
+                // The glance keeps showing what it last sent.
+                LOG_WARNING("[%s] glance update dropped: no memory for it (%lu bytes)\n", mInfo.name,
+                            static_cast<unsigned long>(App::GlanceEntry::BlockBytes(
+                                    static_cast<uint8_t>(gl->controlsNumber > App::kGlanceControlsMax
+                                            ? App::kGlanceControlsMax : gl->controlsNumber))));
             }
 
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
+
+            if (updates == 0) {
+                break;  // dropped: nothing new to show
+            }
+
+            // So the Glances screen hears of it now rather than at its next
+            // poll. After the completion, so the app is not kept waiting.
+            if (mLifeCycleCb && mBase) {
+                mLifeCycleCb->onGlanceUpdate(mBase);
+            }
         } break;
 
         case SDK::MessageType::REQUEST_WIDGET_START: {

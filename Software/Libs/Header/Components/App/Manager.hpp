@@ -17,12 +17,15 @@
 #include "App/MessageManager.hpp"
 #include "App/Application.hpp"
 #include "App/IconPool.hpp"
+#include "Shared/NothrowVec.hpp"
 #include "Interfaces/Components/IFileSystem.hpp"
 #include "Interfaces/Components/IButtons.hpp"
 
 
 namespace App
 {
+
+class Sorter;
 
 /**
  * @brief Central application manager on the kernel side.
@@ -106,13 +109,71 @@ public:
      */
     std::vector<uint64_t> getAppIds(App::Type t);
 
-    std::vector<App::GlanceData> getGlancesData();
+    /**
+     * @brief   How many glances a list can hold: the glance apps asked to
+     *          start on this visit, or (@p atRest) every installed one.
+     *          Only these can be in it, so a list is made exactly this size.
+     */
+    uint16_t glanceListCapacity(bool atRest) const;
+
+    /**
+     * @brief   Fill the glance list for the Glances screen.
+     * @details One entry per glance app asked to start on this visit, chosen
+     *          by App::SelectGlance(): what it sent, what it showed last time
+     *          while it starts, or its name alone on the first visit. Entries
+     *          that are live become the app's cached values. Every entry is
+     *          shared, not copied: the list holds a pointer to each.
+     * @note    Backend thread only: it reads and writes each app's cache.
+     * @param   out: made with glanceListCapacity(false).
+     * @retval  How many glances were left out: no memory for their names.
+     */
+    uint32_t getGlancesData(App::GlanceList::Builder &out);
+
+    /**
+     * @brief   Fill the glance list while the Glances screen is closed.
+     * @details Every installed glance app, chosen by App::SelectGlanceAtRest():
+     *          what it showed on the last visit, or its name alone. Sent at
+     *          boot and after the USB drive closes, so the GUI holds a full
+     *          list before the first visit and the screen opens with every
+     *          row on its first frame.
+     * @note    Backend thread only: it reads each app's cache.
+     * @param   out: made with glanceListCapacity(true).
+     * @retval  How many glances were left out: no memory for their names.
+     */
+    uint32_t getGlancesAtRest(App::GlanceList::Builder &out);
 
     void autoRun();
 
     void stopAll();
 
-    void startGlances();
+    /**
+     * @brief   Ask every glance app to start its glance, nearest first.
+     * @details In the wheel's order (@p order, as the lists are sorted),
+     *          starting from the glance @p nearPid and working outwards both
+     *          ways (App::GlanceListOrder::ForEachNearestFirst). In install
+     *          order if there is no memory to sort them.
+     * @note    The requests are sent without waiting. Each app takes its image
+     *          slot later, on its own thread, so asking the nearest first
+     *          makes them likelier, not certain, to get a slot when there are
+     *          not enough for every glance.
+     * @param   order: the sort of the glance lists.
+     * @param   nearPid: the glance the screen opens on, or 0 for Notifications.
+     */
+    void startGlances(const App::Sorter &order, uint32_t nearPid);
+
+    /**
+     * @brief   Refused glances that may still be asked again on this visit:
+     *          asked to start, refused, and asked again fewer than
+     *          App::kGlanceRetriesPerVisit times.
+     */
+    uint32_t refusedGlances() const;
+
+    /**
+     * @brief   Ask up to @p max refused glances to start again, nearest
+     *          @p nearPid first, in the same order as startGlances().
+     * @retval  How many were asked.
+     */
+    uint32_t retryRefusedGlances(const App::Sorter &order, uint32_t nearPid, uint32_t max);
     void stopGlances();
 
     /**
@@ -136,6 +197,15 @@ private:
 
     std::vector<App::Application> mApps;
 
+    /// The glance apps in the wheel's order, and the row of @p nearPid in it
+    /// (0 for Notifications or an app not there). False if there was no
+    /// memory to list them.
+    bool sortedGlances(const App::Sorter &order, uint32_t nearPid,
+                       App::NothrowVec<App::Application *> &out, size_t &at);
+
+    /// Refused, and may still be asked again on this visit.
+    static bool mayRetryGlance(const App::Application &app);
+
     App::LifeCycleCallback *mLifeCycleCb;
 
     /// srvPID of the app that currently owns the single home-widget slot, or 0
@@ -154,6 +224,27 @@ private:
 
     /// GLANCE Frame tick timer
     OS::Timer<Manager> mGlanceTickTimer;
+
+    /// Ticks glances that are still settling (see GlanceTiming::kSettlePeriodMs).
+    /// Runs alongside the 1 Hz timer rather than in place of it, and stops
+    /// itself once no glance is settling.
+    OS::Timer<Manager> mGlanceSettleTimer;
+
+    /// Makes each decision to start or stop a glance timer one step with the
+    /// state it was made from. Apps start their glances on their own threads
+    /// while the timers stop themselves on the timer daemon. Held only around
+    /// those decisions. Taken before, never while holding, mAppLifecycleMutex.
+    OS::Mutex mGlanceTimerMutex;
+
+    /// Whether each glance timer was last started (true) or stopped (false),
+    /// under mGlanceTimerMutex. Decided from these rather than from
+    /// isRunning(): a stop called from a timer's own callback is queued until
+    /// the callback returns, and isRunning() does not see it, so a glance that
+    /// started meanwhile would find the timer running and not start it.
+    /// Start and stop commands are carried out in the order they were
+    /// queued, which is the order of the decisions made under the lock.
+    bool mGlanceTickOn = false;
+    bool mGlanceSettleOn = false;
 
     /// Guards every cross-thread deref of Application::mApp: the tick/button
     /// dispatch runs on the timer-daemon and DebounceDaemon threads while
@@ -181,13 +272,20 @@ private:
     /// Whether an app belongs in a list shown to the user: the file it was
     /// found in, and the code it runs, are both still there.
     static bool isListable(const App::Application &app);
+
+    /// A glance's row before it has shown anything: its name, and its PID as
+    /// its identity. One entry per app, made the first time and kept; null
+    /// if there is no memory for it (logged).
+    static App::GlanceEntryRef glancePlaceholder(App::Application &app);
     App::Application* contains(const App::Application* ptr);
 
     void guiTickTimCb(void *arg);
     void glanceTickTimCb(void *arg);
+    void glanceSettleTimCb(void *arg);
 
     bool isGuiTimerRequired();
     bool isGlanceTimerRequired();
+    bool isGlanceSettleTimerRequired(uint32_t nowMs);
 
     // LifeCycleCallback
     virtual void onSrvStart(App::Application *app) override;
@@ -199,6 +297,7 @@ private:
     virtual void onGuiSuspend(App::Application *app) override;
     virtual void onGlanceRun(App::Application *app) override;
     virtual void onGlanceStop(App::Application *app) override;
+    virtual void onGlanceUpdate(App::Application *app) override;
     virtual void onGuiResumeRequest(App::Application *app) override;
     virtual void onGuiStartFailed(App::Application *app) override;
     virtual void onCapabilities(App::Application *app, const App::Capabilities &caps) override;

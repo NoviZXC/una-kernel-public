@@ -473,16 +473,6 @@ uint32_t Model::getPosNotificationListUid()
     return mMenuPosition.notificationListUid;
 }
 
-void Model::setPosMenuGlances(uint16_t p)
-{
-    mMenuPosition.glances = p;
-}
-
-uint16_t Model::getPosMenuGlances()
-{
-    return mMenuPosition.glances;
-}
-
 void Model::setPosMenuBleFCC(uint16_t p)
 {
     mMenuPosition.bleFCC = p;
@@ -1006,7 +996,8 @@ bool Model::appStart(uint32_t pid, Gui::Config::AppLaunchOrigin origin)
 
 bool Model::appGlancesStart()
 {
-    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{});
+    // Where the screen opens: the glances nearest it are started first.
+    return mBackend.sendEventToBackend(G2BEvent::UserAppGlancesStart{ getGlancesSelected() });
 }
 
 bool Model::appGlancesStop()
@@ -1897,7 +1888,8 @@ void Model::onDataEvent(const B2GEvent::UserAppCapabilities &evt)
 
 void Model::onDataEvent(const B2GEvent::UserAppGlanceList &evt)
 {
-    LOG_DEBUG("UserAppGlanceList [len = %u]\n", evt.list->size());
+    LOG_DEBUG("UserAppGlanceList [len = %u]\n", static_cast<unsigned>(evt.list ? evt.list->size() : 0));
+    mLastGlanceList = evt.list;
     modelListener->onAppGlanceList(evt.list);
 }
 

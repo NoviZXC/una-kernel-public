@@ -309,6 +309,13 @@ void Loader::unload()
         ImageHeap::release(mAppRam);
         mAppRam = nullptr;
 
+        // Which app gave a slot back, and how many are in use after: what a
+        // refused glance waits for (see App::GlanceRetryGate), and what
+        // shows whether a service that quit really let go of its image.
+        LOG_INFO("App [%s] image released: %u of %u slots in use\n", mAppName,
+                 static_cast<unsigned>(ImageHeap::count()),
+                 static_cast<unsigned>(ImageHeap::slots()));
+
         // Still worth trimming, for a better reason than before. The image is
         // no longer a kernel chunk, so this is not about returning it; it is
         // about the break. An app that ran will have grown the arena, and under

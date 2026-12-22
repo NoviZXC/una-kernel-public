@@ -16,6 +16,8 @@
 
 #include "AppTypes.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <vector>
 #include <string>
 
@@ -34,6 +36,16 @@ public:
     template<class T, class NameOf>
     void sort(std::vector<T>& apps, NameOf nameOf) const
     {
+        sort(apps.begin(), apps.end(), nameOf);
+    }
+
+    /// The same order over any range. std::stable_sort asks for its buffer
+    /// without throwing and sorts in place without one if refused.
+    template<class It, class NameOf>
+    void sort(It first, It last, NameOf nameOf) const
+    {
+        using T = typename std::iterator_traits<It>::value_type;
+
         constexpr auto kNotFound = std::numeric_limits<std::size_t>::max();
 
         auto orderPos = [&](std::string_view name) -> std::size_t {
@@ -56,7 +68,7 @@ public:
             return a.size() < b.size();
         };
 
-        std::stable_sort(apps.begin(), apps.end(),
+        std::stable_sort(first, last,
             [&](const T& a, const T& b) {
                 const auto na = std::string_view{nameOf(a)};
                 const auto nb = std::string_view{nameOf(b)};
