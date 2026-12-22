@@ -172,7 +172,9 @@ bool LocalManager::parse(const char*         buff,
     r.get("sleep.active",            settings.sleep.active);
     r.get("sleep.scheduledActive",   settings.sleep.scheduledActive);
     r.get("sleep.alertsMutedBefore", settings.sleep.alertsMutedBefore);
-    // Absent in older files, which leaves it off: no app held sleep mode.
+    // Absent in older files: no app held sleep mode. Cleared first because the
+    // file is read over the settings in memory, which may have it set.
+    settings.sleep.heldByApps = false;
     r.get("sleep.heldByApps",        settings.sleep.heldByApps);
 
     char key[] = "sleep.xxx.start";

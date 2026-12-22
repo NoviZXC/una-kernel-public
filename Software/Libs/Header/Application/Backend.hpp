@@ -225,6 +225,9 @@ private:
     /// @retval 'true' if any was released.
     bool releaseStoppedSleepHolds();
 
+    /// Whether an app with this id has its service or GUI running.
+    static bool isAppRunning(uint64_t appId);
+
     /// Connect lift-to-wake when the Gesture setting is on and sleep mode is
     /// off, disconnect it otherwise.
     void updateLiftToWake();
@@ -418,6 +421,9 @@ private:
     /// an app stopping needs looking at.
     SleepMode::Holds mSleepHolds;
     std::atomic<uint8_t> mSleepHoldCount {0};
+    /// The GUI's queue refused the last sleep mode change, so the top menu
+    /// may show a stale state. Backend thread only; resent once a minute.
+    bool mSleepGuiStale = false;
 
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI

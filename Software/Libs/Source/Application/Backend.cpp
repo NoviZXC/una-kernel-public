@@ -449,7 +449,7 @@ void Backend::applySleepSchedule()
     LOG_INFO("Sleep schedule: %s%s\n", settings.sleep.active ? "asleep" : "awake",
              settings.sleep.heldByApps ? " (held by an app until it lets go)" : "");
     slm.saveSettings(settings);
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
     updateLiftToWake();
 }
 
@@ -473,7 +473,7 @@ void Backend::applySleepHolds()
     LOG_INFO("Sleep mode %s (%u app hold%s)\n", settings.sleep.active ? "on" : "off",
              static_cast<unsigned>(mSleepHolds.count()), mSleepHolds.count() == 1 ? "" : "s");
     slm.saveSettings(settings);
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
     updateLiftToWake();
 }
 
@@ -485,21 +485,23 @@ bool Backend::releaseStoppedSleepHolds()
 
     // An app that stopped while its stop report was dropped, or between the
     // report and now, still holds: look at what actually runs.
-    const std::vector<App::Application*> active = App::Manager::GetInstance().findAllActive();
-    const uint8_t released = mSleepHolds.releaseStopped([&active](uint64_t appId) {
-        for (const App::Application *app : active) {
-            if (app->getAppID() == appId && (app->isSrvRun() || app->isGuiRun())) {
-                return true;
-            }
-        }
-        return false;
-    });
+    const uint8_t released = mSleepHolds.releaseStopped(&Backend::isAppRunning);
 
     if (released != 0) {
         LOG_INFO("Sleep mode: %u hold%s released, app stopped\n",
                  static_cast<unsigned>(released), released == 1 ? "" : "s");
     }
     return released != 0;
+}
+
+bool Backend::isAppRunning(uint64_t appId)
+{
+    for (const App::Application *app : App::Manager::GetInstance().findAllActive()) {
+        if (app->getAppID() == appId && (app->isSrvRun() || app->isGuiRun())) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Backend::updateLiftToWake()
@@ -1064,7 +1066,7 @@ void Backend::guiHandler(const G2BEvent::SleepModeSet &evt)
     }
 
     // Answered even when nothing changed, so the GUI's copy ends up matching.
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
     updateLiftToWake();
 }
 
@@ -1076,11 +1078,23 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
     releaseStoppedSleepHolds();
     applySleepHolds();
     applySleepSchedule();
+
+    // A change the GUI's queue refused earlier: show the current state now.
+    if (mSleepGuiStale) {
+        mSleepGuiStale = !sendEventToGui(
+                B2GEvent::SettingsLocal {Settings::LocalManager::GetInstance().getSettings()});
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::SleepHold &evt)
 {
     if (evt.on) {
+        // The request waited in the queue: an app that stopped meanwhile
+        // found no hold to check on its way out, so it must not take one now.
+        if (!isAppRunning(evt.appId)) {
+            LOG_INFO("Sleep mode hold ignored: the app stopped before it was taken\n");
+            return;
+        }
         if (!mSleepHolds.add(evt.appId)) {
             LOG_WARNING("Sleep mode hold refused: %u apps already hold it\n",
                         static_cast<unsigned>(SleepMode::Holds::kMax));
