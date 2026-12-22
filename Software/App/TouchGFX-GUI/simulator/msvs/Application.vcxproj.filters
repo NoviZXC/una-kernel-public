@@ -1410,6 +1410,12 @@
     <ClCompile Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneData.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneTable.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\gui\src\containers\Battery.cpp">
       <Filter>Source Files\gui\containers</Filter>
     </ClCompile>

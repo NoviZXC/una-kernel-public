@@ -18,6 +18,8 @@
     <ClCompile Include="$(ApplicationRoot)\simulator\main.cpp"/>
     <ClCompile Include="$(ApplicationRoot)\generated\simulator\src\mainBase.cpp"/>
     <ClCompile Include="..\..\..\..\ThirdParty\Nayuki\qrcodegen.c"/>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneData.cpp"/>
+    <ClCompile Include="..\..\..\..\Libs\Source\Components\Time\TimeZoneTable.cpp"/>
     <ClCompile Include="..\..\gui\src\common\FrontendApplication.cpp"/>
     <ClCompile Include="..\..\generated\gui_generated\src\common\FrontendApplicationBase.cpp"/>
     <ClCompile Include="..\..\gui\src\containers\CountdownTimer.cpp"/>
@@ -721,7 +723,7 @@
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <MinimalRebuild>false</MinimalRebuild>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>../../../../../SDK/Libs/Header/;../../../../Libs/Header/;../../../../ThirdParty/Nayuki/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>../../../../../SDK/Libs/Header/;../../../../Libs/Header/;../../../../Libs/Header/Components/;../../../../ThirdParty/Nayuki/;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>

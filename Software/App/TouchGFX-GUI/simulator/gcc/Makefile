@@ -20,9 +20,10 @@ all clean assets:
 $(error Spaces not allowed in path)
 else
 
-ADDITIONAL_SOURCES := 
+# The time zone table that Settings > Clock lists
+ADDITIONAL_SOURCES := ../../Libs/Source/Components/Time/TimeZoneData.cpp ../../Libs/Source/Components/Time/TimeZoneTable.cpp
 # The same extra include paths as simulator/msvs/Application.vcxproj
-ADDITIONAL_INCLUDE_PATHS := ../../../SDK/Libs/Header ../../Libs/Header ../../ThirdParty/Nayuki
+ADDITIONAL_INCLUDE_PATHS := ../../../SDK/Libs/Header ../../Libs/Header ../../Libs/Header/Components ../../ThirdParty/Nayuki
 ADDITIONAL_LIBRARY_PATHS := 
 ADDITIONAL_LIBRARIES :=
 export ADDITIONAL_SOURCES ADDITIONAL_INCLUDE_PATHS ADDITIONAL_LIBRARY_PATHS ADDITIONAL_LIBRARIES
