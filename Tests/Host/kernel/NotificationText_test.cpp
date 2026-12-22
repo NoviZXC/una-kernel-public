@@ -100,3 +100,36 @@ TEST(NotificationText, SimplifyChangesTheStringInPlace)
     NT::simplify(s);
     EXPECT_EQ(s, "10 AM");
 }
+
+TEST(NotificationText, SimplifiesInPlace)
+{
+    // simplify() rewrites the string it reads: check it where replacements
+    // shrink, are removed and sit next to each other, around kept multi-byte
+    // characters and invalid bytes. Byte escapes keep the input visible.
+    struct Case { std::string in; std::string out; };
+    const Case cases[] = {
+        // "……– ’“⁨x⁩"
+        { "\xE2\x80\xA6" "\xE2\x80\xA6" "\xE2\x80\x93" " " "\xE2\x80\x99"
+          "\xE2\x80\x9C" "\xE2\x81\xA8" "x" "\xE2\x81\xA9",
+          "......- '\"x" },
+        // "⁨Alex⁩: don’t “wait”…"
+        { "\xE2\x81\xA8" "Alex" "\xE2\x81\xA9" ": don" "\xE2\x80\x99" "t "
+          "\xE2\x80\x9C" "wait" "\xE2\x80\x9D" "\xE2\x80\xA6",
+          "Alex: don't \"wait\"..." },
+        // "café – 😀 • ok" with a no-break space: é and 😀 are kept
+        { "caf\xC3\xA9" " " "\xE2\x80\x93" "\xC2\xA0" "\xF0\x9F\x98\x80" " "
+          "\xE2\x80\xA2" " ok",
+          "caf\xC3\xA9" " - " "\xF0\x9F\x98\x80" " - ok" },
+        // A replaced dash, then a cut-off sequence and a stray byte
+        { "\xE2\x80\x93" "\xE2\x80" "\xFF" "a",
+          "-" "\xE2\x80" "\xFF" "a" },
+        // Only invisible marks
+        { "\xEF\xBB\xBF" "\xE2\x80\x8B" "\xE2\x80\x8E",
+          "" },
+    };
+    for (const Case& c : cases) {
+        std::string s = c.in;
+        NT::simplify(s);
+        EXPECT_EQ(s, c.out);
+    }
+}

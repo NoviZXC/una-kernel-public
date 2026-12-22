@@ -116,32 +116,40 @@ inline size_t decode(std::string_view s, size_t i, uint32_t& cp)
 } // namespace Detail
 
 /// The text with typographic characters replaced as described above.
-inline std::string simplified(std::string_view text)
+/// Replace typographic characters in place, without a second buffer: the
+/// notification path runs close to the heap's limit. Every replacement is no
+/// longer than the sequence it replaces, so the write position never passes
+/// the read position, and each sequence is decoded before it is overwritten.
+inline void simplify(std::string& text)
 {
-    std::string out;
-    out.reserve(text.size());
-    for (size_t i = 0; i < text.size(); ) {
+    size_t w = 0;
+    for (size_t r = 0; r < text.size(); ) {
         uint32_t cp = 0;
-        const size_t len = Detail::decode(text, i, cp);
+        const size_t len = Detail::decode(text, r, cp);
         if (len == 0) {
-            out.push_back(text[i]);     // not UTF-8: keep the byte
-            ++i;
+            text[w++] = text[r++];      // not UTF-8: keep the byte
             continue;
         }
         if (const char* plain = (len > 1) ? Detail::replacement(cp) : nullptr) {
-            out.append(plain);
+            while (*plain != '\0') {
+                text[w++] = *plain++;
+            }
         } else {
-            out.append(text.substr(i, len));
+            for (size_t k = 0; k < len; ++k) {
+                text[w++] = text[r + k];
+            }
         }
-        i += len;
+        r += len;
     }
-    return out;
+    text.resize(w);
 }
 
-/// Replace typographic characters in place.
-inline void simplify(std::string& text)
+/// As simplify(), into a new string.
+inline std::string simplified(std::string_view text)
 {
-    text = simplified(text);
+    std::string out(text);
+    simplify(out);
+    return out;
 }
 
 } // namespace NotificationText
