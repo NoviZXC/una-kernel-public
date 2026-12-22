@@ -16,6 +16,7 @@
 #ifndef TIME_ZONE_TABLE_HPP
 #define TIME_ZONE_TABLE_HPP
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -39,6 +40,9 @@ extern const Zone kZones[];
 extern const uint16_t kZoneCount;
 extern const Region kRegions[];
 extern const uint8_t kRegionCount;
+
+/// The longest rule the watch can apply. TimePorting keeps room for it.
+constexpr std::size_t kMaxRuleLength = 63;
 
 /// No zone picked: the watch shows the phone's zone.
 constexpr int16_t kAuto = -1;

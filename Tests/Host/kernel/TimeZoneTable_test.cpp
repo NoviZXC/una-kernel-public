@@ -110,6 +110,14 @@ TEST(TimeZoneTable, LabelsAreShortAscii)
 
 // --- Rules ------------------------------------------------------------------
 
+TEST(TimeZoneTable, EveryRuleFitsTheRoomKeptForIt)
+{
+    for (int16_t i = 0; i < static_cast<int16_t>(TimeZoneTable::kZoneCount); ++i) {
+        EXPECT_LE(std::strlen(TimeZoneTable::kZones[i].rule), TimeZoneTable::kMaxRuleLength)
+                << TimeZoneTable::kZones[i].name;
+    }
+}
+
 TEST(TimeZoneTable, EveryRuleParses)
 {
     for (uint16_t i = 0; i < TimeZoneTable::kZoneCount; ++i) {
