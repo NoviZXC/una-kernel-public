@@ -200,6 +200,80 @@ TEST(DailyLedger, ClockTurningInvalidHoldsTheDay)
     EXPECT_EQ(l.composeRecord(tmAt(2026, 10, 13, 9, 45)).steps, 5150u);
 }
 
+// Tokyo to London in the morning: it is still the day before there. That day
+// is archived already, and must not be opened and archived again.
+TEST(DailyLedger, ZoneWithAnEarlierDateKeepsTheDayOpen)
+{
+    DailyLedger l;
+    l.bootRestore(ddAt(2026, 10, 13), true, restored(), tmAt(2026, 10, 13, 8, 0), true);
+
+    auto out = l.onMinuteTick(tmAt(2026, 10, 12, 23, 1), snap(10), true);
+    EXPECT_FALSE(out.dayRolled);
+    EXPECT_TRUE(l.date().sameDay(ddAt(2026, 10, 13)));
+    EXPECT_EQ(out.publish.steps, 5010u);
+
+    // Midnight there brings the date up to the open day: nothing to close.
+    out = l.onMinuteTick(tmAt(2026, 10, 13, 0, 0), snap(15), true);
+    EXPECT_FALSE(out.dayRolled);
+    EXPECT_EQ(out.publish.steps, 5015u);
+
+    out = l.onMinuteTick(tmAt(2026, 10, 14, 0, 0), snap(20), true);
+    ASSERT_TRUE(out.dayRolled);
+    EXPECT_EQ(l.finishedTm().tm_mday, 13);
+    EXPECT_EQ(l.finishedRecord().steps, 5020u);
+}
+
+// London, a look at Tokyo in the evening, and back: each date is archived once.
+TEST(DailyLedger, ZoneAheadAndBackArchivesEachDayOnce)
+{
+    DailyLedger l;
+    l.bootRestore(ddAt(2026, 10, 13), true, restored(), tmAt(2026, 10, 13, 20, 0), true);
+
+    auto out = l.onMinuteTick(tmAt(2026, 10, 14, 4, 1), snap(10), true);
+    ASSERT_TRUE(out.dayRolled);
+    EXPECT_EQ(l.finishedTm().tm_mday, 13);
+    EXPECT_EQ(l.finishedRecord().steps, 5010u);
+
+    EXPECT_FALSE(l.onMinuteTick(tmAt(2026, 10, 13, 20, 2), snap(20), true).dayRolled);
+    EXPECT_FALSE(l.onMinuteTick(tmAt(2026, 10, 13, 23, 59), snap(320), true).dayRolled);
+    EXPECT_FALSE(l.onMinuteTick(tmAt(2026, 10, 14, 0, 0), snap(320), true).dayRolled);
+
+    out = l.onMinuteTick(tmAt(2026, 10, 15, 0, 0), snap(400), true);
+    ASSERT_TRUE(out.dayRolled);
+    EXPECT_EQ(l.finishedTm().tm_mday, 14);
+    EXPECT_EQ(l.finishedRecord().steps, 390u);
+}
+
+// The same across a restart, over a month's end, with the clock set and not.
+TEST(DailyLedger, RestoredDayAheadOfTheDateStaysOpen)
+{
+    DailyLedger l;
+    const auto ro = l.bootRestore(ddAt(2026, 9, 30), true, restored(),
+                                  tmAt(2026, 10, 1, 4, 0), true);
+    EXPECT_FALSE(ro.archiveStale);
+    EXPECT_TRUE(l.date().sameDay(ddAt(2026, 10, 1)));
+    EXPECT_EQ(l.metrics().steps, 5000u);
+
+    DailyLedger unset = bootWithUnsetClock(tmAt(2026, 10, 1, 4, 0));
+    const auto out = unset.onMinuteTick(tmAt(2026, 9, 30, 20, 0), snap(30), true);
+    EXPECT_FALSE(out.dayRolled);
+    EXPECT_TRUE(unset.date().sameDay(ddAt(2026, 10, 1)));
+    EXPECT_EQ(unset.metrics().steps, 5030u);
+}
+
+// Further back than zones can explain, the clock was wrong before: the day
+// opened under it must not stay open until that date comes round.
+TEST(DailyLedger, ClockCorrectedFarBackStartsANewDay)
+{
+    DailyLedger l;
+    l.bootRestore(ddAt(2027, 10, 13), true, restored(), tmAt(2027, 10, 13, 8, 0), true);
+    EXPECT_FALSE(l.onMinuteTick(tmAt(2027, 10, 11, 8, 0), snap(0), true).dayRolled);
+
+    const auto out = l.onMinuteTick(tmAt(2027, 10, 10, 8, 0), snap(0), true);
+    EXPECT_TRUE(out.dayRolled);
+    EXPECT_TRUE(l.date().sameDay(ddAt(2027, 10, 10)));
+}
+
 TEST(DailyLedger, ResetWithUnsetClockLeavesTheDateUnconfirmed)
 {
     DailyLedger l = bootWithUnsetClock(tmAt(2026, 10, 13, 14, 20));

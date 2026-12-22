@@ -90,6 +90,9 @@ public:
     /// 2000-01-01) @p today is meaningless, so nothing is archived: the
     /// recovery is adopted as the current day with its date held
     /// unconfirmed, and the first tick with a valid clock settles it.
+    ///
+    /// A recovery dated a day or two after @p today is adopted, under its
+    /// own date: see onMinuteTick().
     RestoreOutcome bootRestore(const DailyDate&    today,
                                bool                hadRecovery,
                                const DailyMetrics& recovered,
@@ -111,6 +114,13 @@ public:
     /// closed and reported through dayRolled exactly like a rollover.
     /// A clock that turns invalid later in the day is held the same way,
     /// and the counts are credited to that day, whose date is known.
+    ///
+    /// A change of time zone can move @p now to an earlier date. The open
+    /// day then stays open until the date catches up, and what is counted
+    /// meanwhile is credited to it: opening the earlier date again would
+    /// replace its archive with a nearly empty one, and later this day's
+    /// too. Zones are at most two dates apart; further back than that the
+    /// clock itself was wrong, and it is a rollover like any other.
     TickOutcome onMinuteTick(const std::tm& now, const Snapshot& s,
                              bool clockValid = true);
 

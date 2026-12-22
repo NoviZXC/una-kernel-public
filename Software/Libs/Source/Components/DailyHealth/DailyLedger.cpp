@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "DailyHealth/HealthCalculator.hpp"
+#include "Time/CivilTime.hpp"
 
 namespace DailyHealth
 {
@@ -41,6 +42,16 @@ uint16_t addSatU16(uint16_t base, uint32_t add)
 uint32_t peekDelta(uint32_t cur, uint32_t last)
 {
     return (cur >= last) ? (cur - last) : 0u;
+}
+
+// Whether @p day stays the open day when the date is @p today: it is that
+// date, or close enough after it for a change of time zone to explain.
+bool staysOpen(const DailyDate& day, const DailyDate& today)
+{
+    constexpr int64_t kMaxZoneDays = 2;  // UTC+14 to UTC-12 is 26 hours
+    const int64_t ahead = CivilTime::daysFromCivil(day.year, day.mon, day.mday) -
+                          CivilTime::daysFromCivil(today.year, today.mon, today.mday);
+    return ahead >= 0 && ahead <= kMaxZoneDays;
 }
 
 } // namespace
@@ -81,16 +92,16 @@ DailyLedger::RestoreOutcome DailyLedger::bootRestore(const DailyDate&    today,
         return out;
     }
 
-    if (hadRecovery && DailyDate::fromTm(recoveredTm).sameDay(today)) {
-        // Recovery is for today - adopt it as the in-progress day.
+    if (hadRecovery && staysOpen(DailyDate::fromTm(recoveredTm), today)) {
+        // Recovery is the open day - adopt it as the in-progress day.
         mCurrent = recovered;
-        mDate    = today;
+        mDate    = DailyDate::fromTm(recoveredTm);
         mDirty   = false;
         return out;
     }
 
     if (hadRecovery) {
-        // Recovery belongs to an earlier day - hand it back for
+        // Recovery belongs to another day - hand it back for
         // archiving as a finalised record.
         mFinished       = recovered;
         mFinishedTm     = recoveredTm;
@@ -130,11 +141,12 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
     mPending = Snapshot{};  // Booked below, as part of the deltas
 
     // First tick with a valid clock: settle the date the day was opened
-    // under. A restored day from another date is closed and archived
-    // as-is - the counts held back since boot are booked to today below.
+    // under. A restored day that is over is closed and archived as-is -
+    // the counts held back since boot are booked to today below.
     bool closedProvisional = false;
     if (!mDateKnown) {
-        if (!mDate.sameDay(today)) {
+        const bool keep = mProvisional ? staysOpen(mDate, today) : mDate.sameDay(today);
+        if (!keep) {
             if (mProvisional) {
                 mFinished       = mCurrent;
                 mFinishedTm     = mDate.toTm();
@@ -155,7 +167,7 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
     const uint32_t dFloorsDown  = takeDelta(s.floorsDown,      mLastFloorsDown);
     const uint32_t dActivityMin = takeDelta(s.activityMinutes, mLastActivityMinutes);
 
-    const bool rolled = !mDate.sameDay(today);
+    const bool rolled = !staysOpen(mDate, today);
     out.dayRolled = rolled || closedProvisional;
 
     // Integrate this minute's scalar deltas. The delta covers the
