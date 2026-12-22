@@ -91,6 +91,7 @@ void Backend::run()
 {
     mGuiRxQueue.init("GuiRx");
     mGuiTxQueue.init("GuiTx");
+    mTimeMutex.init("BackendTime", true);
 
     mMinuteTimer.init("MinuteTim", this, &Backend::minuteTimCallback, true, nullptr);
     mBleMonitorTimer.init("BleMonitorTim", this, &Backend::bleMonitorTimCallback, true, nullptr);
@@ -969,8 +970,11 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
 
     // Against the zone applied rather than the saved one, so a GUI copy that
     // matches what is saved but not yet shown still applies it.
-    if (evt.settings.clock.timeZone != mTimeZone) {
-        applyTimeZone(evt.settings.clock.timeZone);
+    {
+        OS::MutexCS cs(mTimeMutex);
+        if (evt.settings.clock.timeZone != mTimeZone) {
+            applyTimeZone(evt.settings.clock.timeZone);
+        }
     }
 
     // Sleep state is the backend's; the GUI's copy of it may be a step behind.
@@ -2588,6 +2592,8 @@ void Backend::onDisconnect(uint8_t reason)
 
 void Backend::applyTimeZone(int16_t zone)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     const TimeZoneTable::Zone *picked = TimeZoneTable::get(zone);
     if (picked != nullptr) {
         TimePorting_setTimeZoneRule(picked->rule);
@@ -2608,6 +2614,8 @@ void Backend::applyTimeZone(int16_t zone)
 
 void Backend::setClockUtc(int64_t utc)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     TimePorting_setTime(CivilTime::fromSeconds(utc));
 
     time_t now = time(nullptr);
@@ -2620,6 +2628,8 @@ void Backend::setClockUtc(int64_t utc)
 // BLE CurrentTimeService
 void Backend::onWriteTime(std::tm localTime)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     // With a zone picked, the C library's rule is that zone's, not the
     // phone's: convert with the phone's own offset, which the RTC backup
     // registers hold.
@@ -2665,6 +2675,8 @@ void Backend::onReadTime(std::tm &localTime)
 
 void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     int tzCurrent        = Driver::Rtc::GetInstance().getTimeZone();
     int dstOffsetCurrent = Driver::Rtc::GetInstance().getDstOffset();
 
@@ -2725,6 +2737,8 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
 
 void Backend::onReadTimeZoneDST(int &tz, int &dstOffset)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     // With a zone picked, the offset the face shows. The live TZ is the
     // picked zone's rule, so newlib works it out. The app only reads this
     // for its developer menu; it never writes a read zone back.
@@ -3057,6 +3071,8 @@ void Backend::onGpsFix(bool acquired)
 
 void Backend::onGpsTime(std::time_t utc)
 {
+    OS::MutexCS cs(mTimeMutex);
+
     std::time_t rtc = time(nullptr);
     int64_t diff = static_cast<int64_t>(utc) - static_cast<int64_t>(rtc);
 
