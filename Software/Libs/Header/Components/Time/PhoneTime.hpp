@@ -22,6 +22,13 @@
 namespace PhoneTime {
 
 /**
+ * @brief   The phone's UTC offset in seconds, from the RTC backup registers.
+ * @param   timeZone: Rtc::getTimeZone(), 0 until the phone sets it.
+ * @param   dstOffset: Rtc::getDstOffset(), -1 until the phone sets it.
+ */
+constexpr int utcOffset(int timeZone, int dstOffset) { return timeZone + (dstOffset > 0 ? dstOffset : 0); }
+
+/**
  * @brief   UTC, in seconds since 1970, of the phone's local time.
  * @param   local: The phone's local date and time.
  * @param   phoneOffset: The phone's UTC offset in seconds, DST included.

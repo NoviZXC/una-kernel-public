@@ -102,6 +102,16 @@ TEST(PhoneTime, ZoneFirstThenTime)
     EXPECT_EQ(sydneyFace(clock).tm_hour, 22);
 }
 
+// The registers of a watch no phone has set read as zone 0 and DST -1. That is
+// no offset, not one a second behind.
+TEST(PhoneTime, UnsetDstIsNoOffset)
+{
+    EXPECT_EQ(PhoneTime::utcOffset(0, -1), 0);
+    EXPECT_EQ(PhoneTime::utcOffset(0, 0), 0);
+    EXPECT_EQ(PhoneTime::utcOffset(0, kHour), kLondonSummer);
+    EXPECT_EQ(PhoneTime::utcOffset(-5 * kHour, kHour), kNewYorkSummer);
+}
+
 // The same offset again leaves the clock; a change that is only DST (London
 // into BST) moves it like any other, keeping the phone's local time.
 TEST(PhoneTime, OnlyAChangedOffsetMovesTheClock)

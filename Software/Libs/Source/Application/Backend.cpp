@@ -2635,7 +2635,7 @@ void Backend::onWriteTime(std::tm localTime)
     // registers hold.
     if (mTimeZone != TimeZoneTable::kAuto) {
         Driver::Rtc &rtc = Driver::Rtc::GetInstance();
-        setClockUtc(PhoneTime::localToUtc(localTime, rtc.getTimeZone() + rtc.getDstOffset()));
+        setClockUtc(PhoneTime::localToUtc(localTime, PhoneTime::utcOffset(rtc.getTimeZone(), rtc.getDstOffset())));
         return;
     }
 
@@ -2701,7 +2701,8 @@ void Backend::onWriteTimeZoneDST(int tz, int dstOffset)
         rtc.setTimeZone(tz);
         rtc.setDstOffset(dstOffset);
         if (clockSet) {
-            setClockUtc(PhoneTime::afterOffsetChange(utc, tzCurrent + dstOffsetCurrent, tz + dstOffset));
+            setClockUtc(PhoneTime::afterOffsetChange(utc, PhoneTime::utcOffset(tzCurrent, dstOffsetCurrent),
+                                                     PhoneTime::utcOffset(tz, dstOffset)));
         }
         return;
     }
@@ -2747,8 +2748,15 @@ void Backend::onReadTimeZoneDST(int &tz, int &dstOffset)
         std::tm local{};
         if (localtime_r(&now, &local) != nullptr) {
             tz = static_cast<int>(CivilTime::toSeconds(local) - static_cast<int64_t>(now));
-            // newlib's _timezone: the rule's standard offset, in seconds west of UTC.
-            dstOffset = (local.tm_isdst > 0) ? tz + static_cast<int>(_timezone) : 0;
+            // The same wall clock read as standard time is later by the DST
+            // amount. Not from newlib's _timezone: the C library image sets
+            // its own copy and does not export it, and the kernel's is unset.
+            dstOffset = 0;
+            if (local.tm_isdst > 0) {
+                std::tm standard = local;
+                standard.tm_isdst = 0;
+                dstOffset = static_cast<int>(mktime(&standard) - now);
+            }
             return;
         }
     }
