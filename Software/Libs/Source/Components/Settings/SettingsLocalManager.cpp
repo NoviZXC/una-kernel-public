@@ -6,7 +6,7 @@
  *
  * @code{.json}
  * {
- *   "version":6,
+ *   "version":7,
  *   "alertMute":false,
  *   "watchFaceId":"A1C0F5D38B26E479",
  *   "gpsPwrMode":0,

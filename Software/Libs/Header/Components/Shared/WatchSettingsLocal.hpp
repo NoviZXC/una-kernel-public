@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 6;
+    static constexpr uint8_t kVersion = 7;
 
     /**
      * @brief GPS power mode enumeration.
