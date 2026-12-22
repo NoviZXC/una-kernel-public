@@ -12,7 +12,8 @@ else()
 endif()
 
 # These host tests cover kernel-side code only. Tests that target SDK code live
-# in the SDK repo (SDK/Tests/Host), so this harness compiles no SDK sources.
+# in the SDK repo (SDK/Tests/Host), so this harness compiles no SDK sources but
+# the JSON reader and writer, which the settings files go through.
 # SDK *headers* are on the include path because kernel classes implement SDK
 # interfaces (e.g. MemAllocator : IAppMemory); the submodule must be populated
 # (git submodule update --init), as it already is in CI.
@@ -205,6 +206,7 @@ add_executable(una-host-tests
     kernel/SensorDataQueue_test.cpp
     kernel/SensorListener_test.cpp
     kernel/SessionFiles_test.cpp
+    kernel/SettingsLocalManager_test.cpp
     kernel/SettingsManagerBase_test.cpp
     kernel/SleepSchedule_test.cpp
     kernel/SourceStepTrack_test.cpp
@@ -214,11 +216,28 @@ add_executable(una-host-tests
     kernel/WordMove_test.cpp
 )
 
-# SettingsManagerBase_test.cpp writes settings to an in-memory volume: its
-# File.hpp is a fake of the FatFs-backed one, for that source file only.
-set_source_files_properties(kernel/SettingsManagerBase_test.cpp PROPERTIES
-    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_LIST_DIR}/include/FakeFs"
+# The settings tests write settings to an in-memory volume: their File.hpp is a
+# fake of the FatFs-backed one, and their main.h has only the settings paths,
+# for these source files only. The local settings manager is compiled here, not
+# in the library, to be one of them.
+set(LOCAL_SETTINGS_SOURCE "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Settings/SettingsLocalManager.cpp")
+target_sources(una-host-tests PRIVATE ${LOCAL_SETTINGS_SOURCE})
+set_source_files_properties(
+    kernel/SettingsLocalManager_test.cpp
+    kernel/SettingsManagerBase_test.cpp
+    ${LOCAL_SETTINGS_SOURCE}
+    PROPERTIES INCLUDE_DIRECTORIES
+    "${CMAKE_CURRENT_LIST_DIR}/include/FakeFs;${UNA_KERNEL_ROOT}/Software/Libs/Header/Components/Settings"
 )
+
+# The SDK's JSON reader and writer, over the third-party coreJSON.
+set(COREJSON_DIR "${UNA_KERNEL_ROOT}/SDK/ThirdParty/coreJSON/source")
+target_sources(una-host-tests PRIVATE
+    "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamReader.cpp"
+    "${UNA_KERNEL_ROOT}/SDK/Libs/Source/JSON/JsonStreamWriter.cpp"
+    "${COREJSON_DIR}/core_json.c"
+)
+target_include_directories(una-host-tests PRIVATE "${COREJSON_DIR}/include")
 
 # AppSurfaceInfo_test.cpp runs a writer thread against a reader. GoogleTest
 # links Threads::Threads itself, but this does not rely on that.
