@@ -399,12 +399,19 @@ bool Service::postCmd(Cmd::Id id)
 // Boot restore
 // ============================================================================
 
+std::tm Service::readClock(bool& valid) const
+{
+    // Checked on both sides of the read: see IClock::isValid().
+    const bool    before = mClock.isValid();
+    const std::tm now    = mClock.now();
+    valid = before && mClock.isValid();
+    return now;
+}
+
 void Service::bootRestore()
 {
-    // Validity first: the clock is set before it is flagged valid, so a
-    // valid flag guarantees the time read after it is real.
-    const bool      clockValid = mClock.isValid();
-    const DailyDate today      = DailyDate::fromTm(mClock.now());
+    bool            clockValid = false;
+    const DailyDate today      = DailyDate::fromTm(readClock(clockValid));
 
     // Load into the scratch member, not a stack local: DailyMetrics is
     // ~1.5 KB and FatFS' f_stat() inside loadCurrent() pulls another
@@ -449,9 +456,8 @@ void Service::bootRestore()
 
 void Service::handleMinuteTick()
 {
-    // Validity before time, as in bootRestore().
-    const bool    clockValid = mClock.isValid();
-    const std::tm now        = mClock.now();
+    bool          clockValid = false;
+    const std::tm now        = readClock(clockValid);
 
     // Sample cumulative-from-boot readings from Activity. Each is
     // monotonic within one boot (Activity never resets); the ledger
@@ -537,8 +543,8 @@ void Service::handleResetAll()
 
     mStorage.eraseAll();
 
-    const bool      clockValid = mClock.isValid();
-    const DailyDate today      = DailyDate::fromTm(mClock.now());
+    bool            clockValid = false;
+    const DailyDate today      = DailyDate::fromTm(readClock(clockValid));
 
     // Re-anchor the delta-acc baseline to whatever the source is
     // reporting right now. The source is monotonic and never reset,

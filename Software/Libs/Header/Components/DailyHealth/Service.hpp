@@ -245,6 +245,8 @@ private:
     void minuteTimerCallback(void* arg);
     void flushTimerCallback(void* arg);
 
+    /// The local time, and whether it is real.
+    std::tm readClock(bool& valid) const;
     void bootRestore();
     void handleMinuteTick();
     void handleFlush();

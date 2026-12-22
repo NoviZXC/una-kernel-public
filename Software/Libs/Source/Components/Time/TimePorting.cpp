@@ -16,6 +16,8 @@
 
 #include <time.h>
 
+#include <atomic>
+
 ////////////////////////////////////////////////////////////////////////////////
 /// Private data
 ////////////////////////////////////////////////////////////////////////////////
@@ -28,6 +30,14 @@
  * serialized access.
  */
 static OS::Mutex* mMutex;
+
+/**
+ * @brief The C library holds the rule of a zone picked on the watch.
+ *
+ * Set after the rule is applied and cleared before it is replaced, so local
+ * time read between two checks that both see it is that zone's.
+ */
+static std::atomic<bool> mRuleApplied{false};
 
 ////////////////////////////////////////////////////////////////////////////////
 /// Private code
@@ -172,6 +182,8 @@ void TimePorting_assignTime(struct libc_syscalls_time_t* port)
  */
 void TimePorting_updateTimeZone()
 {
+    mRuleApplied = false;
+
     // Raw data from the RTC
     int tz  = Driver::Rtc::GetInstance().getTimeZone();     // in seconds
     int dst = Driver::Rtc::GetInstance().getDstOffset();    // in seconds
@@ -231,11 +243,15 @@ void TimePorting_setTimeZoneRule(const char* posixTz)
         return;
     }
 
-    setenv("TZ", posixTz, 1);
-    tzset();
+    if (setenv("TZ", posixTz, 1) == 0) {
+        tzset();
+        mRuleApplied = true;
+    }
 
     unLock();
 }
+
+bool TimePorting_isTimeZoneKnown() { return mRuleApplied || Driver::Rtc::GetInstance().isTimeZoneSet(); }
 
 /**
  * @brief Set the current UTC time into the hardware RTC.

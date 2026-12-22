@@ -20,6 +20,7 @@
 #include "DailyHealth/JsonFileStorage.hpp"
 #include "Instances/InstanceActivityService.hpp"
 #include "Rtc.hpp"
+#include "Time/TimePorting.hpp"
 #include "main.h"
 
 namespace Instance {
@@ -51,10 +52,9 @@ private:
         bool isValid() const override
         {
             // Both: GPS sets the time without a zone, and until the
-            // phone sends one, local time is UTC and can be on another
-            // date.
-            Driver::Rtc& rtc = Driver::Rtc::GetInstance();
-            return rtc.isTimeSet() && rtc.isTimeZoneSet();
+            // phone sends one or one is picked on the watch, local time
+            // is UTC and can be on another date.
+            return Driver::Rtc::GetInstance().isTimeSet() && TimePorting_isTimeZoneKnown();
         }
     };
 

@@ -174,6 +174,32 @@ TEST(DailyLedger, ValidClockRestoresToday)
     EXPECT_EQ(l.metrics().steps, 5025u);
 }
 
+// A zone picked on a watch no phone has set, then Auto: local time drops back
+// to UTC, here the day before. It must not close the day or reopen another.
+TEST(DailyLedger, ClockTurningInvalidHoldsTheDay)
+{
+    DailyLedger l;
+    l.bootRestore(ddAt(2026, 10, 13), true, restored(), tmAt(2026, 10, 13, 9, 30), true);
+    l.onMinuteTick(tmAt(2026, 10, 13, 9, 40), snap(100), true);
+
+    const std::tm utcNow = tmAt(2026, 10, 12, 22, 41);
+    auto out = l.onMinuteTick(utcNow, snap(130, 90.0f), /*clockValid*/ false);
+
+    EXPECT_FALSE(out.dayRolled);
+    EXPECT_TRUE(l.date().sameDay(ddAt(2026, 10, 13)));
+    EXPECT_EQ(l.metrics().steps, 5100u);
+    EXPECT_EQ(l.metrics().hrPerMinute[22][41], 0u);
+    // What is shown keeps counting.
+    EXPECT_EQ(out.publish.steps, 5130u);
+    EXPECT_EQ(l.composeRecord(utcNow).steps, 5130u);
+
+    // The zone is known again: booked once, to the same day.
+    out = l.onMinuteTick(tmAt(2026, 10, 13, 9, 45), snap(150), true);
+    EXPECT_FALSE(out.dayRolled);
+    EXPECT_EQ(l.metrics().steps, 5150u);
+    EXPECT_EQ(l.composeRecord(tmAt(2026, 10, 13, 9, 45)).steps, 5150u);
+}
+
 TEST(DailyLedger, ResetWithUnsetClockLeavesTheDateUnconfirmed)
 {
     DailyLedger l = bootWithUnsetClock(tmAt(2026, 10, 13, 14, 20));

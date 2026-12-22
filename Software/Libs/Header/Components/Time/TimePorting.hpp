@@ -20,7 +20,13 @@ void TimePorting_updateTimeZone();
 void TimePorting_setTimeZone(int16_t tz_minutes);
 void TimePorting_setTime(const struct tm &dateTime);
 
+/// Apply a zone picked on the watch, as a POSIX TZ rule.
 void TimePorting_setTimeZoneRule(const char* posixTz);
+
+/// Whether local time is some real zone's: the phone has set its zone, or one
+/// is picked on the watch. False again after going back to the phone's zone
+/// when no phone has set it.
+bool TimePorting_isTimeZoneKnown();
 
 #endif /* __TIME_PORTING_HPP */
 

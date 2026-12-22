@@ -63,6 +63,7 @@ DailyLedger::RestoreOutcome DailyLedger::bootRestore(const DailyDate&    today,
                                                      bool                clockValid)
 {
     RestoreOutcome out{};
+    mHolding = !clockValid;
 
     if (!clockValid) {
         // Nothing to compare the recovery against yet. Keep it as the
@@ -111,6 +112,7 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
                                                    bool            clockValid)
 {
     TickOutcome out{};
+    mHolding = !clockValid;
 
     if (!clockValid) {
         // `now` is not a real date, so book nothing and leave the
@@ -125,6 +127,7 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
     }
 
     const DailyDate today = DailyDate::fromTm(now);
+    mPending = Snapshot{};  // Booked below, as part of the deltas
 
     // First tick with a valid clock: settle the date the day was opened
     // under. A restored day from another date is closed and archived
@@ -143,7 +146,6 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
         }
         mDateKnown   = true;
         mProvisional = false;
-        mPending     = Snapshot{};
     }
 
     // Cumulative - last_seen. Each delta is non-negative within one
@@ -216,6 +218,7 @@ void DailyLedger::resetTo(const DailyDate& today, const Snapshot& s,
 {
     startDay(today);
     mDateKnown   = clockValid;
+    mHolding     = !clockValid;
     mProvisional = false;
     mPending     = Snapshot{};
 
@@ -227,7 +230,7 @@ void DailyLedger::resetTo(const DailyDate& today, const Snapshot& s,
 
 DailyRecord DailyLedger::composeRecord(const std::tm& now) const
 {
-    if (mDateKnown) {
+    if (!mHolding) {
         return HealthCalculator::compute(mCurrent, now, /*upToNow*/ true);
     }
 
