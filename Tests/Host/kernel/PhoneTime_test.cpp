@@ -43,6 +43,21 @@ std::tm sydneyFace(int64_t at)
 
 }  // namespace
 
+// A notification's timestamp is the phone's local time. Its age does not
+// depend on the zone the watch shows, only on the phone's offset.
+TEST(PhoneTime, AgeOfAPhoneTimestamp)
+{
+    const int64_t now = utc(2027, 7, 15, 12);
+
+    EXPECT_EQ(PhoneTime::age(civil(2027, 7, 15, 12, 59, 55), kLondonSummer, now), 5);
+    EXPECT_EQ(PhoneTime::age(civil(2027, 7, 15, 12, 10), kLondonSummer, now), 50 * 60);
+    EXPECT_EQ(PhoneTime::age(civil(2027, 7, 15, 7, 59, 55), kNewYorkSummer, now), 5);
+    // The phone's clock a little ahead of the watch's.
+    EXPECT_EQ(PhoneTime::age(civil(2027, 7, 15, 13, 0, 3), kLondonSummer, now), -3);
+    // The phone's date is not UTC's.
+    EXPECT_EQ(PhoneTime::age(civil(2027, 7, 14, 23, 30), kNewYorkSummer, utc(2027, 7, 15, 3, 31)), 60);
+}
+
 TEST(CivilTime, RoundTripsSecondsAndDates)
 {
     for (int64_t s : {INT64_C(0), INT64_C(-1), INT64_C(951782400) /* 2000-02-29 */, INT64_C(1815652800),

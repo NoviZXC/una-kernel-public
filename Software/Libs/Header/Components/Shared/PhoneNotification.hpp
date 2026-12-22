@@ -165,7 +165,7 @@ protected:
     Platform platform {};       ///< Platform from which the notification was received (iOS/Android)
     uint32_t uid = 0;           ///< Unique identifier for the notification.
     Category category {};       ///< Notification category.
-    std::tm timestamp {};       ///< Local Timestamp indicating when the notification was created.
+    std::tm timestamp {};       ///< When the notification was created, in the zone the watch showed when it arrived.
     std::string title;          ///< Title of the notification.
     std::string subTitle;       ///< Subtitle providing additional context for the notification.
     std::string msg;            ///< Main content or message of the notification.

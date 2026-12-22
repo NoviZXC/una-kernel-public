@@ -13,6 +13,8 @@
 
 #include "NotificationService.hpp"
 #include "Crc/Crc32.hpp"
+#include "Rtc.hpp"
+#include "Time/PhoneTime.hpp"
 
 namespace Ble
 {
@@ -442,20 +444,25 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
         // Skip
     }
 
-    // Skip old notifications
-    std::tm notifTime = notification->getTimestamp(); // local time
+    // Skip old notifications. The timestamp is the phone's local time, and the
+    // C library's zone is the one picked on the watch, if any: convert with
+    // the phone's own offset.
+    Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+    const int phoneOffset = PhoneTime::utcOffset(rtc.getTimeZone(), rtc.getDstOffset());
+    const int64_t age = PhoneTime::age(notification->timestamp, phoneOffset, std::time(nullptr));
 
-    std::tm localTime {};
-    std::time_t utc = std::time(nullptr);
-    localtime_r(&utc, &localTime);
-
-    time_t nt = mktime(&notifTime);
-    time_t lt = mktime(&localTime);
-
-    if (lt > nt && (lt - nt) > 120) {
-        LOG_WARNING("[UID: %u] Skip old notification at %u, now %u\n",
-                notif.uid, (uint32_t)nt, (uint32_t)lt);
+    if (age > 120) {
+        LOG_WARNING("[UID: %u] Skip old notification, %ld s old\n",
+                notif.uid, static_cast<long>(age));
         return true;
+    }
+
+    // From here on in the zone the watch shows, like the face.
+    const std::time_t sent = static_cast<std::time_t>(
+            PhoneTime::localToUtc(notification->timestamp, phoneOffset));
+    std::tm shown {};
+    if (localtime_r(&sent, &shown) != nullptr) {
+        notification->timestamp = shown;
     }
 
     // Execute callback

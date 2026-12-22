@@ -36,6 +36,17 @@ constexpr int utcOffset(int timeZone, int dstOffset) { return timeZone + (dstOff
 inline int64_t localToUtc(const std::tm &local, int phoneOffset) { return CivilTime::toSeconds(local) - phoneOffset; }
 
 /**
+ * @brief   How long ago, in seconds, the phone's local time @p local was.
+ *          Negative if it is ahead of the watch's clock.
+ * @param   phoneOffset: The phone's UTC offset in seconds, DST included.
+ * @param   utcNow: Current UTC, in seconds since 1970.
+ */
+inline int64_t age(const std::tm &local, int phoneOffset, int64_t utcNow)
+{
+    return utcNow - localToUtc(local, phoneOffset);
+}
+
+/**
  * @brief   UTC after the phone's offset changes from @p oldOffset to @p newOffset.
  *
  * Keeps the phone's local time, as Auto does: a time the phone sent before
