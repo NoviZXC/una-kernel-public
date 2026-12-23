@@ -59,6 +59,8 @@ version, so a custom build must not carry a release's version.
   matching the file name's case. `python3 Software/Utilities/Scripts/check_project_links.py`
   checks the `.c` and `.cpp` files; link headers too, so the IDE indexes them. A linked file is still
   skipped if an `excluding=` list in `.cproject` covers its path, and the script doesn't check that.
+  After a build, check that the new file's `.o` exists: `Software/Libs/Source/X/Y.cpp` builds to
+  `Software/App/UnaWatch-CubeIDE/Debug-STM32U5A5/Libs/Source/X/Y.o`.
 - **The firmware build modifies tracked files:** `.project` and
   `.settings/org.eclipse.cdt.core.prefs` in `Software/App/UnaWatch-CubeIDE/`. Don't commit those
   changes. Commit your own `.project` links before building, because restoring the file discards
