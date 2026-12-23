@@ -610,6 +610,7 @@ protected:
     void onDataEvent(const B2GEvent::FirmwareUpdate &evt);
     void onDataEvent(const B2GEvent::PhoneNotificationAdd &evt);
     void onDataEvent(const B2GEvent::PhoneNotificationRemove &evt);
+    void onDataEvent(const B2GEvent::WristRaise &evt);
     void onDataEvent(const B2GEvent::MediaNowPlaying &evt);
     void onDataEvent(const B2GEvent::MediaControlRequest &evt);
     void onDataEvent(const B2GEvent::FindPhoneConfirmation &evt);

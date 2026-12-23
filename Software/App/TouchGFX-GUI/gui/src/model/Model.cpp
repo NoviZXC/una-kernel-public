@@ -1593,6 +1593,12 @@ void Model::evictOldestPhoneNotification()
     mPhoneNotifications.erase(it);
 }
 
+void Model::onDataEvent(const B2GEvent::WristRaise &evt)
+{
+    (void)evt;
+    modelListener->onWristRaise();
+}
+
 void Model::onDataEvent(const B2GEvent::PhoneNotificationRemove &evt)
 {
     LOG_DEBUG("PhoneNotificationRemove\n");

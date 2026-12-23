@@ -24,6 +24,27 @@ void SettingsPhone2View::setupScreen()
     pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PAIR);
     pN->config(T_TEXT_PAIR_ANOTHER);
 
+    // PRIVATE NOTIFICATIONS
+    Unicode::strncpy(mPrivacyLabel, "Private", sizeof(mPrivacyLabel) / sizeof(mPrivacyLabel[0]) - 1);
+    pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PRIVACY);
+    pS->configToggle(mPrivacyLabel);
+    pS->setMsgTypedTextId(T_TMP_SEMIBOLD_25);
+    setPrivacy(mPrivacy);
+
+    menu.invalidate();
+}
+
+void SettingsPhone2View::setPrivacy(bool on)
+{
+    mPrivacy = on;
+
+    menu.getSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PRIVACY)->setToggle(on);
+
+    MenuItemNotSelected *pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::Phone::ID_PRIVACY);
+    pN->configTip(mPrivacyLabel, on ? T_TEXT_ON_UC : T_TEXT_OFF_UC);
+    pN->setTipColor(on ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
+                       : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
+
     menu.invalidate();
 }
 
@@ -73,6 +94,10 @@ void SettingsPhone2View::handleKeyEvent(uint8_t key)
         uint32_t id = menu.getSelectedItem();
 
         switch (id) {
+            case Gui::Config::Menu::Top::Settings::Phone::ID_PRIVACY:
+                setPrivacy(!mPrivacy);
+                presenter->savePrivacy(mPrivacy);
+                break;
             case Gui::Config::Menu::Top::Settings::Phone::ID_UNPAIR:
                 presenter->unpair();
                 application().gotoSettingsPhone1ScreenNoTransition();

@@ -18,6 +18,12 @@
  *    row per notification, oldest at the top, the newest selected in the
  *    middle. L1/L2 move the selection, R1 opens it full screen (R2 there
  *    comes back to the list), R2 closes.
+ *
+ * Private notifications (Settings > Phone > Private, on by default): a
+ * message first shows only the app that sent it (and, in the list, one app
+ * name per row). The sender and the text appear after the wrist-raise
+ * gesture or L1/L2/R1; R2 dismisses without revealing. Calls are never
+ * hidden. Once revealed, the popup stays revealed until it closes.
  */
 class PhoneNotificationView : public PhoneNotificationViewBase
 {
@@ -37,6 +43,11 @@ public:
     void removed(uint32_t uid, bool all);
     uint32_t getUid();
     bool isCall();
+
+    /// Private notifications on: start hidden until reveal().
+    void setPrivacy(bool on);
+    /// The wrist-raise gesture or a button: show the content.
+    void reveal();
 
 protected:
     enum class Mode { Single, List };
@@ -73,6 +84,14 @@ protected:
     void openSelected();
     static bool isCallCategory(PhoneNotification::Category c);
 
+    /// The private view applies to what is on screen now (never to calls).
+    bool isHiddenNow() const;
+    /// App name for the private view: the known app, else the category.
+    static const char *privateName(const NotifApps::Identity &id,
+                                   PhoneNotification::Category c);
+    void fillHiddenSingle();
+
+    bool mHidden = false;
     Mode mMode = Mode::Single;
     bool mOpenedFromList = false;
     std::shared_ptr<PhoneNotification> mBurst[NotifApps::kBurstMax];

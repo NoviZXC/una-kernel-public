@@ -475,6 +475,10 @@ struct PhoneNotificationRemove {
     uint32_t uid;
     bool all;
 };
+// The wrist-raise gesture fired (the same one that wakes the backlight).
+// Only sent while lift-to-wake is on.
+struct WristRaise {
+};
 
 // Current Now Playing media state (cleared snapshot on disconnect).
 struct MediaNowPlaying {
@@ -683,6 +687,7 @@ using Data = std::variant<
 
         PhoneNotificationAdd,
         PhoneNotificationRemove,
+        WristRaise,
 
         MediaNowPlaying,
         MediaControlRequest,

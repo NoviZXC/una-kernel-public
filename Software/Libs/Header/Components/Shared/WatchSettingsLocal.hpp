@@ -23,7 +23,7 @@
 struct WatchSettingsLocal {
 
     /// Settings version.
-    static constexpr uint8_t kVersion = 7;
+    static constexpr uint8_t kVersion = 8;
 
     /**
      * @brief GPS power mode enumeration.
@@ -263,6 +263,12 @@ struct WatchSettingsLocal {
 
     // Version 6 added vibro.level.
 
+    // Added in version 8
+    /// Private notifications: a phone notification first shows only the app
+    /// that sent it. The sender and the text appear after the wrist-raise
+    /// gesture or a button press, so they cannot be read from across the room.
+    bool notificationPrivacy = true;
+
     /**
      * @brief Equality operator to compare two local settings configurations.
      * @param other The other SettingsLocal object to compare.
@@ -280,7 +286,8 @@ struct WatchSettingsLocal {
                 watchfaceAppId == other.watchfaceAppId &&
                 backlight == other.backlight &&
                 sleep == other.sleep &&
-                developerMode == other.developerMode);
+                developerMode == other.developerMode &&
+                notificationPrivacy == other.notificationPrivacy);
     }
 
     /**

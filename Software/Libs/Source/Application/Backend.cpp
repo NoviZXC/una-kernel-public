@@ -479,6 +479,7 @@ void Backend::onSdlNewData(uint16_t                 handle,
     SDK::Sensor::DataBatch data(base, count, stride);
     if (SDK::SensorDataParser::WristMotion(data[0]).isDataValid()) {
         ComponentFactory::GetInstance().getBacklight().on(backlightTimeoutMs());
+        sendEventToGui(B2GEvent::WristRaise {});
     }
 }
 

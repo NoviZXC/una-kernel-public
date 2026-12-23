@@ -9,6 +9,7 @@ PhoneNotificationPresenter::PhoneNotificationPresenter(PhoneNotificationView& v)
 
 void PhoneNotificationPresenter::activate()
 {
+    view.setPrivacy(model->getLocalSettings().notificationPrivacy);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
     model->setPosNotificationListUid(0);
@@ -117,4 +118,9 @@ size_t PhoneNotificationPresenter::getBurst(std::shared_ptr<PhoneNotification> *
         out[i] = cand[idx[i]];
     }
     return count;
+}
+
+void PhoneNotificationPresenter::onWristRaise()
+{
+    view.reveal();
 }

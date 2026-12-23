@@ -161,6 +161,7 @@ public:
    
 
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) { }
+    virtual void onWristRaise() { }
     virtual void onPhoneNotificationRemoved(uint32_t uid, bool all) { }
 
     virtual void onMediaNowPlaying(std::shared_ptr<NowPlaying> nowPlaying) { }

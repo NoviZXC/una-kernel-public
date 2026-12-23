@@ -32,6 +32,7 @@ public:
     virtual void onPhoneNotificationNew(std::shared_ptr<PhoneNotification> notification) override;
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
     virtual void onPhoneNotificationRemoved(uint32_t uid, bool all) override;
+    virtual void onWristRaise() override;
 
     void play();
 

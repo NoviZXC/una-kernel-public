@@ -6,11 +6,12 @@
  *
  * @code{.json}
  * {
- *   "version":7,
+ *   "version":8,
  *   "alertMute":false,
  *   "watchFaceId":"A1C0F5D38B26E479",
  *   "gpsPwrMode":0,
  *   "developerMode":false,
+ *   "notificationPrivacy":true,
  *   "sound":{
  *     "buttons":false,
  *     "msgCalls":false,
@@ -189,6 +190,9 @@ bool LocalManager::parse(const char*         buff,
     // Version 5. Absent in older files, which leaves it off.
     r.get("developerMode", settings.developerMode);
 
+    // Version 6. Absent in older files, which keeps the default (on).
+    r.get("notificationPrivacy", settings.notificationPrivacy);
+
     r.get("sleep.schedule",         settings.sleep.schedule);
     r.get("sleep.active",            settings.sleep.active);
     r.get("sleep.scheduledActive",   settings.sleep.scheduledActive);
@@ -248,6 +252,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
 
     w.add("gpsPwrMode", static_cast<uint8_t>(settings.gpsPowerMode));
     w.add("developerMode", settings.developerMode);
+    w.add("notificationPrivacy", settings.notificationPrivacy);
 
     {
         SDK::JsonStreamWriter::KeyedMapScope m{w, "sound"};

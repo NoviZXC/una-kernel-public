@@ -35,6 +35,10 @@ constexpr RowGeom kRows[5] = {
     {kSelY + kSelH + kRowH + 2, 60, 90, 92},
 };
 
+// Shown under the app name while the content is private. Montserrat 18 has
+// the glyphs; there is no TouchGFX text for it yet.
+constexpr const char *kPrivateHint = "Raise wrist or press to read";
+
 touchgfx::colortype accentColor(const NotifApps::Color2 &c)
 {
     return touchgfx::Color::getColorFromRGB(c.r * 85, c.g * 85, c.b * 85);
@@ -301,6 +305,82 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
 
     bodyFullBuffer[BODY_FULL_SIZE - 1] = 0; // ensure string termination
     body.invalidate();
+
+    if (isHiddenNow()) {
+        fillHiddenSingle();
+    }
+}
+
+void PhoneNotificationView::setPrivacy(bool on)
+{
+    mHidden = on;
+}
+
+bool PhoneNotificationView::isHiddenNow() const
+{
+    if (!mHidden) {
+        return false;
+    }
+    if (mMode == Mode::List) {
+        return true;
+    }
+    return mNotification != nullptr && !isCallCategory(mNotification->getCategory());
+}
+
+const char *PhoneNotificationView::privateName(const NotifApps::Identity &id,
+                                               PhoneNotification::Category c)
+{
+    if (id.name != nullptr) {
+        return id.name;
+    }
+    switch (c) {
+        case PhoneNotification::Category::EMAIL:       return "Email";
+        case PhoneNotification::Category::MISSED_CALL: return "Missed call";
+        case PhoneNotification::Category::MESSAGE:     return "Message";
+        default:                                       return "Notification";
+    }
+}
+
+void PhoneNotificationView::fillHiddenSingle()
+{
+    // Only the app: its name where the sender goes, the time on the app
+    // line, and a hint instead of the message.
+    const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(),
+            mNotification->getCategory());
+
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(privateName(id, mNotification->getCategory())),
+            titleBuffer, TITLE_SIZE);
+    titleBuffer[TITLE_SIZE - 1] = 0;
+    title.invalidate();
+
+    const std::tm ts = mNotification->getTimestamp();
+    Unicode::snprintf(appLineBuffer, APPLINE_SIZE, "%02u:%02u",
+            (unsigned)ts.tm_hour, (unsigned)ts.tm_min);
+    appLine.invalidate();
+
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(kPrivateHint), bodyFullBuffer, BODY_FULL_SIZE);
+    bodyFullBuffer[BODY_FULL_SIZE - 1] = 0;
+    body.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
+    body.invalidate();
+}
+
+void PhoneNotificationView::reveal()
+{
+    if (!mHidden) {
+        return;
+    }
+    const bool wasHidden = isHiddenNow();
+    mHidden = false;
+    if (!wasHidden) {
+        return;     // a call: nothing was hidden
+    }
+
+    if (mMode == Mode::List) {
+        mCounter = skListTimeout;
+        layoutList();
+    } else {
+        showSingle(mNotification);  // same notification: refills, no alert
+    }
 }
 
 void PhoneNotificationView::removed(uint32_t uid, bool all)
@@ -401,6 +481,16 @@ void PhoneNotificationView::handleTickEvent()
 
 void PhoneNotificationView::handleKeyEvent(uint8_t key)
 {
+    if (isHiddenNow()) {
+        // First press only reveals; R2 dismisses without showing anything.
+        if (key == Gui::Config::Button::R2) {
+            presenter->close();
+        } else {
+            reveal();
+        }
+        return;
+    }
+
     if (mMode == Mode::List) {
         mCounter = skListTimeout;
         if (key == Gui::Config::Button::L1 && mSelected > 0) {
@@ -755,8 +845,11 @@ void PhoneNotificationView::layoutList()
         const auto &n = mBurst[idx];
         const NotifApps::Identity id = NotifApps::Resolve(n->getAppId(), n->getCategory());
 
-        // Row text: the sender; the app name when there is none.
-        const char *who = n->getTitle().empty() ? (id.name ? id.name : "") : n->getTitle().c_str();
+        // Row text: the sender; the app name when there is none, or when
+        // the content is private.
+        const bool hidden = isHiddenNow();
+        const char *who = hidden ? privateName(id, n->getCategory())
+                : n->getTitle().empty() ? (id.name ? id.name : "") : n->getTitle().c_str();
         NotifApps::SanitizeUtf8(who, mUtf8, sizeof(mUtf8));
         Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowBuffer[slot], ROW_SIZE);
         rowBuffer[slot][ROW_SIZE - 1] = 0;
@@ -774,9 +867,12 @@ void PhoneNotificationView::layoutList()
             selRuleTop.setVisible(true);
             selRuleBottom.setVisible(true);
 
-            // Snippet: the message, or the subtitle when there is no message.
+            // Snippet: the message, or the subtitle when there is no message;
+            // the hint while private.
             const std::string &src = n->getMsg().empty() ? n->getSubTitle() : n->getMsg();
-            NotifApps::SanitizeUtf8(src.c_str(), mUtf8, sizeof(mUtf8));
+            NotifApps::SanitizeUtf8(hidden ? kPrivateHint : src.c_str(), mUtf8, sizeof(mUtf8));
+            rowSnippet.setColor(hidden ? touchgfx::Color::getColorFromRGB(128, 128, 128)
+                                       : touchgfx::Color::getColorFromRGB(192, 192, 192));
             for (char *c = mUtf8; *c; ++c) {
                 if (*c == '\n') {
                     *c = ' ';   // one line

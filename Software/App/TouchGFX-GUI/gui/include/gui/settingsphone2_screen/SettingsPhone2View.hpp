@@ -14,9 +14,16 @@ public:
 
     void connected(bool connected);
     void bonded(uint8_t count);
+    /// Show whether private notifications are on, on their toggle.
+    void setPrivacy(bool on);
 
 protected:
     virtual void handleKeyEvent(uint8_t key) override;
+
+private:
+    bool mPrivacy = true;
+    // No TouchGFX text exists for this label yet; the menu copies it.
+    touchgfx::Unicode::UnicodeChar mPrivacyLabel[24] {};
 };
 
 #endif // SETTINGSPHONE2VIEW_HPP
