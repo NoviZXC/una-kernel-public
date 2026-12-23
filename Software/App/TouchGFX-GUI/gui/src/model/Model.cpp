@@ -260,6 +260,9 @@ void Model::switchToNextPriorityScreen()
         case Gui::Config::AppLaunchOrigin::TRACKING_MENU:
             application().gotoTrackingMenuScreenNoTransition();
             return;
+        case Gui::Config::AppLaunchOrigin::GLANCES:
+            application().gotoGlancesScreenNoTransition();
+            return;
         case Gui::Config::AppLaunchOrigin::HOME:
             break;
     }
@@ -1816,6 +1819,9 @@ void Model::returnFromAppLaunchFailure()
             return;
         case Gui::Config::AppLaunchOrigin::TRACKING_MENU:
             application().gotoTrackingMenuScreenNoTransition();
+            return;
+        case Gui::Config::AppLaunchOrigin::GLANCES:
+            application().gotoGlancesScreenNoTransition();
             return;
         case Gui::Config::AppLaunchOrigin::HOME:
             break;

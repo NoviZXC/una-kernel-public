@@ -17,6 +17,14 @@ void GlancesPresenter::activate()
         view.showKeptList(last);
     }
 
+    // The utility apps R1 can open, known since boot, then asked for again in
+    // case one has been installed or removed.
+    const Model::AppCache* cache = model->appCache(App::Type::kUtility);
+    if (cache != nullptr && cache->list != nullptr) {
+        view.setUtilityApps(cache->list);
+    }
+    model->appRequestList(App::Type::kUtility);
+
     // The item the user was on, by app: selected now if the kept list has
     // it, otherwise as soon as a list does.
     view.selectGlance(model->getGlancesSelected());
@@ -30,6 +38,7 @@ void GlancesPresenter::activate()
     onPhoneNotificationListChanged(model->phoneNotificationGetAll());
 
     // Start Glances
+    mGlancesStopped = false;
     model->appGlancesStart();
 
     requestGlanceList();
@@ -38,7 +47,16 @@ void GlancesPresenter::activate()
 void GlancesPresenter::deactivate()
 {
     model->setGlancesSelected(view.getSelectedGlance());
-    // Stop Glances
+    stopGlances();
+}
+
+void GlancesPresenter::stopGlances()
+{
+    // Once a visit: a glance app that keeps running would be told twice.
+    if (mGlancesStopped) {
+        return;
+    }
+    mGlancesStopped = true;
     model->appGlancesStop();
 }
 
@@ -65,6 +83,27 @@ void GlancesPresenter::onPhoneNotificationListChanged(const std::vector<std::sha
 void GlancesPresenter::onAppGlanceList(const App::GlanceListRef &list)
 {
     view.updAppList(list);
+}
+
+void GlancesPresenter::onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>> &list)
+{
+    if (type != App::Type::kUtility) {
+        return;
+    }
+
+    view.setUtilityApps(list);
+}
+
+bool GlancesPresenter::appStart(uint32_t pid)
+{
+    // The glances first. Each one running holds an image slot, and with enough
+    // of them installed there is none left for the app. They let go on their
+    // own threads, so this is a head start, not a guarantee: a launch that
+    // still finds no room is retried by the Backend, or reported to the user,
+    // as from any menu.
+    stopGlances();
+
+    return model->appStart(pid, Gui::Config::AppLaunchOrigin::GLANCES);
 }
 
 void GlancesPresenter::requestGlanceList()

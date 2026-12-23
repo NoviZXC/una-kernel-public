@@ -2234,6 +2234,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Settings/SettingsManagerBase.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Shared/AppByName.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppByName.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/Shared/AppTypes.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Shared/AppTypes.hpp</locationURI>

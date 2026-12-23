@@ -131,6 +131,7 @@ add_executable(una-host-tests
     kernel/AccessoryAdvParser_test.cpp
     kernel/AccessoryScanner_test.cpp
     kernel/ActivityTracker_test.cpp
+    kernel/AppByName_test.cpp
     kernel/AppSurfaceInfo_test.cpp
     kernel/AppType_test.cpp
     kernel/AirohaReferenceLocation_test.cpp

@@ -20,6 +20,7 @@ public:
 
     void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum);
     void updAppList(const App::GlanceListRef &list);
+    void setUtilityApps(const std::shared_ptr<std::vector<App::Item>> &apps);
 
     /// The list kept from the last visit, drawn as the screen opens.
     void showKeptList(const App::GlanceListRef &list);

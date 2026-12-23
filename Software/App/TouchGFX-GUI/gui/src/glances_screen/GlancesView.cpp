@@ -32,6 +32,11 @@ void GlancesView::updAppList(const App::GlanceListRef &list)
     menu.updAppList(list);
 }
 
+void GlancesView::setUtilityApps(const std::shared_ptr<std::vector<App::Item>> &apps)
+{
+    menu.setUtilityApps(apps);
+}
+
 void GlancesView::showKeptList(const App::GlanceListRef &list)
 {
     menu.updAppList(list);
@@ -57,6 +62,9 @@ void GlancesView::handleKeyEvent(uint8_t key)
     if (key == Gui::Config::Button::R1) {
         if (menu.isNotificationSelected()) {
             application().gotoPhoneNotificationListScreenNoTransition();
+        } else if (const uint32_t pid = menu.selectedAppPid()) {
+            mCounter = Gui::Config::kGlanceScreenTimeout;
+            presenter->appStart(pid);
         }
         menu.selectNextLastActivity();
     }

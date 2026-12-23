@@ -10,6 +10,9 @@
 #include "Components/Shared/GlanceEntry.hpp"
 #include "Components/Shared/NothrowVec.hpp"
 
+#include <memory>
+#include <vector>
+
 
 class MenuGlances : public MenuGlancesBase
 {
@@ -68,6 +71,13 @@ public:
 
     bool isNotificationSelected();
 
+    /// The installed utility apps, for selectedAppPid(). May be null.
+    void setUtilityApps(const std::shared_ptr<std::vector<App::Item>> &apps);
+
+    /// GUI PID of the utility app with the selected glance's name
+    /// (App::FindGuiPidByName()), or 0 if R1 has no app to open.
+    uint32_t selectedAppPid();
+
     void selectNextLastActivity();
 
 
@@ -76,6 +86,9 @@ protected:
     virtual void wheelUpdateCenterItem(MenuGlancesCenterItem &item, int16_t itemIndex) override;
 
     void update();
+
+    /// Light R1 when it does something on the selected item.
+    void updateR1();
 
     /// One press of L1 or L2: @p direction +1 next, -1 previous.
     void scrollBy(int8_t direction);
@@ -301,6 +314,9 @@ protected:
     /// The list on screen, for finding an item's row by identity. It holds
     /// every entry the rows show.
     App::GlanceListRef mList;
+
+    /// Held, not copied: the list the model keeps for the top menu.
+    std::shared_ptr<std::vector<App::Item>> mUtilityApps;
 
     /// The newest list that arrived during a scroll (may be null: no glances).
     App::GlanceListRef mPendingList;

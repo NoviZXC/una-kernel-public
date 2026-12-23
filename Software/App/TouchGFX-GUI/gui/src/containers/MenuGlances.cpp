@@ -1,5 +1,6 @@
 #include <gui/containers/MenuGlances.hpp>
 #include "gui/common/GuiLogger.hpp"
+#include "Components/Shared/AppByName.hpp"
 #include "Components/Shared/GlanceListOrder.hpp"
 
 #include <algorithm>
@@ -345,6 +346,23 @@ bool MenuGlances::isNotificationSelected()
     return wheel.getSelectedItem() == Id::NOTIFICATION;
 }
 
+void MenuGlances::setUtilityApps(const std::shared_ptr<std::vector<App::Item>> &apps)
+{
+    mUtilityApps = apps;
+    // The button only: the rows do not depend on it, and refilling them here
+    // could land in the middle of a scroll.
+    updateR1();
+}
+
+uint32_t MenuGlances::selectedAppPid()
+{
+    const int16_t i = static_cast<int16_t>(wheel.getSelectedItem() - Id::COUNT);
+    if (mUtilityApps == nullptr || i < 0 || i >= static_cast<int16_t>(mWidgetsPool.size())) {
+        return 0;
+    }
+    return App::FindGuiPidByName(*mUtilityApps, mWidgetsPool[i].altname);
+}
+
 void MenuGlances::selectNextLastActivity()
 {
 
@@ -408,15 +426,18 @@ void MenuGlances::fillCentreItem(MenuGlancesCenterItem &item, int16_t itemIndex)
     item.invalidate();
 }
 
-void MenuGlances::update()
+void MenuGlances::updateR1()
 {
-    if (wheel.getSelectedItem() == NOTIFICATION/* || 
-        (wheel.getSelectedItem() == LAST_ACTIVITY && mpApplist && *mpApplist->pNum > 1)*/) 
-    {
+    if (isNotificationSelected() || selectedAppPid() != 0) {
         buttons.setR1(Buttons::AMBER);
-    } else { 
+    } else {
         buttons.setR1(Buttons::NONE);
     }
+}
+
+void MenuGlances::update()
+{
+    updateR1();
 
     for (int i = 0; i < wheel.getNumberOfItems(); i++) {
         wheel.itemChanged(i);
