@@ -22,6 +22,8 @@ public:
 
     void setList(const std::vector<std::shared_ptr<PhoneNotification>> &list);
     void setTime(const std::tm &time);
+    /// Times as "4:05p" rather than "16:05" (the clock format setting).
+    void set12Hour(bool on) { m12Hour = on; }
 
     void selectNext();
     void selectPrev();
@@ -34,6 +36,7 @@ public:
 protected:
     const std::vector<std::shared_ptr<PhoneNotification>> *mpList = nullptr;
     std::tm mTime {};
+    bool m12Hour = false;
 
     virtual void wheelUpdateItem(MenuNotificationItemNotSelected &item, int16_t itemIndex) override;
     virtual void wheelUpdateCenterItem(MenuNotificationItemSelected &item, int16_t itemIndex) override;

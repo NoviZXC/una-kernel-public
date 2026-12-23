@@ -1,4 +1,5 @@
 #include <gui/containers/MenuNotificationItemSelected.hpp>
+#include <gui/common/BacklightLabels.hpp>
 
 MenuNotificationItemSelected::MenuNotificationItemSelected()
 {
@@ -8,6 +9,27 @@ MenuNotificationItemSelected::MenuNotificationItemSelected()
 void MenuNotificationItemSelected::initialize()
 {
     MenuNotificationItemSelectedBase::initialize();
+
+    time.setWildcard(timeFullBuffer);
+    mTimeX = time.getX();
+    mTimeW = time.getWidth();
+    mBodyW = body.getWidth();
+}
+
+void MenuNotificationItemSelected::setTimeOfDay(uint8_t h, uint8_t m)
+{
+    // "12:05p" is wider than "16:05": the time takes 11 px from the text
+    // on its left, which ends with an ellipsis as it did before.
+    const int16_t grow = m12Hour ? 11 : 0;
+    time.invalidate();
+    body.invalidate();
+    time.setX(mTimeX - grow);
+    time.setWidth(mTimeW + grow);
+    body.setWidth(mBodyW - grow);
+    Gui::Labels::formatTime(timeFullBuffer, TIME_FULL_SIZE,
+            static_cast<uint16_t>(h * 60 + m), m12Hour);
+    time.invalidate();
+    body.invalidate();
 }
 
 void MenuNotificationItemSelected::imageCallActiveSetVisible(bool vis)
@@ -77,8 +99,7 @@ void MenuNotificationItemSelected::setContent(const uint8_t *titleMsg, TypedText
     Unicode::snprintf(dayBuffer, DAY_SIZE, "%s", dayMsg);
     day.invalidate();
 
-    Unicode::snprintf(timeBuffer, TIME_SIZE, "%02u:%02u", h, m);
-    time.invalidate();
+    setTimeOfDay(h, m);
 }
 
 void MenuNotificationItemSelected::setContent(const uint8_t *titleMsg, const uint8_t *subtitleMsg, const touchgfx::Unicode::UnicodeChar *dayMsg, uint8_t h, uint8_t m)
@@ -102,6 +123,5 @@ void MenuNotificationItemSelected::setContent(const uint8_t *titleMsg, const uin
     Unicode::snprintf(dayBuffer, DAY_SIZE, "%s", dayMsg);
     day.invalidate();
 
-    Unicode::snprintf(timeBuffer, TIME_SIZE, "%02u:%02u", h, m);
-    time.invalidate();
+    setTimeOfDay(h, m);
 }

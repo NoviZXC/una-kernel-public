@@ -13,6 +13,7 @@ void PhoneNotificationListPresenter::activate()
     model->resetIdleTimer();
 
     view.setTime(model->getDateTime());
+    view.set12Hour(model->getLocalSettings().clock.format == WatchSettingsLocal::Clock::FMT_12H);
     view.setList(model->phoneNotificationGetAll());
     view.setPositionUid(model->getPosNotificationListUid());
 }

@@ -217,6 +217,7 @@ void MenuNotification::wheelUpdateCenterItem(MenuNotificationItemSelected &item,
     item.imageMessageSetVisible(false);
     item.textClearAllSetVisible(false);
     item.textInfoSetVisible(false);
+    item.set12Hour(m12Hour);
 
     if (itemIndex == 0) {
         item.textClearAllSetVisible(true);
