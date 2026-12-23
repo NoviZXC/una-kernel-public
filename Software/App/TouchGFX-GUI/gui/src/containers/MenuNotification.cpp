@@ -1,9 +1,56 @@
 #include <gui/containers/MenuNotification.hpp>
+#include <touchgfx/Color.hpp>
+#include <cstdio>
+#include <cstring>
 
-MenuNotification::MenuNotification() :
-    mAnimationEndCb(this, &MenuNotification::scrollWheelAnimationEndCb)
+namespace {
+// The same column and rows as the popup's list: the text stays clear of the
+// button hints on both edges, the last row is inset to follow the circle.
+constexpr int16_t kTextX = 35;
+constexpr int16_t kTextW = 170;
+constexpr int16_t kRowH = 24;
+constexpr int16_t kLineSpacing = -2;
+constexpr int16_t kLineH = 24 + kLineSpacing;
+constexpr int16_t kSelY = 84;
+constexpr int16_t kSelH = 72;
+struct RowGeom { int16_t y; int16_t iconX; int16_t textX; int16_t textW; };
+constexpr RowGeom kRows[4] = {
+    {kSelY - kRowH - 8,             kTextX, kTextX + 30, kTextW - 30},
+    {kSelY + 2,                     kTextX, kTextX + 30, kTextW - 30},
+    {kSelY + kSelH + 4,             kTextX, kTextX + 30, kTextW - 30},
+    {kSelY + kSelH + 4 + kRowH + 2, 48, 78, 114},
+};
+
+touchgfx::colortype grey(uint8_t v)
 {
+    return touchgfx::Color::getColorFromRGB(v, v, v);
+}
 
+// The app's name, or what kind of notification it is when the watch does
+// not know the app.
+const char *sourceName(const NotifApps::Identity &id, PhoneNotification::Category c)
+{
+    if (id.name != nullptr) {
+        return id.name;
+    }
+    switch (c) {
+        case PhoneNotification::Category::EMAIL:         return "Email";
+        case PhoneNotification::Category::MISSED_CALL:   return "Missed call";
+        case PhoneNotification::Category::INCOMING_CALL:
+        case PhoneNotification::Category::ACTIVE_CALL:   return "Call";
+        case PhoneNotification::Category::MESSAGE:       return "Message";
+        default:                                         return "Notification";
+    }
+}
+} // namespace
+
+MenuNotification::MenuNotification()
+{
+}
+
+MenuNotification::~MenuNotification()
+{
+    releaseIcons();
 }
 
 void MenuNotification::initialize()
@@ -14,76 +61,103 @@ void MenuNotification::initialize()
     buttons.setR1(Buttons::NONE);
     buttons.setR2(Buttons::WHITE);
 
-    wheel.setAnimationEndedCallback(mAnimationEndCb);
+    // The generated wheel and its bar pictures are not used.
+    wheel.setNumberOfItems(0);
+    wheel.setVisible(false);
+    backgroungGreen.setVisible(false);
+    backgroungGray.setVisible(false);
+
+    // Under the side bar and the buttons, which overlap its ends.
+    selBar.setPosition(16, kSelY, 208, kSelH);
+    selBar.setVisible(false);
+    insert(&backgroungGreen, selBar);
+
+    for (uint8_t i = 0; i < kSlots; ++i) {
+        mRowIconId[i] = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconSmallWH,
+                NotifApps::kIconSmallWH, mRowPixels[i], Bitmap::ABGR2222);
+        rowIcon[i].setXY(kRows[i].iconX, kRows[i].y + 1);
+        if (mRowIconId[i] != BITMAP_INVALID) {
+            rowIcon[i].setBitmap(Bitmap(mRowIconId[i]));
+        }
+        rowIcon[i].setVisible(false);
+        add(rowIcon[i]);
+
+        rowText[i].setPosition(kRows[i].textX, kRows[i].y, kRows[i].textW, 24);
+        rowText[i].setColor(i == kCenterSlot ? grey(255) : grey(192));
+        rowText[i].setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
+        rowText[i].setWildcard(rowBuffer[i]);
+        rowText[i].setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+        rowText[i].setVisible(false);
+        add(rowText[i]);
+    }
+    rowSnippet.setPosition(kTextX, kSelY + 2 + kRowH, kTextW, 2 * kLineH + 2);
+    rowSnippet.setLinespacing(kLineSpacing);
+    rowSnippet.setColor(grey(192));
+    rowSnippet.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
+    rowSnippet.setWildcard(rowSnippetBuffer);
+    rowSnippet.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+    rowSnippet.setVisible(false);
+    add(rowSnippet);
+}
+
+void MenuNotification::releaseIcons()
+{
+    for (uint8_t i = 0; i < kSlots; ++i) {
+        rowIcon[i].setVisible(false);
+        if (mRowIconId[i] != BITMAP_INVALID) {
+            Bitmap::dynamicBitmapDelete(mRowIconId[i]);
+            mRowIconId[i] = BITMAP_INVALID;
+        }
+    }
+}
+
+int16_t MenuNotification::count() const
+{
+    return mpList == nullptr ? 0 : static_cast<int16_t>(mpList->size());
 }
 
 int16_t MenuNotification::getNumberOfItems()
 {
-    return wheel.getNumberOfItems();
+    return count() == 0 ? 0 : static_cast<int16_t>(count() + 1);
+}
+
+std::shared_ptr<PhoneNotification> MenuNotification::at(int16_t entry) const
+{
+    if (entry < 1 || entry > count()) {
+        return nullptr;
+    }
+    // The model keeps them in arrival order; the list shows the newest first.
+    return mpList->at(static_cast<size_t>(count() - entry));
 }
 
 void MenuNotification::setBackground(Backgroung bckg)
 {
-    backgroungGreen.setVisible(false);
-    backgroungGray.setVisible(false);
-
-    switch (bckg) {
-        case BACKGROUNG_GREEN:
-            backgroungGreen.setVisible(true);
-            break;
-        case BACKGROUNG_GRAY:
-            backgroungGray.setVisible(true);
-            break;
-        case BACKGROUNG_NONE:
-        default:
-            break;
-    }
-
-    backgroungGreen.invalidate();
-    backgroungGray.invalidate();
+    selBar.setVisible(bckg != BACKGROUNG_NONE);
+    // The menus' teal for one not read yet, grey once read to the end.
+    selBar.setColor(bckg == BACKGROUNG_GRAY ? grey(85)
+                                            : touchgfx::Color::getColorFromRGB(0, 85, 85));
+    selBar.invalidate();
 }
 
 void MenuNotification::setList(const std::vector<std::shared_ptr<PhoneNotification>> &list)
 {
+    // Stay on the notification that was selected, when it is still there.
+    const uint32_t uid = getUidOfSelectedItem();
+    const bool onClearAll = mpList != nullptr && mSelected == 0;
+
     mpList = &list;
-    int16_t num = static_cast<int16_t>(mpList->size());
-
-    if (num == 0) {
-        wheel.setVisible(false);
-        wheel.setNumberOfItems(0);
-        sideBar.setCount(0);
-        buttons.setR1(Buttons::NONE);
-        setBackground(BACKGROUNG_NONE);
-        textNoNotification.setVisible(true);
-        sideBar.setVisible(false);
-    } else { 
-        wheel.setVisible(true);
-        wheel.setNumberOfItems(num + 1);
-        sideBar.setCount(num + 1);
-        buttons.setR1(Buttons::AMBER);
-        textNoNotification.setVisible(false);
-        sideBar.setVisible(true);
-
-        // Actual notification should be on second place and centered
-        if (num == 1) {
-            wheel.setCircular(false);
-            sideBar.setCircular(false);
-        } else {
-            wheel.setCircular(true);
-            sideBar.setCircular(true);
-        }
-        wheel.animateToItem(1, 0);
-        sideBar.setActiveId(1);
-        updateBackground(1);
-
-        for (int i = 0; i < wheel.getNumberOfItems(); i++) {
-            wheel.itemChanged(i);
+    mSelected = 1;
+    if (onClearAll) {
+        mSelected = 0;
+    } else if (uid != 0) {
+        for (int16_t e = 1; e <= count(); ++e) {
+            if (at(e)->getUid() == uid) {
+                mSelected = e;
+                break;
+            }
         }
     }
-
-    textNoNotification.invalidate();
-    sideBar.invalidate();
-    wheel.invalidate();
+    layout();
 }
 
 void MenuNotification::setTime(const std::tm &time)
@@ -93,216 +167,216 @@ void MenuNotification::setTime(const std::tm &time)
 
 void MenuNotification::selectNext()
 {
-    if (wheel.getNumberOfItems() <= 1) {
-        return;
+    if (mSelected < count()) {
+        mSelected++;
+        layout();
     }
-
-    int16_t p = wheel.getSelectedItem() + 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
-    updateBackground(wheel.getSelectedItem());
 }
 
 void MenuNotification::selectPrev()
 {
-    if (wheel.getNumberOfItems() <= 1) {
-        return;
+    if (count() > 0 && mSelected > 0) {
+        mSelected--;
+        layout();
     }
-
-    int16_t p = wheel.getSelectedItem() - 1;
-    wheel.animateToItem(p, Gui::Config::kMenuAnimationSteps);
-    sideBar.animateToId(p, Gui::Config::kMenuAnimationSteps);
-    updateBackground(wheel.getSelectedItem());
 }
 
 void MenuNotification::selectItem(int16_t itemIndex)
 {
-    if (wheel.getNumberOfItems() <= 1) {
-        return;
+    if (itemIndex >= 0 && itemIndex <= count()) {
+        mSelected = itemIndex;
+        layout();
     }
-
-    wheel.animateToItem(itemIndex, 0);
-    sideBar.setActiveId(wheel.getSelectedItem());
 }
 
 void MenuNotification::selectItemUid(uint32_t uid)
 {
-    if (mpList == nullptr || uid == 0 ||  mpList->empty()) {
+    if (uid == 0) {
         return;
     }
-
-    for (size_t i = 0; i < mpList->size(); i++) { 
-        const std::shared_ptr<PhoneNotification> &notification = mpList->at(mpList->size() - i - 1);
-
-        if (notification->getUid() == uid) {
-            int16_t id = static_cast<int16_t>(i + 1);
-            wheel.animateToItem(id, 0);
-            sideBar.setActiveId(id + 1);
-            updateBackground(id + 1);
-            break;
+    for (int16_t e = 1; e <= count(); ++e) {
+        if (at(e)->getUid() == uid) {
+            mSelected = e;
+            layout();
+            return;
         }
     }
 }
 
 uint16_t MenuNotification::getSelectedItem()
 {
-    return wheel.getSelectedItem();
+    return static_cast<uint16_t>(mSelected);
 }
 
 uint32_t MenuNotification::getUidOfSelectedItem()
 {
-    int16_t i = wheel.getSelectedItem();
-
-    if (mpList == nullptr || i < 1 || static_cast<size_t>(i) > mpList->size()) {
-        return 0;
-    }
-
-    size_t id = i - 1;  // First item hold text, NOT a notification from list
-
-    const std::shared_ptr<PhoneNotification> &notification = mpList->at(mpList->size() - id - 1);
-
-    return notification->getUid();
+    const std::shared_ptr<PhoneNotification> n = at(mSelected);
+    return n ? n->getUid() : 0;
 }
 
-void MenuNotification::wheelUpdateItem(MenuNotificationItemNotSelected &item, int16_t itemIndex)
+bool MenuNotification::formatSelectedWhen(touchgfx::Unicode::UnicodeChar *buf, uint16_t size) const
 {
-    item.imageCallActiveSetVisible(false);
-    item.imageCallMissedSetVisible(false);
-    item.imageCallIncomingSetVisible(false);
-    item.imageEmailSetVisible(false);
-    item.imageMessageSetVisible(false);
-    item.textClearAllSetVisible(false);
-
-    if (itemIndex == 0) {
-        item.textClearAllSetVisible(true);
-        return;
+    const std::shared_ptr<PhoneNotification> n = at(mSelected);
+    if (!n || buf == nullptr || size == 0) {
+        return false;
     }
 
-    if (mpList == nullptr || itemIndex < 1 || static_cast<size_t>(itemIndex) > mpList->size()) {
-        return;
-    }
+    const std::tm ts = n->getTimestamp();
+    const unsigned hour = static_cast<unsigned>(ts.tm_hour) % 24U;
+    const unsigned min = static_cast<unsigned>(ts.tm_min) % 60U;
 
-    size_t id = itemIndex - 1;  // First item hold text, NOT a notification from list
-
-    const std::shared_ptr<PhoneNotification> &notification = mpList->at(mpList->size() - id - 1);
-    switch (notification->getCategory()) {
-        case PhoneNotification::Category::ACTIVE_CALL:
-            item.imageCallActiveSetVisible(true);
-            break;
-        case PhoneNotification::Category::INCOMING_CALL:
-            item.imageCallIncomingSetVisible(true);
-            break;
-        case PhoneNotification::Category::MISSED_CALL:
-            item.imageCallMissedSetVisible(true);
-            break;
-        case PhoneNotification::Category::EMAIL:
-            item.imageEmailSetVisible(false);
-            break;
-        case PhoneNotification::Category::MESSAGE:
-        case PhoneNotification::Category::UNSPECIFIED:
-        default:
-            item.imageMessageSetVisible(true);
-            break;
+    char text[24];
+    if (mTime.tm_year == ts.tm_year && mTime.tm_mon == ts.tm_mon && mTime.tm_mday == ts.tm_mday) {
+        // Today: the time alone.
+        if (m12Hour) {
+            std::snprintf(text, sizeof(text), "%u:%02u %s",
+                    (hour % 12U == 0) ? 12U : hour % 12U, min, hour >= 12U ? "PM" : "AM");
+        } else {
+            std::snprintf(text, sizeof(text), "%02u:%02u", hour, min);
+        }
+    } else {
+        // Another day: the weekday in front, worked out from the date, and
+        // the short form of the time; the title has room for eleven letters.
+        static const char *const kDays[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+        static const int kShift[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
+        int y = ts.tm_year + 1900;
+        const int m = (ts.tm_mon % 12 + 12) % 12;
+        if (m < 2) {
+            y -= 1;
+        }
+        const int wd = ((y + y / 4 - y / 100 + y / 400 + kShift[m] + ts.tm_mday) % 7 + 7) % 7;
+        if (m12Hour) {
+            std::snprintf(text, sizeof(text), "%s %u:%02u%c", kDays[wd],
+                    (hour % 12U == 0) ? 12U : hour % 12U, min, hour >= 12U ? 'p' : 'a');
+        } else {
+            std::snprintf(text, sizeof(text), "%s %02u:%02u", kDays[wd], hour, min);
+        }
     }
-    
+    touchgfx::Unicode::strncpy(buf, text, size);
+    buf[size - 1] = 0;
+    return true;
 }
 
-void MenuNotification::wheelUpdateCenterItem(MenuNotificationItemSelected &item, int16_t itemIndex)
+NotifApps::Identity MenuNotification::Describe(const PhoneNotification &n, char *sender, size_t size)
 {
-    // Hide all
-    item.imageCallActiveSetVisible(false);
-    item.imageCallMissedSetVisible(false);
-    item.imageCallIncomingSetVisible(false);
-    item.imageEmailSetVisible(false);
-    item.imageMessageSetVisible(false);
-    item.textClearAllSetVisible(false);
-    item.textInfoSetVisible(false);
-    item.set12Hour(m12Hour);
-
-    if (itemIndex == 0) {
-        item.textClearAllSetVisible(true);
-        return;
+    const NotifApps::Identity id = NotifApps::Resolve(n.getAppId(), n.getCategory());
+    if (NotifApps::SanitizeUtf8(n.getTitle().c_str(), sender, size) == 0) {
+        std::snprintf(sender, size, "%s", sourceName(id, n.getCategory()));
     }
-
-    if (mpList == nullptr || itemIndex < 1 || static_cast<size_t>(itemIndex) > mpList->size()) {
-        return;
-    }
-
-    size_t id = itemIndex - 1;  // First item hold text, NOT a notification from list
-
-    const std::shared_ptr<PhoneNotification> &notification = mpList->at(mpList->size() - id - 1);
-
-    TypedTextId bodyId = TYPED_TEXT_INVALID;
-
-    switch (notification->getCategory()) {
-        case PhoneNotification::Category::ACTIVE_CALL:
-            bodyId = T_TEXT_ACTIVE_CALL;
-            item.imageCallActiveSetVisible(true);
-            break;
-        case PhoneNotification::Category::INCOMING_CALL:
-            bodyId = T_TEXT_INCOMING_CALL;
-            item.imageCallIncomingSetVisible(true);
-            break;
-        case PhoneNotification::Category::MISSED_CALL:
-            bodyId = T_TEXT_MISSED_CALL;
-            item.imageCallMissedSetVisible(true);
-            break;
-        case PhoneNotification::Category::EMAIL:
-            item.imageEmailSetVisible(false);
-            break;
-        case PhoneNotification::Category::MESSAGE:
-        case PhoneNotification::Category::UNSPECIFIED:
-        default:
-            item.imageMessageSetVisible(true);
-            break;
-    }
-
-    const uint16_t DAY_SIZE = 6;
-    touchgfx::Unicode::UnicodeChar dayBuffer[DAY_SIZE] {};
-
-    if (mTime.tm_year == notification->getTimestamp().tm_year && 
-        mTime.tm_mon == notification->getTimestamp().tm_mon &&
-        mTime.tm_mday == notification->getTimestamp().tm_mday) 
-    {
-        Unicode::snprintf(dayBuffer, DAY_SIZE, "%s", touchgfx::TypedText(T_TEXT_TODAY).getText());
-    } else { 
-        Unicode::snprintf(dayBuffer, DAY_SIZE, "%02u/%02u", notification->getTimestamp().tm_mon + 1, notification->getTimestamp().tm_mday);
-    }
-    
-    const char *title = notification->getTitle().empty() ? nullptr : notification->getTitle().c_str();
-    const char *body = notification->getSubTitle().empty() ?
-        (notification->getMsg().empty() ? nullptr : notification->getMsg().c_str()) :
-        notification->getSubTitle().c_str();
-
-    if (bodyId != TYPED_TEXT_INVALID) {
-        item.setContent(reinterpret_cast<const uint8_t *>(title), bodyId, dayBuffer, notification->getTimestamp().tm_hour, notification->getTimestamp().tm_min);
-    } else { 
-        item.setContent(reinterpret_cast<const uint8_t *>(title), reinterpret_cast<const uint8_t *>(body),
-            dayBuffer, notification->getTimestamp().tm_hour, notification->getTimestamp().tm_min);
-    }
-
-    item.textInfoSetVisible(true);
+    return id;
 }
 
-void MenuNotification::updateBackground(int16_t p)
+void MenuNotification::layout()
 {
-    if (p == 0) { 
+    const int16_t num = count();
+
+    invalidate();
+    textNoNotification.setVisible(num == 0);
+    sideBar.setVisible(num > 0);
+    if (num == 0) {
         setBackground(BACKGROUNG_NONE);
-    } else { 
+        rowSnippet.setVisible(false);
+        for (uint8_t i = 0; i < kSlots; ++i) {
+            rowIcon[i].setVisible(false);
+            rowText[i].setVisible(false);
+        }
+        buttons.setL1(Buttons::NONE);
+        buttons.setL2(Buttons::NONE);
+        buttons.setR1(Buttons::NONE);
+        invalidate();
+        return;
+    }
+    if (mSelected > num) {
+        mSelected = num;
+    }
 
-        if (mpList == nullptr || p < 1 || static_cast<size_t>(p) > mpList->size()) {
-            return;
+    sideBar.setCircular(false);
+    sideBar.setCount(static_cast<uint16_t>(num + 1));
+    sideBar.setActiveId(static_cast<uint16_t>(mSelected));
+    buttons.setL1(mSelected > 0 ? Buttons::WHITE : Buttons::NONE);
+    buttons.setL2(mSelected < num ? Buttons::WHITE : Buttons::NONE);
+    buttons.setR1(Buttons::AMBER);
+
+    rowSnippet.setVisible(false);
+    for (uint8_t slot = 0; slot < kSlots; ++slot) {
+        const int16_t entry = static_cast<int16_t>(mSelected + slot - kCenterSlot);
+        const bool selected = slot == kCenterSlot;
+        rowIcon[slot].setVisible(false);
+        rowText[slot].setVisible(false);
+        if (entry < 0 || entry > num) {
+            continue;
         }
 
-        size_t id = p - 1;  // First item hold text, NOT a notification from list
+        // The rows left of the icon column when there is no icon.
+        rowText[slot].setPosition(kRows[slot].textX, kRows[slot].y, kRows[slot].textW, 24);
+        rowText[slot].setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
 
-        const std::shared_ptr<PhoneNotification> &notification = mpList->at(mpList->size() - id - 1);
+        if (entry == 0) {
+            // "Clear All": centred, and in the middle of the bar when selected.
+            Unicode::snprintf(rowBuffer[slot], ROW_SIZE, "%s",
+                    touchgfx::TypedText(T_TEXT_CLEAR_ALL).getText());
+            rowText[slot].setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
+            rowText[slot].setColor(grey(selected ? 255 : 170));
+            rowText[slot].setPosition(kTextX, selected ? kSelY + (kSelH - 24) / 2 : kRows[slot].y,
+                    kTextW, 24);
+            rowText[slot].setVisible(true);
+            if (selected) {
+                setBackground(BACKGROUNG_GREEN);
+            }
+            continue;
+        }
 
-        setBackground(notification->isRead() ? BACKGROUNG_GRAY : BACKGROUNG_GREEN);
+        const std::shared_ptr<PhoneNotification> n = at(entry);
+        const NotifApps::Identity id = Describe(*n, mUtf8, sizeof(mUtf8));
+        Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowBuffer[slot], ROW_SIZE);
+        rowBuffer[slot][ROW_SIZE - 1] = 0;
+        // One opened and read to the end is dimmer than one still to read.
+        rowText[slot].setColor(grey((selected || !n->isRead()) ? 255 : 170));
+        rowText[slot].setVisible(true);
+
+        if (mRowIconId[slot] != BITMAP_INVALID) {
+            NotifApps::ComposeIcon(id, mRowPixels[slot], NotifApps::kIconSmallWH);
+            rowIcon[slot].setVisible(true);
+        }
+
+        if (!selected) {
+            continue;
+        }
+        setBackground(n->isRead() ? BACKGROUNG_GRAY : BACKGROUNG_GREEN);
+
+        // Two lines of what it says.
+        switch (n->getCategory()) {
+            case PhoneNotification::Category::ACTIVE_CALL:
+                Unicode::snprintf(rowSnippetBuffer, SNIPPET_SIZE, "%s",
+                        touchgfx::TypedText(T_TEXT_ACTIVE_CALL).getText());
+                break;
+            case PhoneNotification::Category::INCOMING_CALL:
+                Unicode::snprintf(rowSnippetBuffer, SNIPPET_SIZE, "%s",
+                        touchgfx::TypedText(T_TEXT_INCOMING_CALL).getText());
+                break;
+            case PhoneNotification::Category::MISSED_CALL:
+                Unicode::snprintf(rowSnippetBuffer, SNIPPET_SIZE, "%s",
+                        touchgfx::TypedText(T_TEXT_MISSED_CALL).getText());
+                break;
+            default: {
+                // The message; the subject or group when there is no message.
+                const std::string &src = n->getMsg().empty() ? n->getSubTitle() : n->getMsg();
+                if (NotifApps::SanitizeUtf8(src.c_str(), mUtf8, sizeof(mUtf8)) == 0) {
+                    // A photo or voice note without text, or a script the
+                    // font lacks: say so instead of an empty row.
+                    std::snprintf(mUtf8, sizeof(mUtf8), "%s", NotifApps::MediaPlaceholder(src.c_str()));
+                }
+                for (char *c = mUtf8; *c; ++c) {
+                    if (*c == '\n') {
+                        *c = ' ';
+                    }
+                }
+                Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowSnippetBuffer, SNIPPET_SIZE);
+                break;
+            }
+        }
+        rowSnippetBuffer[SNIPPET_SIZE - 1] = 0;
+        rowSnippet.setVisible(true);
     }
-}
-
-void MenuNotification::scrollWheelAnimationEndCb()
-{
-    //updateBackground(wheel.getSelectedItem());
+    invalidate();
 }

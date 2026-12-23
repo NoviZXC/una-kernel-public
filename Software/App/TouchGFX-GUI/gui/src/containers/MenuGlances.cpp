@@ -157,11 +157,10 @@ void MenuGlances::loadOrbitNames(int16_t fromRow)
     }
 }
 
-void MenuGlances::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum)
+void MenuGlances::setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest)
 {
-    mNotifCallsNum = callsNum;
-    mNotifEmailsNum = emailsNum;
-    mNotifMsgsNum = msgsNum;
+    mNotifCount = count;
+    mNotifLatest = latest;
     update();
 }
 
@@ -391,7 +390,7 @@ void MenuGlances::fillCentreItem(MenuGlancesCenterItem &item, int16_t itemIndex)
     item.removeAll();
 
     if (itemIndex == Id::NOTIFICATION) {
-        item.setNotifications(mNotifCallsNum, mNotifEmailsNum, mNotifMsgsNum);
+        item.setNotifications(mNotifCount, mNotifLatest);
     } else if (itemIndex >= Id::COUNT &&
                itemIndex - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
         for (DrawableGlanceData::ControlMapItem& mapItem : mWidgetsPool[itemIndex - Id::COUNT].controlMap) {

@@ -16,7 +16,7 @@ public:
     // the Drawable Notifications must be added to two items at the
     // same time, so we add it to each CenterItem instead of setting
     // it externally.
-    void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgNum);
+    void setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest);
 
 protected:
 

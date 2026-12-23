@@ -30,6 +30,10 @@ protected:
     void setCategoryStyle(PhoneNotification::Category category);
     void updateScroll();
 
+    /// "Clear?" in place of the sender, R1 red, for a few seconds.
+    void armClear(bool on);
+    uint16_t mClearArmed = 0;
+
     touchgfx::Image appIcon;
     uint8_t mIconPixels[NotifApps::kIconWH * NotifApps::kIconWH] {};
     touchgfx::BitmapId mIconId = touchgfx::BITMAP_INVALID;

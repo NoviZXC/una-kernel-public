@@ -1,5 +1,10 @@
 #include <gui/phonenotificationdetails_screen/PhoneNotificationDetailsView.hpp>
 
+namespace {
+// How long "Clear?" waits for the second press.
+constexpr uint16_t skClearArmTicks = GUI_CONFIG_MS_2_TICKS(4000);
+} // namespace
+
 PhoneNotificationDetailsView::PhoneNotificationDetailsView()
 {
 
@@ -88,6 +93,24 @@ void PhoneNotificationDetailsView::handleTickEvent()
         presenter->exit();
         return;
     }
+
+    // An unanswered "Clear?" goes back to the sender's name.
+    if (mClearArmed > 0 && --mClearArmed == 0) {
+        armClear(false);
+    }
+}
+
+void PhoneNotificationDetailsView::armClear(bool on)
+{
+    mClearArmed = on ? skClearArmTicks : 0;
+    if (on) {
+        Unicode::strncpy(titleBuffer, "Clear? Press again", TITLE_SIZE);
+    } else {
+        Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8Title), titleBuffer, TITLE_SIZE);
+    }
+    titleBuffer[TITLE_SIZE - 1] = 0;
+    title.invalidate();
+    buttons.setR1(on ? Buttons::RED : Buttons::AMBER);
 }
 
 void PhoneNotificationDetailsView::handleKeyEvent(uint8_t key)
@@ -96,6 +119,21 @@ void PhoneNotificationDetailsView::handleKeyEvent(uint8_t key)
     if (mNotification == nullptr) {
         presenter->exit();
         return;
+    }
+
+    // Clearing takes two presses of R1: it also removes the notification
+    // from the phone, and R1 is the button that opened this screen.
+    if (key == Gui::Config::Button::R1) {
+        if (mClearArmed > 0) {
+            presenter->negAction(mNotification);
+            presenter->exit();
+        } else {
+            armClear(true);
+        }
+        return;
+    }
+    if (mClearArmed > 0) {
+        armClear(false);
     }
 
     if (key == Gui::Config::Button::L1) {
@@ -108,14 +146,9 @@ void PhoneNotificationDetailsView::handleKeyEvent(uint8_t key)
         updateScroll();
     }
 
-    if (key == Gui::Config::Button::R1) {
- 
-    }
-
     if (key == Gui::Config::Button::R2) {
-        if (mNotification->isRead()) {
-            presenter->negAction(mNotification);
-        }
+        // Back; the notification stays on the list until it is cleared here,
+        // with "Clear All", or on the phone.
         presenter->exit();
     }
 }
@@ -178,5 +211,6 @@ void PhoneNotificationDetailsView::updateScroll()
             mNotification->markAsRead();
         }
     }
-    buttons.setR2(mNotification->isRead() ? Buttons::RED : Buttons::WHITE);
+    buttons.setR1(mClearArmed > 0 ? Buttons::RED : Buttons::AMBER);
+    buttons.setR2(Buttons::WHITE);
 }

@@ -37,9 +37,9 @@ void GlancesView::showKeptList(const App::GlanceListRef &list)
     menu.updAppList(list);
 }
 
-void GlancesView::setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum)
+void GlancesView::setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest)
 {
-    menu.setNotifications(callsNum, emailsNum, msgsNum);
+    menu.setNotifications(count, latest);
 }
 
 void GlancesView::handleKeyEvent(uint8_t key)

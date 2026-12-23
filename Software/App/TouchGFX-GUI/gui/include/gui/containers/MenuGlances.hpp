@@ -24,7 +24,8 @@ public:
         COUNT
     };
 
-    void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum);
+    /// How many notifications the list has, and the newest (nullptr if none).
+    void setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest);
 
     /**
      * @brief   Show a new glance list without moving the user.
@@ -133,9 +134,8 @@ protected:
     /// The names of the rows a scroll from @p fromRow passes.
     void loadOrbitNames(int16_t fromRow);
 
-    uint32_t mNotifCallsNum = 0;
-    uint32_t mNotifEmailsNum = 0;
-    uint32_t mNotifMsgsNum = 0;
+    uint32_t mNotifCount = 0;
+    std::shared_ptr<PhoneNotification> mNotifLatest;
 
     class TextDrawable : public touchgfx::TextAreaWithOneWildcard {
     public:

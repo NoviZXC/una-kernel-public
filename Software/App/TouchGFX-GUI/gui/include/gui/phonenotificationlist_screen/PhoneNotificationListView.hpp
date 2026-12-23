@@ -20,6 +20,7 @@ public:
     uint32_t getPositionUid();
 
 protected:
+    void refreshTitle();
 
     virtual void handleKeyEvent(uint8_t key) override;
 };

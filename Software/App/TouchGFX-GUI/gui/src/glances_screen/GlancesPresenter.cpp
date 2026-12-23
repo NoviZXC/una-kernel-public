@@ -44,22 +44,9 @@ void GlancesPresenter::deactivate()
 
 void GlancesPresenter::onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list)
 {
-    uint32_t calls = 0;
-    uint32_t emails = 0;
-    uint32_t massages = 0;
-
-    for (auto &notification : list) {
-        if (notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL ||
-            notification->getCategory() == PhoneNotification::Category::INCOMING_CALL ||
-            notification->getCategory() == PhoneNotification::Category::MISSED_CALL) {
-            calls++;
-        } else if (notification->getCategory() == PhoneNotification::Category::EMAIL) {
-            emails++;
-        } else {
-            massages++;
-        }
-    }
-    view.setNotifications(calls, emails, massages);
+    // The list is in the order they arrived: the newest is the last one.
+    view.setNotifications(static_cast<uint32_t>(list.size()),
+            list.empty() ? std::shared_ptr<PhoneNotification>() : list.back());
 }
 
 void GlancesPresenter::onAppGlanceList(const App::GlanceListRef &list)

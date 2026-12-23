@@ -18,7 +18,7 @@ public:
     /// for if no list has had it yet (MenuGlances::getGlanceToRemember()).
     uint32_t getSelectedGlance();
 
-    void setNotifications(uint32_t callsNum, uint32_t emailsNum, uint32_t msgsNum);
+    void setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest);
     void updAppList(const App::GlanceListRef &list);
 
     /// The list kept from the last visit, drawn as the screen opens.
