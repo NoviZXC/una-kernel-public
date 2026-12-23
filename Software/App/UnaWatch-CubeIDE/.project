@@ -1069,6 +1069,11 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/Shared</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/SignalEmulator</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -3207,6 +3212,16 @@
 			<name>Libs/Source/Components/Settings/SettingsManager.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Settings/SettingsManager.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Shared/NotificationApps.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Shared/NotificationApps.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Shared/NotificationGlyphs.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Shared/NotificationGlyphs.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SignalEmulator/SignalEmulator.cpp</name>

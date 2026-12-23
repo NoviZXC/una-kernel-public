@@ -61,6 +61,8 @@ set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/ANCS/ParserANCS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CAMS/ParserCAMS.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/BLE/Services/CANS/ParserCANS.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Shared/NotificationApps.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Shared/NotificationGlyphs.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/ImageRegion.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MemAllocator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/App/MessagePool.cpp"
@@ -172,6 +174,7 @@ add_executable(una-host-tests
     kernel/PhoneTime_test.cpp
     kernel/PosixTimeZone.cpp   # The rule reader the time zone tests use
     kernel/NotificationText_test.cpp
+    kernel/NotificationApps_test.cpp
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
     kernel/HrTracker_test.cpp

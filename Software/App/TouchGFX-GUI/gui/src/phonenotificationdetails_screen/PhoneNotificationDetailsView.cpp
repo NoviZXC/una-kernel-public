@@ -12,10 +12,23 @@ void PhoneNotificationDetailsView::setupScreen()
     buttons.setL2(Buttons::NONE);
     buttons.setR1(Buttons::NONE);
     buttons.setR2(Buttons::NONE);
+
+    mIconId = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconWH,
+            NotifApps::kIconWH, mIconPixels, Bitmap::ABGR2222);
+    appIcon.setXY(102, 4);
+    if (mIconId != BITMAP_INVALID) {
+        appIcon.setBitmap(Bitmap(mIconId));
+    }
+    appIcon.setVisible(false);
+    add(appIcon);
 }
 
 void PhoneNotificationDetailsView::tearDownScreen()
 {
+    if (mIconId != BITMAP_INVALID) {
+        Bitmap::dynamicBitmapDelete(mIconId);
+        mIconId = BITMAP_INVALID;
+    }
     PhoneNotificationDetailsViewBase::tearDownScreen();
 }
 
@@ -29,7 +42,8 @@ void PhoneNotificationDetailsView::setNotification(std::shared_ptr<PhoneNotifica
 
     setCategoryStyle(mNotification->getCategory());
 
-    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mNotification->getTitle().c_str()), titleBuffer, TITLE_SIZE);
+    NotifApps::SanitizeUtf8(mNotification->getTitle().c_str(), mUtf8Title, sizeof(mUtf8Title));
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8Title), titleBuffer, TITLE_SIZE);
     titleBuffer[TITLE_SIZE - 1] = 0; // ensure string termination
     title.invalidate();
 
@@ -46,15 +60,20 @@ void PhoneNotificationDetailsView::setNotification(std::shared_ptr<PhoneNotifica
         case PhoneNotification::Category::EMAIL:
         case PhoneNotification::Category::MESSAGE:
         case PhoneNotification::Category::UNSPECIFIED:
-        default:
-            if (!mNotification->getSubTitle().empty() && !mNotification->getMsg().empty()) {
-                body.setContent(reinterpret_cast<const uint8_t *>(mNotification->getSubTitle().c_str()), reinterpret_cast<const uint8_t *>(mNotification->getMsg().c_str()));
-            } else if (!mNotification->getSubTitle().empty() ){ 
-                body.setContent(reinterpret_cast<const uint8_t *>(mNotification->getSubTitle().c_str()), nullptr);
-            } else if (!mNotification->getMsg().empty()) { 
-                body.setContent(nullptr, reinterpret_cast<const uint8_t *>(mNotification->getMsg().c_str()));
+        default: {
+            const size_t subLen = NotifApps::SanitizeUtf8(mNotification->getSubTitle().c_str(), mUtf8Sub, sizeof(mUtf8Sub));
+            const size_t msgLen = NotifApps::SanitizeUtf8(mNotification->getMsg().c_str(), mUtf8Msg, sizeof(mUtf8Msg));
+            const auto *sub = reinterpret_cast<const uint8_t *>(mUtf8Sub);
+            const auto *msg = reinterpret_cast<const uint8_t *>(mUtf8Msg);
+            if (subLen > 0 && msgLen > 0) {
+                body.setContent(sub, msg);
+            } else if (subLen > 0) {
+                body.setContent(sub, nullptr);
+            } else if (msgLen > 0) {
+                body.setContent(nullptr, msg);
             }
             break;
+        }
     }
 
     sideBarSmall.setCount(body.getNumberOfItems());
@@ -107,6 +126,18 @@ void PhoneNotificationDetailsView::setCategoryStyle(PhoneNotification::Category 
     imageEmail.setVisible(false);
     imageMessage.setVisible(false);
 
+    // Same source-app icon as the full-screen popup, in place of the
+    // category icon.
+    if (mIconId != BITMAP_INVALID && mNotification) {
+        const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(), category);
+        NotifApps::ComposeIcon(id, mIconPixels);
+        appIcon.setVisible(true);
+        appIcon.invalidate();
+        imageCallMissed.invalidate();
+        imageEmail.invalidate();
+        imageMessage.invalidate();
+        return;
+    }
 
     switch (category) {
         case PhoneNotification::Category::ACTIVE_CALL:
