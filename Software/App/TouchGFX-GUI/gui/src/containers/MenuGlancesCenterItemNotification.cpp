@@ -37,11 +37,14 @@ MenuGlancesCenterItemNotification::MenuGlancesCenterItemNotification()
     icon.setVisible(false);
     add(icon);
 
+    // Montserrat: of the watch's fonts it is the one with accents, and the
+    // one the sender's name is cleaned up for (NotifApps::SanitizeUtf8). In
+    // Poppins "Análisis" came out as "An?lisis".
     sender.setColor(grey(255));
     sender.setLinespacing(0);
     sender.setWideTextAction(touchgfx::WIDE_TEXT_WORDWRAP_ELLIPSIS);
     sender.setWildcard(senderBuffer);
-    sender.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_18_L));
+    sender.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
     sender.setVisible(false);
     add(sender);
 
@@ -76,7 +79,7 @@ void MenuGlancesCenterItemNotification::setLatest(uint32_t count, const std::sha
     if (count == 0 || !latest) {
         touchgfx::Unicode::strncpy(senderBuffer, "None", SENDER_SIZE);
         sender.setColor(grey(170));
-        sender.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_18));
+        sender.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
         sender.setPosition(kRowX, kRowY, kRowW, kRowH);
         invalidate();
         return;
@@ -87,7 +90,7 @@ void MenuGlancesCenterItemNotification::setLatest(uint32_t count, const std::sha
     touchgfx::Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(utf8), senderBuffer, SENDER_SIZE);
     senderBuffer[SENDER_SIZE - 1] = 0;
     sender.setColor(grey(255));
-    sender.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_18_L));
+    sender.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
 
     // The icon's bitmap is made on first use: the wheel keeps two of these
     // containers and often shows neither.
@@ -114,7 +117,7 @@ void MenuGlancesCenterItemNotification::setLatest(uint32_t count, const std::sha
     // gives way before the other two.
     const int16_t iconW = hasIcon ? static_cast<int16_t>(NotifApps::kIconSmallWH + kGap) : 0;
     const int16_t tailW = moreW > 0 ? static_cast<int16_t>(moreW + kGap) : 0;
-    int16_t nameW = static_cast<int16_t>(widthOf(T_TMP_SEMIBOLD_18_L, senderBuffer) + 2);
+    int16_t nameW = static_cast<int16_t>(widthOf(T_TMP_MONTSERRAT_SEMIBOLD_18_L, senderBuffer) + 2);
     if (nameW > kRowW - iconW - tailW) {
         nameW = static_cast<int16_t>(kRowW - iconW - tailW);
     }
