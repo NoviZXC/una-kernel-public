@@ -5,7 +5,11 @@
  ******************************************************************************
  */
 
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 #include <cstring>
 
@@ -185,9 +189,10 @@ const AppInfo *Find(std::string_view appId)
         if (equalsNoCase(id, appId)) {
             return &app;
         }
-        // The phone cuts the identifier at kMaxAppIdLen bytes.
-        if (appId.size() == kMaxAppIdLen && id.size() > kMaxAppIdLen &&
-                equalsNoCase(id.substr(0, kMaxAppIdLen), appId)) {
+        // The phone cuts the identifier at kMaxAppIdLen bytes (or one
+        // less, where it keeps room for a terminator).
+        if (appId.size() + 1 >= kMaxAppIdLen && id.size() > appId.size() &&
+                equalsNoCase(id.substr(0, appId.size()), appId)) {
             return &app;
         }
     }
@@ -367,11 +372,30 @@ bool isDrawable(uint32_t cp)
     if (cp == '\n' || (cp >= 0x20 && cp <= 0x7E)) {
         return true;
     }
-    if ((cp >= 0xA1 && cp <= 0x17F && cp != 0xAD) ||
-            (cp >= 0x400 && cp <= 0x45F) || cp == 0x490 || cp == 0x491) {
-        return true;
+    if (cp >= 0xA1 && cp <= 0x17F) {
+        // Latin-1 and Latin Extended-A, less the few the font leaves out.
+        switch (cp) {
+            case 0xAD: case 0xD7: case 0xF7: case 0x132: case 0x133:
+            case 0x138: case 0x13F: case 0x140: case 0x149: case 0x14E:
+            case 0x14F: case 0x16C: case 0x16D: case 0x17F:
+                return false;
+            default:
+                return true;
+        }
+    }
+    if (cp >= 0x400 && cp <= 0x45F) {
+        // Cyrillic: Russian, Ukrainian and the Serbian letters in the font.
+        switch (cp) {
+            case 0x400: case 0x402: case 0x403: case 0x405: case 0x408:
+            case 0x40D: case 0x40E: case 0x450: case 0x452: case 0x453:
+            case 0x455: case 0x458: case 0x45D: case 0x45E:
+                return false;
+            default:
+                return true;
+        }
     }
     switch (cp) {
+        case 0x490: case 0x491:
         case 0x2013: case 0x2014: case 0x2018: case 0x2019: case 0x201A:
         case 0x201C: case 0x201D: case 0x201E: case 0x2022: case 0x2026:
         case 0x2030: case 0x2032: case 0x2033: case 0x2039: case 0x203A:
@@ -394,10 +418,23 @@ uint32_t plainEquivalent(uint32_t cp)
     switch (cp) {
         case 0x00A0: case 0x2002: case 0x2003: case 0x2009: case 0x202F:
             return ' ';     // non-breaking and thin spaces
-        case 0x2010: case 0x2011: case 0x2012: case 0x2212:
+        case 0x2010: case 0x2011: case 0x2012: case 0x2212: case 0x2015:
             return '-';
         case 0x02BC:
             return '\'';
+        case 0x00D7:
+            return 'x';     // multiplication sign: "3 x 2", "1920x1080"
+        case 0x00F7: case 0x2044: case 0x2215:
+            return '/';
+        case 0x016C: return 'U';
+        case 0x016D: return 'u';
+        case 0x014E: return 'O';
+        case 0x014F: return 'o';
+        case 0x013F: return 'L';
+        case 0x0140: return 'l';
+        case 0x0149: return 'n';
+        case 0x0138: return 'k';
+        case 0x017F: return 's';
         case 0x0009:
             return ' ';
         case 0x2028: case 0x2029:
@@ -424,6 +461,8 @@ const char *EmojiText(uint32_t cp)
 const char *MediaPlaceholder(const char *raw)
 {
     const auto *p = reinterpret_cast<const uint8_t *>(raw ? raw : "");
+    bool letters = false;   // writing the font has no glyphs for
+    bool symbols = false;   // emoji and other pictures with no emoticon
     while (*p != 0) {
         uint32_t cp = 0;
         size_t n = 0;
@@ -433,10 +472,32 @@ const char *MediaPlaceholder(const char *raw)
                     return m.text;
                 }
             }
+            const uint32_t eq = plainEquivalent(cp);
+            if (cp > 0x20 && eq != 0 && isUndrawable(eq)) {
+                // Scripts (Greek to Hangul, CJK, Arabic presentation forms)
+                // as opposed to punctuation, symbols, emoji and marks.
+                const bool script = (cp >= 0x0180 && cp <= 0x1FFF) ||
+                        (cp >= 0x2C00 && cp <= 0x2DFF) ||
+                        (cp >= 0x2E80 && cp <= 0xD7FF) ||
+                        (cp >= 0xF900 && cp <= 0xFDFF) ||
+                        (cp >= 0xFE70 && cp <= 0xFEFC) ||
+                        (cp >= 0xFF00 && cp <= 0xFFEF) ||
+                        (cp >= 0x10000 && cp <= 0x1AFFF) ||
+                        (cp >= 0x20000 && cp <= 0x3FFFF);
+                const bool mark = cp == 0xFE0F || cp == 0x200D || cp == 0x200B ||
+                        cp == 0x200E || cp == 0x200F || (cp >= 0x202A && cp <= 0x202E) ||
+                        (cp >= 0x2060 && cp <= 0x206F) || cp == 0xFEFF || cp == 0xAD ||
+                        (cp >= 0x7F && cp <= 0xA0);
+                letters = letters || script;
+                symbols = symbols || (!script && !mark);
+            }
         }
         p += n;
     }
-    return "Attachment";
+    if (letters) {
+        return "Unsupported characters";
+    }
+    return symbols ? "Emoji" : "";
 }
 
 size_t SanitizeUtf8(const char *in, char *out, size_t outLen)
@@ -512,17 +573,29 @@ size_t SanitizeUtf8(const char *in, char *out, size_t outLen)
                 }
             }
             needSpace = false;
-            if (!(space && lastSpace)) {
-                if (!put(src, srcLen)) {
-                    break;  // keep whole characters only
+            if (newline) {
+                // One line break at most, none at the start, and no spaces
+                // left before it: blank lines cost a small screen too much.
+                while (o > 0 && out[o - 1] == ' ') {
+                    o--;
                 }
+                if (o > 0 && out[o - 1] != '\n' && !put("\n", 1)) {
+                    break;
+                }
+                lastSpace = true;   // trims the spaces that start the line
+            } else {
+                if (!(space && lastSpace)) {
+                    if (!put(src, srcLen)) {
+                        break;  // keep whole characters only
+                    }
+                }
+                lastSpace = space;
             }
-            lastSpace = space;
         }
         p += n;
     }
 
-    while (o > 0 && out[o - 1] == ' ') {
+    while (o > 0 && (out[o - 1] == ' ' || out[o - 1] == '\n')) {
         o--;
     }
     out[o] = 0;

@@ -1,6 +1,10 @@
 #include <gui/settingsnotifstyle_screen/SettingsNotifStyleView.hpp>
 #include <gui/settingsnotifstyle_screen/SettingsNotifStylePresenter.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 SettingsNotifStylePresenter::SettingsNotifStylePresenter(SettingsNotifStyleView& v)
     : view(v)

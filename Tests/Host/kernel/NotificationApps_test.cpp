@@ -5,6 +5,10 @@
 
 #include <cmath>
 #include <cstring>
+#include <fstream>
+#include <random>
+#include <set>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -177,8 +181,36 @@ TEST(NotificationApps, MediaPlaceholderNamesTheAttachment)
     EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x93\xB7"), "Photo");
     EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x8E\xA4 0:12"), "Voice message");
     EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x8E\xA5"), "Video");
-    EXPECT_STREQ(NotifApps::MediaPlaceholder(""), "Attachment");
-    EXPECT_STREQ(NotifApps::MediaPlaceholder(nullptr), "Attachment");
+    // Nothing to name: an empty message stays empty.
+    EXPECT_STREQ(NotifApps::MediaPlaceholder(""), "");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder(nullptr), "");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("  \n \t"), "");
+    // iOS direction marks alone are not content either.
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xE2\x81\xA8\xE2\x81\xA9\xE2\x80\x8E"), "");
+}
+
+TEST(NotificationApps, MediaPlaceholderSaysWhyTheTextIsMissing)
+{
+    // Arabic, Hebrew, Chinese, Japanese, Korean, Greek, Thai: scripts the
+    // font has no glyphs for.
+    const char *scripts[] = {
+        "\xD9\x85\xD8\xB1\xD8\xAD\xD8\xA8\xD8\xA7",
+        "\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D",
+        "\xE4\xBD\xA0\xE5\xA5\xBD",
+        "\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF",
+        "\xEC\x95\x88\xEB\x85\x95",
+        "\xCE\xB1\xCE\xB2\xCE\xB3",
+        "\xE0\xB8\xAA\xE0\xB8\xA7\xE0\xB8\xB1\xE0\xB8\xAA",
+    };
+    for (const char *s : scripts) {
+        EXPECT_EQ(Sanitize(s), "") << s;
+        EXPECT_STREQ(NotifApps::MediaPlaceholder(s), "Unsupported characters") << s;
+    }
+    // Pictures with no emoticon equivalent (unicorn, flag).
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\xA6\x84"), "Emoji");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x87\xB5\xF0\x9F\x87\xAA"), "Emoji");
+    // A media emoji wins over both.
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x93\xB7 \xE5\x86\x99\xE7\x9C\x9F"), "Photo");
 }
 
 namespace {
@@ -425,4 +457,261 @@ TEST(NotificationApps, KindsAndOldSwitchesStayInStep)
     NotifApps::SyncSwitches(s);
     EXPECT_FALSE(s.vibro.msgCalls);
     EXPECT_TRUE(s.sound.msgCalls);
+}
+
+// ---------------------------------------------------------------------------
+// Robustness of the text path: whatever a phone sends, the text handed to
+// the screen is valid UTF-8, fits the buffer and only has glyphs the font
+// can draw.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+void AppendUtf8(std::string &out, uint32_t cp)
+{
+    if (cp < 0x80) {
+        out += static_cast<char>(cp);
+    } else if (cp < 0x800) {
+        out += static_cast<char>(0xC0 | (cp >> 6));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    } else if (cp < 0x10000) {
+        out += static_cast<char>(0xE0 | (cp >> 12));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (cp >> 18));
+        out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (cp & 0x3F));
+    }
+}
+
+// Strict decoder for the checks: false on anything malformed.
+bool DecodeAll(const std::string &s, std::vector<uint32_t> &cps)
+{
+    for (size_t i = 0; i < s.size();) {
+        const uint8_t b = static_cast<uint8_t>(s[i]);
+        size_t n = 0;
+        uint32_t cp = 0;
+        if (b < 0x80) { n = 1; cp = b; }
+        else if ((b & 0xE0) == 0xC0) { n = 2; cp = b & 0x1F; }
+        else if ((b & 0xF0) == 0xE0) { n = 3; cp = b & 0x0F; }
+        else if ((b & 0xF8) == 0xF0) { n = 4; cp = b & 0x07; }
+        else { return false; }
+        if (i + n > s.size()) {
+            return false;
+        }
+        for (size_t k = 1; k < n; ++k) {
+            const uint8_t c = static_cast<uint8_t>(s[i + k]);
+            if ((c & 0xC0) != 0x80) {
+                return false;
+            }
+            cp = (cp << 6) | (c & 0x3F);
+        }
+        cps.push_back(cp);
+        i += n;
+    }
+    return true;
+}
+
+// The characters Montserrat 18 is generated with: WildcardCharacters of the
+// Montserrat_SemiBold_18 typography in the TouchGFX text database.
+std::set<uint32_t> FontCharacters()
+{
+    std::string path = __FILE__;
+    const size_t cut = path.rfind("Tests/Host/");
+    if (cut == std::string::npos) {
+        return {};
+    }
+    path = path.substr(0, cut) + "Software/App/TouchGFX-GUI/assets/texts/texts.xml";
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    const std::string xml = ss.str();
+
+    size_t at = xml.find("<Typography Id=\"Montserrat_SemiBold_18\"");
+    if (at == std::string::npos) {
+        return {};
+    }
+    const std::string key = "WildcardCharacters=\"";
+    at = xml.find(key, at);
+    if (at == std::string::npos) {
+        return {};
+    }
+    at += key.size();
+    std::string raw = xml.substr(at, xml.find('"', at) - at);
+
+    // XML entities, then the Designer's backslash escapes.
+    const std::pair<const char *, const char *> entities[] = {
+        {"&quot;", "\""}, {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&apos;", "'"},
+    };
+    for (const auto &e : entities) {
+        for (size_t p = raw.find(e.first); p != std::string::npos; p = raw.find(e.first, p + 1)) {
+            raw.replace(p, std::strlen(e.first), e.second);
+        }
+    }
+    std::string chars;
+    for (size_t i = 0; i < raw.size(); ++i) {
+        if (raw[i] == '\\' && i + 1 < raw.size()) {
+            ++i;
+        }
+        chars += raw[i];
+    }
+
+    std::vector<uint32_t> cps;
+    if (!DecodeAll(chars, cps)) {
+        return {};
+    }
+    return std::set<uint32_t>(cps.begin(), cps.end());
+}
+
+} // namespace
+
+TEST(NotificationApps, SanitizeOnlyLetsThroughWhatTheFontHas)
+{
+    const std::set<uint32_t> font = FontCharacters();
+    ASSERT_GT(font.size(), 300u) << "could not read the font's characters from texts.xml";
+
+    // Every code point of the Basic Multilingual Plane and the emoji planes,
+    // alone between two letters: what comes out must be drawable.
+    size_t kept = 0;
+    for (uint32_t cp = 1; cp < 0x20000; ++cp) {
+        if (cp >= 0xD800 && cp <= 0xDFFF) {
+            continue;   // surrogates are not characters
+        }
+        std::string in = "a";
+        AppendUtf8(in, cp);
+        in += "b";
+        const std::string out = Sanitize(in.c_str());
+        std::vector<uint32_t> cps;
+        ASSERT_TRUE(DecodeAll(out, cps)) << std::hex << cp;
+        for (const uint32_t o : cps) {
+            ASSERT_TRUE(o == '\n' || font.count(o) == 1)
+                    << "U+" << std::hex << cp << " gives U+" << o << ", not in the font";
+        }
+        kept += (cps.size() == 3 && cps[1] == cp) ? 1 : 0;
+    }
+    // And nothing the font has is thrown away (the ellipsis glyph included).
+    for (const uint32_t cp : font) {
+        std::string in = "a";
+        AppendUtf8(in, cp);
+        in += "b";
+        std::vector<uint32_t> cps;
+        ASSERT_TRUE(DecodeAll(Sanitize(in.c_str()), cps));
+        if (cp != ' ') {
+            ASSERT_EQ(cps.size(), 3u) << "U+" << std::hex << cp << " is in the font but dropped";
+            EXPECT_EQ(cps[1], cp);
+        }
+    }
+    EXPECT_GE(kept + 1, font.size());
+}
+
+TEST(NotificationApps, SanitizeGivesPlainFormsOfWhatTheFontLacks)
+{
+    EXPECT_EQ(Sanitize("3\xC3\x97" "4"), "3x4");                // multiplication sign
+    EXPECT_EQ(Sanitize("10\xC3\xB7" "2"), "10/2");              // division sign
+    EXPECT_EQ(Sanitize("a\xE2\x80\x95" "b"), "a-b");            // horizontal bar
+}
+
+TEST(NotificationApps, SanitizeLeavesNoBlankLines)
+{
+    EXPECT_EQ(Sanitize("uno\n\n\ndos\n \n\ntres"), "uno\ndos\ntres");
+    EXPECT_EQ(Sanitize("\n\n  hola  \n\n"), "hola");
+    EXPECT_EQ(Sanitize("a  \r\n  b"), "a\nb");
+    EXPECT_EQ(Sanitize(" \n "), "");
+    // A line of emoji with no emoticon leaves no hole either.
+    EXPECT_EQ(Sanitize("uno\n\xF0\x9F\xA6\x84\ndos"), "uno\ndos");
+}
+
+TEST(NotificationApps, SanitizeNeverOverrunsOrSplitsACharacter)
+{
+    // The longest message a phone sends (2040 bytes), every two-, three- and
+    // four-byte character, into buffers of every small size.
+    const char *units[] = {"\xC3\xB1", "\xE2\x82\xAC", "\xF0\x9F\x98\x82", "a\xC3\xA1 "};
+    for (const char *u : units) {
+        std::string in;
+        while (in.size() + std::strlen(u) <= 2040) {
+            in += u;
+        }
+        for (size_t outLen = 1; outLen <= 40; ++outLen) {
+            std::string buf(outLen + 8, '\xAA');
+            const size_t n = NotifApps::SanitizeUtf8(in.c_str(), buf.data(), outLen);
+            ASSERT_LT(n, outLen);
+            ASSERT_EQ(buf[n], '\0');
+            for (size_t k = outLen; k < buf.size(); ++k) {
+                ASSERT_EQ(buf[k], '\xAA') << "wrote past the buffer, size " << outLen;
+            }
+            std::vector<uint32_t> cps;
+            ASSERT_TRUE(DecodeAll(std::string(buf.c_str()), cps)) << "size " << outLen;
+        }
+    }
+    EXPECT_EQ(NotifApps::SanitizeUtf8("abc", nullptr, 10), 0u);
+    char one[1] = {'x'};
+    EXPECT_EQ(NotifApps::SanitizeUtf8("abc", one, 0), 0u);
+    EXPECT_EQ(one[0], 'x');
+}
+
+TEST(NotificationApps, SanitizeSurvivesRandomBytes)
+{
+    // 20,000 strings of random bytes, biased towards UTF-8 lead and
+    // continuation bytes so broken sequences of every shape turn up.
+    const std::set<uint32_t> font = FontCharacters();
+    ASSERT_GT(font.size(), 300u);
+    std::mt19937 rng(0x0A11CE);
+    for (int round = 0; round < 20000; ++round) {
+        std::string in;
+        const size_t len = rng() % 120;
+        for (size_t i = 0; i < len; ++i) {
+            uint8_t b = static_cast<uint8_t>(rng());
+            switch (rng() % 6) {
+                case 0: b = static_cast<uint8_t>(0x80 | (b & 0x3F)); break;    // continuation
+                case 1: b = static_cast<uint8_t>(0xC0 | (b & 0x3F)); break;    // lead
+                case 2: b = static_cast<uint8_t>(0x20 + (b % 0x5F)); break;    // ASCII
+                case 3: b = (b & 1) ? ' ' : '\n'; break;
+                default: break;
+            }
+            if (b == 0) {
+                b = 1;
+            }
+            in += static_cast<char>(b);
+        }
+        const size_t outLen = 1 + rng() % 200;
+        std::string buf(outLen + 4, '\xAA');
+        const size_t n = NotifApps::SanitizeUtf8(in.c_str(), buf.data(), outLen);
+        ASSERT_LT(n, outLen);
+        ASSERT_EQ(buf[n], '\0');
+        ASSERT_EQ(buf[outLen], '\xAA');
+        const std::string out(buf.c_str());
+        std::vector<uint32_t> cps;
+        ASSERT_TRUE(DecodeAll(out, cps)) << "round " << round;
+        for (const uint32_t o : cps) {
+            ASSERT_TRUE(o == '\n' || font.count(o) == 1) << "round " << round << " U+" << std::hex << o;
+        }
+        ASSERT_EQ(out.find("  "), std::string::npos) << "round " << round;
+        ASSERT_EQ(out.find("\n\n"), std::string::npos) << "round " << round;
+        if (!out.empty()) {
+            ASSERT_NE(out.front(), ' ');
+            ASSERT_NE(out.front(), '\n');
+            ASSERT_NE(out.back(), ' ');
+            ASSERT_NE(out.back(), '\n');
+        }
+        // The placeholder never crashes on the same input and is one of
+        // the fixed texts.
+        ASSERT_NE(NotifApps::MediaPlaceholder(in.c_str()), nullptr);
+    }
+}
+
+TEST(NotificationApps, AppIdsCutByThePhoneStillResolve)
+{
+    // The kernel asks for 32 bytes of app identifier. Identifiers longer
+    // than that arrive cut, at 32 or (with room for a terminator) 31.
+    const char *full = "com.google.android.apps.messaging";    // 33 characters
+    ASSERT_GT(std::strlen(full), NotifApps::kMaxAppIdLen);
+    const NotifApps::AppInfo *whole = Find(full);
+    ASSERT_NE(whole, nullptr);
+    EXPECT_EQ(Find(std::string(full).substr(0, 32)), whole);
+    EXPECT_EQ(Find(std::string(full).substr(0, 31)), whole);
+    // A shorter prefix is not a cut identifier: no guessing.
+    EXPECT_EQ(Find(std::string(full).substr(0, 30)), nullptr);
+    EXPECT_EQ(Find("com.google.android"), nullptr);
 }

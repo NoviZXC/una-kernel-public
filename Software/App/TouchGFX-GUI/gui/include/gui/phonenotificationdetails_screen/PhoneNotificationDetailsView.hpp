@@ -4,7 +4,11 @@
 #include <gui_generated/phonenotificationdetails_screen/PhoneNotificationDetailsViewBase.hpp>
 #include <gui/phonenotificationdetails_screen/PhoneNotificationDetailsPresenter.hpp>
 #include <touchgfx/widgets/Image.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 class PhoneNotificationDetailsView : public PhoneNotificationDetailsViewBase
 {

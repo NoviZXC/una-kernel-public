@@ -1,31 +1,31 @@
 #include <gui/phonenotification_screen/PhoneNotificationView.hpp>
 #include <touchgfx/Color.hpp>
+#include <touchgfx/canvas_widget_renderer/CanvasWidgetRenderer.hpp>
 #include <cstdio>
 #include <cstring>
 
 namespace {
-// Full-screen message layout on the 240x240 round display. The text column
-// (x 35..205) stays clear of the button hints on both edges, and five body
-// lines still fit inside the circle at the bottom.
+// Full-screen message layout on the 240x240 round display, built from the
+// parts the menus use: the Title container on top, the side bar between
+// the left buttons, the teal bar under the selection.
+// The text column (x 35..205) stays clear of the button hints on both
+// edges and fits inside the circle from y 36 to y 204.
 constexpr int16_t kTextX = 35;
 constexpr int16_t kTextW = 170;
-// Same order as the official details screen: icon on top, sender, then the
-// text; the app and time sit under the sender, quieter.
-constexpr int16_t kIconX = 102;
-constexpr int16_t kIconY = 8;
-constexpr int16_t kTitleY = 46;
-constexpr int16_t kAppLineY = 70;
-constexpr int16_t kRuleY = 97;      // short accent-coloured rule under the app line
-constexpr int16_t kBodyY = 102;
-constexpr int16_t kBodyLines = 4;
+constexpr int16_t kHeadX = 50;      // Title, where every menu has it
+constexpr int16_t kSideBarY = 81;   // SideBarSmall, as on the details screen
+// Under the title: the app's icon and the sender on one line...
+constexpr int16_t kSenderY = 42;
+constexpr int16_t kSenderTextX = kTextX + 30;
+// ...then six lines of text.
+constexpr int16_t kBodyY = 66;
 constexpr int16_t kLineSpacing = -2;
 constexpr int16_t kLineH = 24 + kLineSpacing;  // Montserrat 18: 24 px font height
-constexpr int16_t kBodyH = kBodyLines * kLineH + 2;
-// A press scrolls three lines: the last line seen stays on screen.
-constexpr int16_t kScrollStep = (kBodyLines - 1) * kLineH;
-// Scroll bar right of the text column, inside the circle at that height.
-constexpr int16_t kScrollBarX = kTextX + kTextW + 4;
-constexpr int16_t kScrollThumbMinH = 10;
+constexpr int16_t kBodyLines = 6;
+// Private view: the icon in the middle and the hint under it.
+constexpr int16_t kIconX = 102;
+constexpr int16_t kHiddenIconY = 56;
+constexpr int16_t kHiddenHintY = 104;
 
 // Calls: the call picture (or the app's icon for app calls) on top, the
 // caller large, then what kind of call and, once answered, how long.
@@ -36,26 +36,36 @@ constexpr int16_t kCallerY = 80;
 constexpr int16_t kCallStatusY = 116;
 constexpr int16_t kCallTimerY = 138;
 
-// List layout. Rows sit around the selection, which stays in the middle of
-// the dial; each row is inset to follow the circle.
-constexpr int16_t kHeaderY = 10;
-constexpr int16_t kRowH = 30;
-constexpr int16_t kSelY = 98;       // selected row: sender + two lines
-constexpr int16_t kSelH = 78;
+// List layout: the selected notification on the teal bar across the middle
+// (sender, then two lines of its text), one row above and two below.
+constexpr int16_t kRowH = 24;
+constexpr int16_t kSelY = 84;
+constexpr int16_t kSelH = 72;
 struct RowGeom { int16_t y; int16_t iconX; int16_t textX; int16_t textW; };
-// Slots 0,1 above the selection, 3,4 below; slot 2 is the selected row
-// (its icon sits before the sender, the snippet spans the text column).
-constexpr RowGeom kRows[5] = {
-    {kSelY - 2 * kRowH - 2,     40, 70, 130},
-    {kSelY - kRowH - 1,         30, 60, 150},
-    {kSelY + 4,                 kTextX, kTextX + 30, kTextW - 30},
-    {kSelY + kSelH + 2,         34, 64, 146},
-    {kSelY + kSelH + kRowH + 2, 60, 90, 92},
+// The last row is inset to follow the circle.
+constexpr RowGeom kRows[4] = {
+    {kSelY - kRowH - 8, kTextX, kSenderTextX, kTextW - 30},
+    {kSelY + 2,         kTextX, kSenderTextX, kTextW - 30},
+    {kSelY + kSelH + 4, kTextX, kSenderTextX, kTextW - 30},
+    {kSelY + kSelH + 4 + kRowH + 2, 48, 78, 114},
 };
 
 // Shown under the app name while the content is private. Montserrat 18 has
 // the glyphs; there is no TouchGFX text for it yet.
 constexpr const char *kPrivateHint = "Turn your wrist or press to read";
+
+// "Instagram" as the sender of an Instagram notification says nothing new.
+bool sameName(const char *a, const char *b)
+{
+    for (; *a != 0 && *b != 0; ++a, ++b) {
+        const char x = (*a >= 'A' && *a <= 'Z') ? static_cast<char>(*a - 'A' + 'a') : *a;
+        const char y = (*b >= 'A' && *b <= 'Z') ? static_cast<char>(*b - 'A' + 'a') : *b;
+        if (x != y) {
+            return false;
+        }
+    }
+    return *a == 0 && *b == 0;
+}
 
 bool isAscii(const char *s)
 {
@@ -67,15 +77,16 @@ bool isAscii(const char *s)
     return true;
 }
 
-touchgfx::colortype accentColor(const NotifApps::Color2 &c)
-{
-    return touchgfx::Color::getColorFromRGB(c.r * 85, c.g * 85, c.b * 85);
-}
 } // namespace
 
 PhoneNotificationView::PhoneNotificationView()
 {
+    touchgfx::CanvasWidgetRenderer::setupBuffer(canvasBuffer, CANVAS_BUFFER_SIZE);
+}
 
+PhoneNotificationView::~PhoneNotificationView()
+{
+    touchgfx::CanvasWidgetRenderer::resetBuffer();
 }
 
 void PhoneNotificationView::setupScreen()
@@ -92,62 +103,39 @@ void PhoneNotificationView::setupScreen()
     bodyClip.add(body);
     insert(&buttons, bodyClip);
 
-    scrollTrack.setPosition(kScrollBarX, kBodyY, 2, kBodyH);
-    scrollTrack.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
-    scrollTrack.setVisible(false);
-    add(scrollTrack);
-    scrollThumb.setPosition(kScrollBarX, kBodyY, 2, kBodyH);
-    scrollThumb.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
-    scrollThumb.setVisible(false);
-    add(scrollThumb);
+    // The teal bar goes under everything else of the list.
+    selBar.setPosition(16, kSelY, 208, kSelH);
+    selBar.setColor(touchgfx::Color::getColorFromRGB(0, 85, 85));
+    selBar.setVisible(false);
+    add(selBar);
+
+    headTitle.initialize();
+    headTitle.setXY(kHeadX, 0);
+    headTitle.setVisible(false);
+    add(headTitle);
 
     mIconId = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconWH,
             NotifApps::kIconWH, mIconPixels, Bitmap::ABGR2222);
-    appIcon.setXY(kIconX, kIconY);
+    appIcon.setXY(kIconX, kHiddenIconY);
     if (mIconId != BITMAP_INVALID) {
         appIcon.setBitmap(Bitmap(mIconId));
     }
     appIcon.setVisible(false);
     add(appIcon);
 
-    appLine.setPosition(kTextX, kAppLineY, kTextW, 24);
-    appLine.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
-    appLine.setLinespacing(0);
-    appLine.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
-    appLine.setWildcard(appLineBuffer);
-    appLine.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
-    appLine.setVisible(false);
-    add(appLine);
-
-    accentRule.setPosition(108, kRuleY, 24, 2);
-    accentRule.setVisible(false);
-    add(accentRule);
-
-    // List mode
-    listHeader.setPosition(40, kHeaderY, 160, 24);
-    listHeader.setColor(touchgfx::Color::getColorFromRGB(170, 170, 170));
-    listHeader.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
-    listHeader.setWildcard(listHeaderBuffer);
-    listHeader.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
-    listHeader.setVisible(false);
-    add(listHeader);
-
-    selRuleTop.setPosition(30, kSelY - 1, 180, 1);
-    selRuleTop.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
-    selRuleTop.setVisible(false);
-    add(selRuleTop);
-    selRuleBottom.setPosition(30, kSelY + kSelH, 180, 1);
-    selRuleBottom.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
-    selRuleBottom.setVisible(false);
-    add(selRuleBottom);
-    selBar.setPosition(26, kSelY + 6, 3, kSelH - 12);
-    selBar.setVisible(false);
-    add(selBar);
+    mSenderIconId = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconSmallWH,
+            NotifApps::kIconSmallWH, mSenderPixels, Bitmap::ABGR2222);
+    senderIcon.setXY(kTextX, kSenderY + 1);
+    if (mSenderIconId != BITMAP_INVALID) {
+        senderIcon.setBitmap(Bitmap(mSenderIconId));
+    }
+    senderIcon.setVisible(false);
+    add(senderIcon);
 
     for (uint8_t i = 0; i < kSlots; ++i) {
         mRowIconId[i] = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconSmallWH,
                 NotifApps::kIconSmallWH, mRowPixels[i], Bitmap::ABGR2222);
-        rowIcon[i].setXY(kRows[i].iconX, kRows[i].y + 3);
+        rowIcon[i].setXY(kRows[i].iconX, kRows[i].y + 1);
         if (mRowIconId[i] != BITMAP_INVALID) {
             rowIcon[i].setBitmap(Bitmap(mRowIconId[i]));
         }
@@ -155,17 +143,17 @@ void PhoneNotificationView::setupScreen()
         add(rowIcon[i]);
     }
     for (uint8_t i = 0; i < kSlots; ++i) {
-        rowText[i].setPosition(kRows[i].textX, kRows[i].y + 3, kRows[i].textW, 24);
+        rowText[i].setPosition(kRows[i].textX, kRows[i].y, kRows[i].textW, 24);
         rowText[i].setColor(i == kCenterSlot ?
                 touchgfx::Color::getColorFromRGB(255, 255, 255) :
-                touchgfx::Color::getColorFromRGB(170, 170, 170));
+                touchgfx::Color::getColorFromRGB(192, 192, 192));
         rowText[i].setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
         rowText[i].setWildcard(rowBuffer[i]);
         rowText[i].setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
         rowText[i].setVisible(false);
         add(rowText[i]);
     }
-    rowSnippet.setPosition(kTextX, kSelY + 30, kTextW, 2 * kLineH + 2);
+    rowSnippet.setPosition(kTextX, kSelY + 2 + kRowH, kTextW, 2 * kLineH + 2);
     rowSnippet.setLinespacing(kLineSpacing);
     rowSnippet.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
     rowSnippet.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
@@ -173,6 +161,12 @@ void PhoneNotificationView::setupScreen()
     rowSnippet.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
     rowSnippet.setVisible(false);
     add(rowSnippet);
+
+    // On top: it overlaps the left end of the teal bar.
+    sideBar.initialize();
+    sideBar.setXY(0, kSideBarY);
+    sideBar.setVisible(false);
+    add(sideBar);
 }
 
 void PhoneNotificationView::tearDownScreen()
@@ -180,6 +174,10 @@ void PhoneNotificationView::tearDownScreen()
     if (mIconId != BITMAP_INVALID) {
         Bitmap::dynamicBitmapDelete(mIconId);
         mIconId = BITMAP_INVALID;
+    }
+    if (mSenderIconId != BITMAP_INVALID) {
+        Bitmap::dynamicBitmapDelete(mSenderIconId);
+        mSenderIconId = BITMAP_INVALID;
     }
     for (auto &id : mRowIconId) {
         if (id != BITMAP_INVALID) {
@@ -190,6 +188,19 @@ void PhoneNotificationView::tearDownScreen()
     PhoneNotificationViewBase::tearDownScreen();
 }
 
+void PhoneNotificationView::setHead(const char *ascii)
+{
+    uint16_t i = 0;
+    for (; ascii != nullptr && ascii[i] != 0 && i < HEAD_SIZE - 1; ++i) {
+        const char c = ascii[i];
+        headBuffer[i] = static_cast<Unicode::UnicodeChar>(
+                (c >= 'a' && c <= 'z') ? c - 'a' + 'A' : c);
+    }
+    headBuffer[i] = 0;
+    headTitle.set(headBuffer);
+    headTitle.invalidate();
+}
+
 void PhoneNotificationView::fillSourceApp()
 {
     const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(),
@@ -197,20 +208,12 @@ void PhoneNotificationView::fillSourceApp()
 
     NotifApps::ComposeIcon(id, mIconPixels);
     appIcon.invalidate();
-    accentRule.setColor(accentColor(id.accent));
-    accentRule.invalidate();
+    NotifApps::ComposeIcon(id, mSenderPixels, NotifApps::kIconSmallWH);
+    senderIcon.invalidate();
 
-    const std::tm ts = mNotification->getTimestamp();
-    if (id.name != nullptr) {
-        std::snprintf(mUtf8, sizeof(mUtf8), "%s \xC2\xB7 %02u:%02u", id.name,
-                (unsigned)ts.tm_hour, (unsigned)ts.tm_min);
-    } else {
-        std::snprintf(mUtf8, sizeof(mUtf8), "%02u:%02u",
-                (unsigned)ts.tm_hour, (unsigned)ts.tm_min);
-    }
-    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), appLineBuffer, APPLINE_SIZE);
-    appLineBuffer[APPLINE_SIZE - 1] = 0;
-    appLine.invalidate();
+    // The app where the menus have their title; what kind of notification
+    // it is when the app is not one the watch knows.
+    setHead(privateName(id, mNotification->getCategory()));
 }
 
 bool PhoneNotificationView::isCallCategory(PhoneNotification::Category c)
@@ -310,13 +313,32 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
 
     setCategoryStyle(mNotification->getCategory());
 
-    NotifApps::SanitizeUtf8(mNotification->getTitle().c_str(), mUtf8, sizeof(mUtf8));
+    const size_t senderLen = NotifApps::SanitizeUtf8(mNotification->getTitle().c_str(),
+            mUtf8, sizeof(mUtf8));
     Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), titleBuffer, TITLE_SIZE);
     titleBuffer[TITLE_SIZE - 1] = 0; // ensure string termination
     title.invalidate();
 
     fillSourceApp();
 
+    if (!isCallCategory(mNotification->getCategory())) {
+        // No sender, one in a script the font lacks, or just the app's
+        // name again (the title already has it): the time it arrived
+        // takes the sender's place next to the icon.
+        const char *app = privateName(NotifApps::Resolve(mNotification->getAppId(),
+                mNotification->getCategory()), mNotification->getCategory());
+        if (senderLen == 0 || sameName(mUtf8, app)) {
+            const std::tm ts = mNotification->getTimestamp();
+            Unicode::snprintf(titleBuffer, TITLE_SIZE, "%02u:%02u",
+                    (unsigned)ts.tm_hour, (unsigned)ts.tm_min);
+        }
+        const bool icon = mSenderIconId != BITMAP_INVALID;
+        senderIcon.setVisible(icon);
+        title.setX(icon ? kSenderTextX : kTextX);
+        title.setWidth(kTextX + kTextW - title.getX());
+        senderIcon.invalidate();
+        title.invalidate();
+    }
 
     switch (mNotification->getCategory()) {
         case PhoneNotification::Category::ACTIVE_CALL:
@@ -344,12 +366,14 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
             const size_t msgLen = NotifApps::SanitizeUtf8(mNotification->getMsg().c_str(),
                     &mUtf8[len], sizeof(mUtf8) - len);
             if (msgLen == 0) {
-                // A photo, voice note or file with no caption: name it
-                // instead of leaving the screen empty.
+                // A photo, voice note or file with no caption, or text in a
+                // script the font lacks: say so instead of an empty screen.
                 std::snprintf(&mUtf8[len], sizeof(mUtf8) - len, "%s",
                         NotifApps::MediaPlaceholder(mNotification->getMsg().c_str()));
             }
             Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), bodyFullBuffer, BODY_FULL_SIZE);
+            bodyFullBuffer[BODY_FULL_SIZE - 1] = 0;
+            wrapLongWords();
             break;
         }
     }
@@ -369,15 +393,49 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
     }
 }
 
+void PhoneNotificationView::wrapLongWords()
+{
+    // Word wrap only breaks at spaces: a link or a long number wider than
+    // the column would be cut at the edge and its end never seen. Break
+    // such a word where the column ends.
+    const touchgfx::Font *font = touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L).getFont();
+    if (font == nullptr) {
+        return;
+    }
+    const int32_t maxW = kTextW - 6;    // kerning is not counted: leave room
+    uint16_t len = Unicode::strlen(bodyFullBuffer);
+    int32_t w = 0;
+    for (uint16_t i = 0; i < len; ++i) {
+        const Unicode::UnicodeChar c = bodyFullBuffer[i];
+        if (c == ' ' || c == '\n') {
+            w = 0;
+            continue;
+        }
+        const int32_t cw = font->getCharWidth(c);
+        if (w + cw > maxW) {
+            if (len + 2 > BODY_FULL_SIZE) {
+                break;
+            }
+            std::memmove(&bodyFullBuffer[i + 1], &bodyFullBuffer[i],
+                    (len - i + 1) * sizeof(bodyFullBuffer[0]));
+            bodyFullBuffer[i] = '\n';
+            ++len;
+            w = 0;      // the next round counts the character that moved
+            continue;
+        }
+        w += cw;
+    }
+}
+
 void PhoneNotificationView::layoutBody(bool keepScroll)
 {
     bodyClip.invalidate();
     body.setWidth(kTextW);
     body.resizeHeightToCurrentText();
-    if (body.getHeight() < kBodyH) {
-        body.setHeight(kBodyH);
+    if (body.getHeight() < mBodyH) {
+        body.setHeight(mBodyH);
     }
-    const int16_t extra = body.getHeight() - kBodyH;
+    const int16_t extra = body.getHeight() - mBodyH;
     // Whole lines, so the window never stops half way through a line.
     mBodyMaxScroll = extra > 0 ? static_cast<int16_t>(((extra + kLineH - 1) / kLineH) * kLineH) : 0;
     if (!keepScroll) {
@@ -389,22 +447,20 @@ void PhoneNotificationView::layoutBody(bool keepScroll)
     body.setY(-mScrollY);
     bodyClip.invalidate();
 
-    scrollTrack.invalidate();
-    scrollThumb.invalidate();
-    scrollTrack.setVisible(canScroll());
-    scrollThumb.setVisible(canScroll());
+    // The menus' side bar: one step per page.
+    sideBar.invalidate();
+    sideBar.setVisible(canScroll());
     if (canScroll()) {
-        const int32_t total = mBodyMaxScroll + kBodyH;
-        int16_t h = static_cast<int16_t>((int32_t)kBodyH * kBodyH / total);
-        if (h < kScrollThumbMinH) {
-            h = kScrollThumbMinH;
+        const int16_t step = mBodyH - 2 - kLineH;
+        const uint16_t pages = static_cast<uint16_t>((mBodyMaxScroll + step - 1) / step + 1);
+        uint16_t page = static_cast<uint16_t>((mScrollY + step - 1) / step);
+        if (page >= pages) {
+            page = pages - 1;
         }
-        const int16_t y = static_cast<int16_t>(kBodyY +
-                (int32_t)(kBodyH - h) * mScrollY / mBodyMaxScroll);
-        scrollThumb.setPosition(kScrollBarX, y, 2, h);
+        sideBar.setCount(pages);
+        sideBar.setActiveId(page);
     }
-    scrollTrack.invalidate();
-    scrollThumb.invalidate();
+    sideBar.invalidate();
 
     // The left buttons light up while there is more to read that way.
     buttons.setL1(mScrollY > 0 ? Buttons::WHITE : Buttons::NONE);
@@ -416,7 +472,8 @@ bool PhoneNotificationView::scrollBody(int8_t dir)
     if (!canScroll()) {
         return false;
     }
-    int16_t y = static_cast<int16_t>(mScrollY + dir * kScrollStep);
+    // A page less one line: the last line read stays on screen.
+    int16_t y = static_cast<int16_t>(mScrollY + dir * (mBodyH - 2 - kLineH));
     if (y < 0) {
         y = 0;
     }
@@ -569,25 +626,26 @@ const char *PhoneNotificationView::privateName(const NotifApps::Identity &id,
 
 void PhoneNotificationView::fillHiddenSingle()
 {
-    // Only the app: its name where the sender goes, the time on the app
-    // line, and a hint instead of the message.
-    const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(),
-            mNotification->getCategory());
-
-    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(privateName(id, mNotification->getCategory())),
-            titleBuffer, TITLE_SIZE);
-    titleBuffer[TITLE_SIZE - 1] = 0;
+    // Only the app: its name in the title (fillSourceApp), its icon in the
+    // middle and a hint instead of the sender and the message.
     title.invalidate();
-
-    const std::tm ts = mNotification->getTimestamp();
-    Unicode::snprintf(appLineBuffer, APPLINE_SIZE, "%02u:%02u",
-            (unsigned)ts.tm_hour, (unsigned)ts.tm_min);
-    appLine.invalidate();
+    title.setVisible(false);
+    senderIcon.invalidate();
+    senderIcon.setVisible(false);
+    appIcon.setXY(kIconX, kHiddenIconY);
+    appIcon.setVisible(mIconId != BITMAP_INVALID);
+    appIcon.invalidate();
 
     Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(kPrivateHint), bodyFullBuffer, BODY_FULL_SIZE);
     bodyFullBuffer[BODY_FULL_SIZE - 1] = 0;
+    bodyClip.invalidate();
+    mBodyY = kHiddenHintY;
+    mBodyH = 2 * kLineH + 2;
+    bodyClip.setPosition(kTextX, mBodyY, kTextW, mBodyH);
+    body.setPosition(0, 0, kTextW, mBodyH);
+    body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
     body.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
-    body.invalidate();
+    bodyClip.invalidate();
 }
 
 void PhoneNotificationView::reveal()
@@ -818,15 +876,13 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
     time.invalidate();
     background.invalidate();
     appIcon.invalidate();
-    appLine.invalidate();
-    accentRule.invalidate();
+    senderIcon.invalidate();
+    headTitle.invalidate();
+    sideBar.invalidate();
     title.invalidate();
     body.invalidate();
     bodyClip.invalidate();
-    scrollTrack.invalidate();
-    scrollThumb.invalidate();
-    scrollTrack.setVisible(false);
-    scrollThumb.setVisible(false);
+    sideBar.setVisible(false);
     mBodyMaxScroll = 0;
 
     labelMute.setVisible(false);
@@ -845,8 +901,9 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
     // Every kind is full screen now; the teal strip is no longer used.
     background.setVisible(false);
     appIcon.setVisible(false);
-    appLine.setVisible(false);
-    accentRule.setVisible(false);
+    senderIcon.setVisible(false);
+    headTitle.setVisible(false);
+    title.setVisible(true);
 
     const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(), category);
 
@@ -866,7 +923,9 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
             // R2 leaves the screen while the call goes on (and silences
             // the watch for an incoming one).
             buttons.setR2(Buttons::WHITE);
-            Unicode::snprintf(labelMuteBuffer, LABELMUTE_SIZE, "%s", incoming ? "Silence" : "Back");
+            // A char string: Unicode::snprintf("%s") takes UnicodeChar strings only.
+            Unicode::strncpy(labelMuteBuffer, incoming ? "Silence" : "Back", LABELMUTE_SIZE);
+            labelMuteBuffer[LABELMUTE_SIZE - 1] = 0;
             labelMute.setVisible(true);
 
             // The official call picture for the phone's own calls, the app's
@@ -903,13 +962,10 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
             buttons.setR1(Buttons::AMBER);
             buttons.setR2(Buttons::WHITE);
 
-            // Icon on top, sender, app and time, then the message.
-            appLine.setVisible(true);
-            accentRule.setVisible(true);
-            if (mIconId != BITMAP_INVALID) {
-                appIcon.setXY(kIconX, kIconY);
-                appIcon.setVisible(true);
-            } else {
+            // The app in the title; icon and sender; then the message.
+            // showSingle() places the sender line and the text window.
+            headTitle.setVisible(true);
+            if (mSenderIconId == BITMAP_INVALID) {
                 // No free dynamic bitmap slot: fall back to the category icon.
                 imageMessage.setVisible(category != PhoneNotification::Category::EMAIL &&
                         category != PhoneNotification::Category::MISSED_CALL);
@@ -918,16 +974,19 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
                 imageMessage.setXY(kCallImageX, 0);
                 imageEmail.setXY(kCallImageX, 0);
                 imageCallMissed.setXY(kCallImageX, 0);
+                headTitle.setVisible(false);
             }
 
-            title.setPosition(kTextX, kTitleY, kTextW, 24);
+            title.setPosition(kSenderTextX, kSenderY, kTextW - 30, 24);
             title.setLinespacing(0);
             title.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
-            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
-            // The window shows four lines; the text inside is as tall as it
+            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+            // The window shows six lines; the text inside is as tall as it
             // needs (layoutBody) and moves up as it is scrolled.
-            bodyClip.setPosition(kTextX, kBodyY, kTextW, kBodyH);
-            body.setPosition(0, -mScrollY, kTextW, kBodyH);
+            mBodyY = kBodyY;
+            mBodyH = kBodyLines * kLineH + 2;
+            bodyClip.setPosition(kTextX, mBodyY, kTextW, mBodyH);
+            body.setPosition(0, -mScrollY, kTextW, mBodyH);
             body.setWideTextAction(WIDE_TEXT_WORDWRAP);
             body.setLinespacing(kLineSpacing);
             body.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
@@ -937,8 +996,8 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
 
     background.invalidate();
     appIcon.invalidate();
-    appLine.invalidate();
-    accentRule.invalidate();
+    senderIcon.invalidate();
+    headTitle.invalidate();
 
     labelMute.invalidate();
     labelDecline.invalidate();
@@ -1028,11 +1087,9 @@ bool PhoneNotificationView::rebuildBurst()
 
 void PhoneNotificationView::hideList()
 {
-    listHeader.setVisible(false);
     selBar.setVisible(false);
-    selRuleTop.setVisible(false);
-    selRuleBottom.setVisible(false);
     rowSnippet.setVisible(false);
+    sideBar.setVisible(false);
     for (uint8_t i = 0; i < kSlots; ++i) {
         rowIcon[i].setVisible(false);
         rowText[i].setVisible(false);
@@ -1061,13 +1118,9 @@ void PhoneNotificationView::showList()
     background.setVisible(false);
     title.setVisible(false);
     body.setVisible(false);
-    scrollTrack.invalidate();
-    scrollThumb.invalidate();
-    scrollTrack.setVisible(false);
-    scrollThumb.setVisible(false);
-    appLine.setVisible(false);
-    accentRule.setVisible(false);
     appIcon.setVisible(false);
+    senderIcon.setVisible(false);
+    headTitle.setVisible(true);
     time.setVisible(false);
     imageCallActive.setVisible(false);
     imageCallIncoming.setVisible(false);
@@ -1094,12 +1147,15 @@ void PhoneNotificationView::showList()
 
 void PhoneNotificationView::layoutList()
 {
-    // "3 notifications", or "2 / 3" style position when scrolling would help.
-    std::snprintf(mUtf8, sizeof(mUtf8), "%u notifications", (unsigned)mBurstCount);
-    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), listHeaderBuffer,
-            sizeof(listHeaderBuffer) / sizeof(listHeaderBuffer[0]));
-    listHeader.setVisible(true);
-    listHeader.invalidate();
+    // The title counts them, in the menus' style: "3 NEW".
+    std::snprintf(mUtf8, sizeof(mUtf8), "%u new", (unsigned)mBurstCount);
+    setHead(mUtf8);
+
+    // The side bar shows where the selection is among them.
+    sideBar.setCount(mBurstCount);
+    sideBar.setActiveId(static_cast<uint16_t>(mSelected));
+    sideBar.setVisible(true);
+    sideBar.invalidate();
 
     buttons.setL1(mSelected > 0 ? Buttons::WHITE : Buttons::NONE);
     buttons.setL2(mSelected + 1 < mBurstCount ? Buttons::WHITE : Buttons::NONE);
@@ -1122,9 +1178,13 @@ void PhoneNotificationView::layoutList()
         // Row text: the sender; the app name when there is none, or when
         // the content is private.
         const bool hidden = isHiddenNow();
-        const char *who = hidden ? privateName(id, n->getCategory())
-                : n->getTitle().empty() ? (id.name ? id.name : "") : n->getTitle().c_str();
-        NotifApps::SanitizeUtf8(who, mUtf8, sizeof(mUtf8));
+        mUtf8[0] = 0;
+        if (!hidden) {
+            NotifApps::SanitizeUtf8(n->getTitle().c_str(), mUtf8, sizeof(mUtf8));
+        }
+        if (mUtf8[0] == 0) {
+            std::snprintf(mUtf8, sizeof(mUtf8), "%s", privateName(id, n->getCategory()));
+        }
         Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowBuffer[slot], ROW_SIZE);
         rowBuffer[slot][ROW_SIZE - 1] = 0;
         rowText[slot].setVisible(true);
@@ -1135,18 +1195,18 @@ void PhoneNotificationView::layoutList()
         rowIcon[slot].invalidate();
 
         if (slot == kCenterSlot) {
-            selBar.setColor(accentColor(id.accent));
             selBar.setVisible(true);
             selBar.invalidate();
-            selRuleTop.setVisible(true);
-            selRuleBottom.setVisible(true);
 
             // Snippet: the message, or the subtitle when there is no message;
             // the hint while private.
             const std::string &src = n->getMsg().empty() ? n->getSubTitle() : n->getMsg();
             NotifApps::SanitizeUtf8(hidden ? kPrivateHint : src.c_str(), mUtf8, sizeof(mUtf8));
-            rowSnippet.setColor(hidden ? touchgfx::Color::getColorFromRGB(128, 128, 128)
-                                       : touchgfx::Color::getColorFromRGB(192, 192, 192));
+            if (!hidden && mUtf8[0] == 0) {
+                // No drawable text: name the attachment, as in full screen.
+                std::snprintf(mUtf8, sizeof(mUtf8), "%s", NotifApps::MediaPlaceholder(src.c_str()));
+            }
+            rowSnippet.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
             for (char *c = mUtf8; *c; ++c) {
                 if (*c == '\n') {
                     *c = ' ';   // one line

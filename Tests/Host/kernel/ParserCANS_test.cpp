@@ -2,6 +2,9 @@
 // parser.
 
 #include <gtest/gtest.h>
+#include <utility>
+#include <random>
+#include <cstring>
 
 #include <algorithm>
 #include <cstdint>
@@ -205,4 +208,181 @@ TEST(ParserCANS, AttributeParserDiscardsStaleUtf8ChunkResemblingError)
     EXPECT_EQ(parser.appendData(expected, sizeof(expected)),
             AttributeParser::Status::DONE);
     EXPECT_EQ(attrs[0].strv, std::string_view("com"));
+}
+
+// ---------------------------------------------------------------------------
+// The requests the kernel really makes (NotificationService): six base
+// attributes, then the message with up to 2040 bytes, on a 2048-byte buffer.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+std::vector<uint8_t> Response(uint32_t uid,
+        const std::vector<std::pair<uint8_t, std::string>> &attrs)
+{
+    std::vector<uint8_t> r = {
+        COMMAND_ID_REQUEST_ATTRIBUTES,
+        static_cast<uint8_t>(uid), static_cast<uint8_t>(uid >> 8),
+        static_cast<uint8_t>(uid >> 16), static_cast<uint8_t>(uid >> 24),
+    };
+    for (const auto &a : attrs) {
+        r.push_back(a.first);
+        r.push_back(static_cast<uint8_t>(a.second.size() & 0xFF));
+        r.push_back(static_cast<uint8_t>(a.second.size() >> 8));
+        r.insert(r.end(), a.second.begin(), a.second.end());
+    }
+    return r;
+}
+
+AttributeParser::Status Feed(AttributeParser &parser, const std::vector<uint8_t> &resp,
+        size_t chunk)
+{
+    AttributeParser::Status status = AttributeParser::Status::ERROR;
+    for (size_t off = 0; off < resp.size(); off += chunk) {
+        const uint16_t len = static_cast<uint16_t>(std::min(chunk, resp.size() - off));
+        status = parser.appendData(resp.data() + off, len);
+        if (status == AttributeParser::Status::ERROR) {
+            break;
+        }
+    }
+    return status;
+}
+
+} // namespace
+
+TEST(ParserCANS, WholeNotificationAtEveryPacketSize)
+{
+    // A WhatsApp message as iOS sends it: direction marks around the
+    // sender, accents, an emoji; then the longest body, 2040 bytes.
+    const std::vector<std::pair<uint8_t, std::string>> base = {
+        {ATTRIBUTE_ID_APP_ID, "net.whatsapp.WhatsApp"},
+        {ATTRIBUTE_ID_TITLE, "\xE2\x81\xA8Hans Quiroz\xE2\x81\xA9"},
+        {ATTRIBUTE_ID_SUBTITLE, ""},
+        {ATTRIBUTE_ID_TIMESTAMP, "20261207T140700"},
+        {ATTRIBUTE_ID_POS_ACTION_LABLE, ""},
+        {ATTRIBUTE_ID_NEG_ACTION_LABLE, "Clear"},
+    };
+    std::string body;
+    while (body.size() + 13 <= 2040) {
+        body += "ma\xC3\xB1" "ana \xF0\x9F\x98\x82 ";   // "mañana " + emoji, 13 bytes
+    }
+    body.resize(2040, '.');
+    const std::vector<std::pair<uint8_t, std::string>> msg = {
+        {ATTRIBUTE_ID_MSG, body},
+    };
+
+    // BLE packets from the smallest to more than a whole response.
+    const size_t chunks[] = {1, 2, 3, 7, 19, 20, 23, 61, 182, 244, 509, 4096};
+    for (const size_t chunk : chunks) {
+        static uint8_t work[2048];
+        std::memset(work, 0xAA, sizeof(work));
+
+        AttrInfo a[] = {
+            {ATTRIBUTE_ID_APP_ID, 32, {}}, {ATTRIBUTE_ID_TITLE, 255, {}}, {ATTRIBUTE_ID_SUBTITLE, 255, {}},
+            {ATTRIBUTE_ID_TIMESTAMP, 16, {}}, {ATTRIBUTE_ID_POS_ACTION_LABLE, 16, {}}, {ATTRIBUTE_ID_NEG_ACTION_LABLE, 16, {}},
+        };
+        AttributeParser parser;
+        parser.init(0xCAFE0001u, a, 6, work, sizeof(work));
+        ASSERT_EQ(Feed(parser, Response(0xCAFE0001u, base), chunk),
+                AttributeParser::Status::DONE) << "chunk " << chunk;
+        for (size_t i = 0; i < 6; ++i) {
+            EXPECT_EQ(a[i].strv, std::string_view(base[i].second)) << "chunk " << chunk << " attr " << i;
+        }
+
+        AttrInfo m[] = { {ATTRIBUTE_ID_MSG, sizeof(work) - 8, {}} };
+        parser.init(0xCAFE0001u, m, 1, work, sizeof(work));
+        ASSERT_EQ(Feed(parser, Response(0xCAFE0001u, msg), chunk),
+                AttributeParser::Status::DONE) << "chunk " << chunk;
+        EXPECT_EQ(m[0].strv, std::string_view(body)) << "chunk " << chunk;
+    }
+}
+
+TEST(ParserCANS, AttributeLongerThanTheBufferDoesNotOverrun)
+{
+    // A phone (or anything pretending to be one) announcing more than was
+    // asked for must not write past the work buffer.
+    struct Guarded {
+        uint8_t before[64];
+        uint8_t work[256];
+        uint8_t after[64];
+    };
+    static Guarded g;
+    std::memset(&g, 0x5A, sizeof(g));
+
+    AttrInfo m[] = { {ATTRIBUTE_ID_MSG, sizeof(g.work) - 8, {}} };
+    AttributeParser parser;
+    parser.init(1, m, 1, g.work, sizeof(g.work));
+
+    const std::vector<uint8_t> resp = Response(1, {{ATTRIBUTE_ID_MSG, std::string(3000, 'x')}});
+    AttributeParser::Status status = AttributeParser::Status::OK;
+    for (size_t off = 0; off < resp.size() && status == AttributeParser::Status::OK; off += 20) {
+        status = parser.appendData(resp.data() + off,
+                static_cast<uint16_t>(std::min<size_t>(20, resp.size() - off)));
+    }
+    for (const uint8_t b : g.before) {
+        ASSERT_EQ(b, 0x5A);
+    }
+    for (const uint8_t b : g.after) {
+        ASSERT_EQ(b, 0x5A);
+    }
+    // Whatever it kept, it lies inside the buffer.
+    if (!m[0].strv.empty()) {
+        const auto *p = reinterpret_cast<const uint8_t *>(m[0].strv.data());
+        EXPECT_GE(p, g.work);
+        EXPECT_LE(p + m[0].strv.size(), g.work + sizeof(g.work));
+    }
+}
+
+TEST(ParserCANS, RandomPacketsNeverOverrunTheBuffer)
+{
+    struct Guarded {
+        uint8_t before[64];
+        uint8_t work[300];
+        uint8_t after[64];
+    };
+    static Guarded g;
+    std::mt19937 rng(0xBEEF);
+
+    for (int round = 0; round < 20000; ++round) {
+        std::memset(&g, 0x5A, sizeof(g));
+        AttrInfo a[] = {
+            {ATTRIBUTE_ID_APP_ID, 32, {}}, {ATTRIBUTE_ID_TITLE, 255, {}}, {ATTRIBUTE_ID_MSG, 200, {}},
+        };
+        AttributeParser parser;
+        const uint32_t uid = 0x01020304u;
+        parser.init(uid, a, 3, g.work, sizeof(g.work));
+
+        // Half the rounds start like a real answer, so the fuzz gets past
+        // the header checks and into the attributes.
+        uint8_t pkt[64];
+        const int packets = 1 + static_cast<int>(rng() % 12);
+        for (int k = 0; k < packets; ++k) {
+            const uint16_t len = static_cast<uint16_t>(rng() % (sizeof(pkt) + 1));
+            for (uint16_t i = 0; i < len; ++i) {
+                pkt[i] = static_cast<uint8_t>(rng());
+            }
+            if (k == 0 && (round & 1) && len >= 8) {
+                pkt[0] = COMMAND_ID_REQUEST_ATTRIBUTES;
+                pkt[1] = 0x04; pkt[2] = 0x03; pkt[3] = 0x02; pkt[4] = 0x01;
+                pkt[5] = ATTRIBUTE_ID_APP_ID;
+                pkt[7] = static_cast<uint8_t>(pkt[7] & 0x01);   // plausible length
+            }
+            if (parser.appendData(pkt, len) != AttributeParser::Status::OK) {
+                break;
+            }
+        }
+        for (const uint8_t b : g.before) {
+            ASSERT_EQ(b, 0x5A) << "round " << round;
+        }
+        for (const uint8_t b : g.after) {
+            ASSERT_EQ(b, 0x5A) << "round " << round;
+        }
+        for (const AttrInfo &attr : a) {
+            if (!attr.strv.empty()) {
+                const auto *p = reinterpret_cast<const uint8_t *>(attr.strv.data());
+                ASSERT_GE(p, g.work) << "round " << round;
+                ASSERT_LE(p + attr.strv.size(), g.work + sizeof(g.work)) << "round " << round;
+            }
+        }
+    }
 }

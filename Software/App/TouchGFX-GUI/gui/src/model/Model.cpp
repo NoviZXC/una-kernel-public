@@ -1,5 +1,9 @@
 #include <gui/model/Model.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 #include <gui/model/ModelListener.hpp>
 #include <gui/common/FrontendApplication.hpp>
 #include <gui/topmenu_screen/TopMenuOrder.hpp>
@@ -7,6 +11,7 @@
 
 #if !defined(SIMULATOR)
 #include <TouchGFXHAL.hpp>
+#include "OS.hpp"
 #endif
 
 
@@ -278,10 +283,13 @@ void Model::resetIdleTimer()
 
 uint32_t Model::getTimeMs()
 {
+    // The same clock that stamps PhoneNotification::rxTimeMs, so ages and
+    // the call timer can be computed against it.
 #if defined(SIMULATOR)
-    Backend::GetInstance().getTimeMs();
+    return Backend::GetInstance().getTimeMs();
+#else
+    return OS::GetTimeMs();
 #endif
-    return 0;
 }
 
 void Model::claimL2Hold(bool claimed)

@@ -1,5 +1,9 @@
 #include <gui/settingsnotif_screen/SettingsNotifView.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 #include <cstdio>
 
 namespace {
@@ -44,7 +48,7 @@ void SettingsNotifView::tearDownScreen()
     SettingsNotifViewBase::tearDownScreen();
 }
 
-void SettingsNotifView::setItem(uint16_t id, const char *label, const char *tip)
+void SettingsNotifView::setItem(uint16_t id, const char *label, const char *tip, bool on)
 {
     Unicode::strncpy(mLabel, label, LABEL_SIZE - 1);
     mLabel[LABEL_SIZE - 1] = 0;
@@ -57,7 +61,9 @@ void SettingsNotifView::setItem(uint16_t id, const char *label, const char *tip)
 
     MenuItemNotSelected *pN = menu.getNotSelectedItem(id);
     pN->configTip(mLabel, mTip);
-    pN->setTipColor(Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON);
+    // Amber for a value that is on, teal for off, as in the other menus.
+    pN->setTipColor(on ? Gui::Config::Color::MENU_NOT_SELECTED_TIP_ON
+                       : Gui::Config::Color::MENU_NOT_SELECTED_TIP_OFF);
 }
 
 void SettingsNotifView::refresh()
@@ -78,7 +84,7 @@ void SettingsNotifView::refresh()
             std::snprintf(tip, sizeof(tip), "%s + %s", NotifApps::VibName(n.vib[k]),
                     NotifApps::SndName(n.snd[k]));
         }
-        setItem(Ids::ID_MESSAGES + k, kindLabel(k), tip);
+        setItem(Ids::ID_MESSAGES + k, kindLabel(k), tip, n.vib[k] != 0 || n.snd[k] != 0);
     }
 
     if (n.screenTimeS == 0) {

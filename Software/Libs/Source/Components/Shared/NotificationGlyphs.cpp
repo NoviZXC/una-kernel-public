@@ -5,7 +5,11 @@
  *          gen_glyphs.py. Do not edit by hand.
  */
 
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 namespace NotifApps {
 

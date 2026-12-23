@@ -26,8 +26,13 @@
 
 #include "PhoneNotification.hpp"
 #include "WatchSettingsLocal.hpp"
+#if !defined(SIMULATOR)
 #include "IVibro.hpp"
 #include "IBuzzer.hpp"
+#else // defined(SIMULATOR)
+#include "../../Interfaces/Components/IVibro.hpp"
+#include "../../Interfaces/Components/IBuzzer.hpp"
+#endif // defined(SIMULATOR)
 
 namespace NotifApps {
 
@@ -133,8 +138,8 @@ size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
  *         Common emoji become text emoticons instead of vanishing
  *         (U+1F602 -> "XD", U+2764 -> "<3", U+1F44D -> "(y)", see
  *         EmojiText()); a run of the same emoji gives one emoticon.
- *         Runs of spaces left behind collapse to one, and the result is
- *         trimmed.
+ *         Runs of spaces left behind collapse to one, runs of line breaks
+ *         too (no blank lines), and the result is trimmed.
  * @param  in: NUL-terminated UTF-8.
  * @param  out: destination buffer.
  * @param  outLen: size of out, including the terminating NUL.
@@ -150,10 +155,12 @@ size_t SanitizeUtf8(const char *in, char *out, size_t outLen);
 const char *EmojiText(uint32_t cp);
 
 /**
- * @brief  What to show for a message with no drawable text, such as a photo
- *         sent without a caption. Messaging apps put a media emoji in front
- *         of an attachment ("\xF0\x9F\x93\xB7 Photo"); the first one found
- *         names it, otherwise "Attachment".
+ * @brief  What to show for a message with no drawable text. Messaging apps
+ *         put a media emoji in front of an attachment
+ *         ("\xF0\x9F\x93\xB7 Photo"); the first one found names it.
+ *         Otherwise "Unsupported characters" for writing the font has no
+ *         glyphs for (Arabic, Chinese...), "Emoji" for pictures alone, and
+ *         "" for a message that is empty or only spaces.
  * @param  raw: the message as received (NUL-terminated UTF-8, may be empty).
  */
 const char *MediaPlaceholder(const char *raw);

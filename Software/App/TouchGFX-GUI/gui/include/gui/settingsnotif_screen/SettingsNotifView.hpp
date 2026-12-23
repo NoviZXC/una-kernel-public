@@ -25,7 +25,7 @@ public:
 
 protected:
     virtual void handleKeyEvent(uint8_t key) override;
-    void setItem(uint16_t id, const char *label, const char *tip);
+    void setItem(uint16_t id, const char *label, const char *tip, bool on = true);
 
     static const uint16_t LABEL_SIZE = 32;
     touchgfx::Unicode::UnicodeChar mLabel[LABEL_SIZE] {};

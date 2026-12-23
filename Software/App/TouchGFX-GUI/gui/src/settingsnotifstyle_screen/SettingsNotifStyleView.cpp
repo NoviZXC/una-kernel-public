@@ -1,5 +1,9 @@
 #include <gui/settingsnotifstyle_screen/SettingsNotifStyleView.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 #include <images/BitmapDatabase.hpp>
 
 namespace {

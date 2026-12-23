@@ -3,23 +3,32 @@
 
 #include <gui_generated/phonenotification_screen/PhoneNotificationViewBase.hpp>
 #include <gui/phonenotification_screen/PhoneNotificationPresenter.hpp>
+#include <gui/containers/Title.hpp>
+#include <gui/containers/SideBarSmall.hpp>
 #include <touchgfx/containers/Container.hpp>
 #include <touchgfx/widgets/Box.hpp>
 #include <touchgfx/widgets/Image.hpp>
 #include <touchgfx/widgets/TextAreaWithWildcard.hpp>
+#if !defined(SIMULATOR)
 #include "NotificationApps.hpp"
+#else // defined(SIMULATOR)
+#include "../../../../Libs/Header/Components/Shared/NotificationApps.hpp"
+#endif // defined(SIMULATOR)
 
 /**
  * Phone notification popup.
  *
+ * It uses the parts the menus use: the Title container on top (the app's
+ * name), the side bar between the left buttons, the teal selection bar.
+ *
  * Two modes:
- *  - Single: one notification full screen (source-app icon, app and time,
- *    sender, four lines of text at a time). L1/L2 scroll a longer text
- *    three lines up/down; a bar on the right shows where you are.
- *    Calls always use this mode.
+ *  - Single: one notification full screen. Under the title, the app's icon
+ *    and the sender (the time when there is no sender), then six lines of
+ *    text at a time. L1/L2 scroll a longer text a page up/down, keeping one
+ *    line; the side bar shows where you are. Calls always use this mode.
  *  - List: when two or more messages arrive within 30 s of each other, one
- *    row per notification, oldest at the top, the newest selected in the
- *    middle. L1/L2 move the selection, R1 opens it full screen (R2 there
+ *    row per notification, oldest at the top, the newest selected on the
+ *    teal bar. L1/L2 move the selection, R1 opens it full screen (R2 there
  *    comes back to the list), R2 closes.
  *
  * Private notifications (Settings > Phone > Private, on by default): a
@@ -41,7 +50,7 @@ class PhoneNotificationView : public PhoneNotificationViewBase
 {
 public:
     PhoneNotificationView();
-    virtual ~PhoneNotificationView() {}
+    virtual ~PhoneNotificationView();
     virtual void setupScreen();
     virtual void tearDownScreen();
 
@@ -111,8 +120,14 @@ protected:
     bool isHigherPriority(PhoneNotification::Category n, PhoneNotification::Category o);
 
     // --- Scrolling a long message (single mode, not calls) ---
-    /// Measures the text, keeps the scroll inside it, places the bar.
+    /// Measures the text, keeps the scroll inside it, sets the side bar.
     void layoutBody(bool keepScroll);
+    /// Breaks words wider than the text column (links), which word wrap
+    /// alone would cut off at the edge.
+    void wrapLongWords();
+    /// The text window: six lines, two for the private view's hint.
+    int16_t mBodyY = 0;
+    int16_t mBodyH = 0;
     /// dir -1 up, +1 down. @return true if it moved.
     bool scrollBody(int8_t dir);
     bool canScroll() const { return mBodyMaxScroll > 0; }
@@ -120,8 +135,10 @@ protected:
     int16_t mBodyMaxScroll = 0;
     uint32_t mScrollUid = 0;
 
-    /// Fills the app line ("WhatsApp · 21:34") and composes the app icon.
+    /// Puts the app's name in the title and composes its icons.
     void fillSourceApp();
+    /// The title on top, in capitals like the menus' ("WHATSAPP", "3 NEW").
+    void setHead(const char *ascii);
 
     // --- List mode ---
     /// Rebuilds mBurst from the model. @return true if a notification that
@@ -149,11 +166,12 @@ protected:
 
     // Single mode widgets, added on top of the generated ones so the
     // TouchGFX Designer project stays untouched.
-    touchgfx::Image appIcon;
-    touchgfx::TextAreaWithOneWildcard appLine;
-    touchgfx::Box accentRule;
-    static const uint16_t APPLINE_SIZE = 40;
-    touchgfx::Unicode::UnicodeChar appLineBuffer[APPLINE_SIZE] {};
+    Title headTitle;                ///< official menu title: the app
+    SideBarSmall sideBar;           ///< official scroll position bar
+    touchgfx::Image appIcon;        ///< 36 px: calls and the private view
+    touchgfx::Image senderIcon;     ///< 24 px, before the sender
+    static const uint16_t HEAD_SIZE = 16;   // Title::TEXT_SIZE
+    touchgfx::Unicode::UnicodeChar headBuffer[HEAD_SIZE] {};
 
     // Replaces the generated 100-character body buffer. The phone sends up
     // to 2040 bytes of message (NotificationService asks for
@@ -162,23 +180,19 @@ protected:
     touchgfx::Unicode::UnicodeChar bodyFullBuffer[BODY_FULL_SIZE] {};
 
     touchgfx::Container bodyClip;   ///< the visible window of the message
-    touchgfx::Box scrollTrack;
-    touchgfx::Box scrollThumb;
 
     uint8_t mIconPixels[NotifApps::kIconWH * NotifApps::kIconWH] {};
     touchgfx::BitmapId mIconId = touchgfx::BITMAP_INVALID;
+    uint8_t mSenderPixels[NotifApps::kIconSmallWH * NotifApps::kIconSmallWH] {};
+    touchgfx::BitmapId mSenderIconId = touchgfx::BITMAP_INVALID;
 
-    // List mode widgets: a header and five row slots around the selection
-    // (two above, the selected one, two below), each with a 24 px icon.
-    static const uint8_t kSlots = 5;
-    static const uint8_t kCenterSlot = 2;
+    // List mode widgets: four row slots (one above the selection, the
+    // selected one on the teal bar, two below), each with a 24 px icon.
+    static const uint8_t kSlots = 4;
+    static const uint8_t kCenterSlot = 1;
     static const uint16_t ROW_SIZE = 48;
     static const uint16_t SNIPPET_SIZE = 120;
-    touchgfx::TextAreaWithOneWildcard listHeader;
-    touchgfx::Unicode::UnicodeChar listHeaderBuffer[24] {};
-    touchgfx::Box selBar;
-    touchgfx::Box selRuleTop;
-    touchgfx::Box selRuleBottom;
+    touchgfx::Box selBar;           ///< the menus' teal selection bar
     touchgfx::Image rowIcon[kSlots];
     touchgfx::TextAreaWithOneWildcard rowText[kSlots];
     touchgfx::Unicode::UnicodeChar rowBuffer[kSlots][ROW_SIZE] {};
@@ -187,12 +201,18 @@ protected:
     uint8_t mRowPixels[kSlots][NotifApps::kIconSmallWH * NotifApps::kIconSmallWH] {};
     touchgfx::BitmapId mRowIconId[kSlots] = {touchgfx::BITMAP_INVALID,
             touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID,
-            touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID};
+            touchgfx::BITMAP_INVALID};
 
     static const uint16_t CALLTIME_SIZE = 12;
     touchgfx::Unicode::UnicodeChar callTimeBuffer[CALLTIME_SIZE] {};
 
     char mUtf8[2400] {};    ///< Scratch for sanitised UTF-8.
+
+    // The title's line and the side bar are canvas widgets; the generated
+    // screen has none, so the buffer they draw with is set up here (the
+    // size the generated screens with the same two widgets use).
+    static const uint32_t CANVAS_BUFFER_SIZE = 3600;
+    uint8_t canvasBuffer[CANVAS_BUFFER_SIZE];
 };
 
 #endif // PHONENOTIFICATIONVIEW_HPP
