@@ -613,10 +613,26 @@ void PhoneNotificationView::layoutBody(bool keepScroll)
     bodyClip.invalidate();
     body.setWidth(kTextW);
     body.resizeHeightToCurrentText();
-    if (body.getHeight() < mBodyH) {
-        body.setHeight(mBodyH);
+    const int16_t textH = body.getHeight();
+    // The private hint of the "more text" layout has its own place and
+    // style (fillHiddenSingle).
+    const bool placed = isHiddenNow() && mDense;
+    // A short text sits in the middle of the window, not in its top-left
+    // corner: one or two lines centred, more lines left-aligned as a text
+    // reads best. One that fills the window starts at the top, as before.
+    int16_t top = 0;
+    if (!placed) {
+        const bool few = textH <= 2 * kLineH + 2;
+        body.setTypedText(touchgfx::TypedText(few ? T_TMP_MONTSERRAT_SEMIBOLD_18
+                                                  : T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+        if (textH < mBodyH) {
+            top = static_cast<int16_t>((mBodyH - textH) / 2);
+        }
     }
-    const int16_t extra = body.getHeight() - mBodyH;
+    if (textH < mBodyH) {
+        body.setHeight(mBodyH - top);
+    }
+    const int16_t extra = body.getHeight() + top - mBodyH;
     // Whole lines, so the window never stops half way through a line.
     mBodyMaxScroll = extra > 0 ? static_cast<int16_t>(((extra + kLineH - 1) / kLineH) * kLineH) : 0;
     if (!keepScroll) {
@@ -625,7 +641,7 @@ void PhoneNotificationView::layoutBody(bool keepScroll)
     if (mScrollY > mBodyMaxScroll) {
         mScrollY = mBodyMaxScroll;
     }
-    body.setY(-mScrollY);
+    body.setY(top - mScrollY);
     bodyClip.invalidate();
 
     // The menus' side bar: one step per page.
