@@ -127,6 +127,19 @@ public:
     void phoneNotificationPositiveAction(const std::shared_ptr<PhoneNotification> &notification);
     void phoneNotificationNegativeAction(const std::shared_ptr<PhoneNotification> &notification);
     void phoneNotificationSetUidForDetails(uint32_t uid);
+    /**
+     * Leave the call screen while the call goes on: the call no longer
+     * brings the notification screen back until it changes state (an
+     * incoming call that is answered on the phone shows again, as active).
+     */
+    void phoneCallDismiss(const std::shared_ptr<PhoneNotification> &call);
+    /**
+     * When the watch first saw this call active, for the call timer. Phones
+     * do not send a call's duration (ANCS and CANS have no such field) and
+     * may post the call again while it goes on, so the watch keeps its own
+     * start, by caller.
+     */
+    uint32_t phoneCallStartMs(const PhoneNotification &call);
     uint32_t phoneNotificationGetUidForDetails();
 
     // Media (Now Playing)
@@ -471,6 +484,15 @@ protected:
     std::vector<std::shared_ptr<PhoneNotification>> mPhoneNotifications;
     uint32_t mPhoneNotificationUidForDetails = 0;
 
+    /// The call the user left the screen of, and in which state.
+    uint32_t mCallDismissedUid = 0;
+    PhoneNotification::Category mCallDismissedCategory = PhoneNotification::Category::UNSPECIFIED;
+    bool isDismissedCall(const PhoneNotification &n) const;
+    /// Start of the active call on screen (phoneCallStartMs), by caller.
+    std::string mCallStartTitle;
+    uint32_t mCallStartMs = 0;
+    bool mCallStartValid = false;
+
     /// The screen up wants a held L2 for itself -- see claimL2Hold().
     bool mL2HoldClaimed = false;
 
@@ -611,6 +633,7 @@ protected:
     void onDataEvent(const B2GEvent::PhoneNotificationAdd &evt);
     void onDataEvent(const B2GEvent::PhoneNotificationRemove &evt);
     void onDataEvent(const B2GEvent::WristRaise &evt);
+    void onDataEvent(const B2GEvent::NotificationFacing &evt);
     void onDataEvent(const B2GEvent::MediaNowPlaying &evt);
     void onDataEvent(const B2GEvent::MediaControlRequest &evt);
     void onDataEvent(const B2GEvent::FindPhoneConfirmation &evt);
@@ -673,6 +696,8 @@ public:
     void accessoryRemember(const B2GEvent::AccessoryScanResult &dev);
 
     // --- Compass (Settings > Sensors > Compass) --------------------------
+    /// Private notification waiting: watch for the wrist turned to look.
+    void notificationGlance(bool on);
     void magFeedStart();
     void magFeedStop();
     void magCalStart(uint32_t seconds);

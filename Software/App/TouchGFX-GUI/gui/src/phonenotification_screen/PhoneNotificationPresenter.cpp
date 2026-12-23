@@ -9,6 +9,9 @@ PhoneNotificationPresenter::PhoneNotificationPresenter(PhoneNotificationView& v)
 
 void PhoneNotificationPresenter::activate()
 {
+    // The accelerometer, for as long as the popup is up: a glance reveals a
+    // private notification, and the popup stays while it is being read.
+    model->notificationGlance(true);
     view.setPrivacy(model->getLocalSettings().notificationPrivacy);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
@@ -17,6 +20,7 @@ void PhoneNotificationPresenter::activate()
 
 void PhoneNotificationPresenter::deactivate()
 {
+    model->notificationGlance(false);
     stopPlay();
 }
 
@@ -123,4 +127,19 @@ size_t PhoneNotificationPresenter::getBurst(std::shared_ptr<PhoneNotification> *
 void PhoneNotificationPresenter::onWristRaise()
 {
     view.reveal();
+}
+
+uint32_t PhoneNotificationPresenter::callElapsedMs(const PhoneNotification &call)
+{
+    return getTimePassMs(model->phoneCallStartMs(call));
+}
+
+void PhoneNotificationPresenter::dismissCall(const std::shared_ptr<PhoneNotification> &call)
+{
+    model->phoneCallDismiss(call);
+}
+
+void PhoneNotificationPresenter::onNotificationFacing(bool facing)
+{
+    view.setFacing(facing);
 }

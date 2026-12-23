@@ -21,9 +21,18 @@
  *
  * Private notifications (Settings > Phone > Private, on by default): a
  * message first shows only the app that sent it (and, in the list, one app
- * name per row). The sender and the text appear after the wrist-raise
- * gesture or L1/L2/R1; R2 dismisses without revealing. Calls are never
+ * name per row). The sender and the text appear when the wrist turns to
+ * look (accelerometer, NotifApps::GlanceDetector), on the lift-to-wake
+ * gesture, or on L1/L2/R1; R2 dismisses without revealing. Calls are never
  * hidden. Once revealed, the popup stays revealed until it closes.
+ *
+ * Time on screen grows with the text (10-25 s), starts again on a button,
+ * and stands still while the face is up (NotificationFacing), up to a
+ * minute.
+ *
+ * Calls are full screen too. R2 goes back to the watch while the call goes
+ * on (an incoming call is silenced on the watch); the call does not come
+ * back unless it changes state.
  */
 class PhoneNotificationView : public PhoneNotificationViewBase
 {
@@ -48,14 +57,18 @@ public:
     void setPrivacy(bool on);
     /// The wrist-raise gesture or a button: show the content.
     void reveal();
+    /// The face is up and steady (someone is reading): hold the popup open.
+    void setFacing(bool facing);
 
 protected:
     enum class Mode { Single, List };
 
-    // Full-screen messages carry up to six lines, so they stay a little
-    // longer than the old one-line strip did (5 s).
-    static const uint16_t skTimeout = GUI_CONFIG_MS_2_TICKS(8 * 1000);
+    // Full-screen messages carry up to five lines, so they stay longer than
+    // the old one-line strip did (5 s); see readTimeout().
+    static const uint16_t skTimeout = GUI_CONFIG_MS_2_TICKS(10 * 1000);
     static const uint16_t skListTimeout = GUI_CONFIG_MS_2_TICKS(15 * 1000);
+    // A private one waits longer: the wrist has to turn first.
+    static const uint16_t skHiddenTimeout = GUI_CONFIG_MS_2_TICKS(20 * 1000);
     uint16_t mCounter = skTimeout;
     std::shared_ptr<PhoneNotification> mNotification;
 
@@ -69,6 +82,18 @@ protected:
     void showSingle(std::shared_ptr<PhoneNotification> notification);
     void setCategoryStyle(PhoneNotification::Category category);
     void fillActiveCallTime();
+    /// Caller, kind of call ("WhatsApp call") and, once answered, the timer.
+    void fillCall();
+    /// The phone's own dialer (official call pictures) rather than an app.
+    static bool isPhoneApp(const NotifApps::Identity &id);
+    /// How long a notification stays: longer for longer text.
+    static uint16_t readTimeout(const PhoneNotification &n);
+    /// true while the face is up and the time on screen should stand still.
+    bool holdForReader();
+    bool mFacing = false;
+    uint16_t mFacingTicks = 0;
+    static const uint16_t skAfterLookTimeout = GUI_CONFIG_MS_2_TICKS(4 * 1000);
+    static const uint16_t skFacingMax = GUI_CONFIG_MS_2_TICKS(60 * 1000);
     bool isHigherPriority(PhoneNotification::Category n, PhoneNotification::Category o);
 
     /// Fills the app line ("WhatsApp · 21:34") and composes the app icon.
@@ -134,6 +159,9 @@ protected:
     touchgfx::BitmapId mRowIconId[kSlots] = {touchgfx::BITMAP_INVALID,
             touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID,
             touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID};
+
+    static const uint16_t CALLTIME_SIZE = 12;
+    touchgfx::Unicode::UnicodeChar callTimeBuffer[CALLTIME_SIZE] {};
 
     char mUtf8[1024] {};    ///< Scratch for sanitised UTF-8.
 };

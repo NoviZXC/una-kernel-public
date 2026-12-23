@@ -33,6 +33,7 @@ public:
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
     virtual void onPhoneNotificationRemoved(uint32_t uid, bool all) override;
     virtual void onWristRaise() override;
+    virtual void onNotificationFacing(bool facing) override;
 
     void play();
 
@@ -47,6 +48,12 @@ public:
     void negAction(const std::shared_ptr<PhoneNotification> &notification);
 
     uint32_t getTimePassMs(uint32_t notificationRxTimeMs);
+
+    /// How long the active call has been on, as the watch saw it.
+    uint32_t callElapsedMs(const PhoneNotification &call);
+
+    /// Leave the call screen; the call stays off it until it changes state.
+    void dismissCall(const std::shared_ptr<PhoneNotification> &call);
 
     /**
      * @brief  The notifications that arrived as one burst (within 30 s of

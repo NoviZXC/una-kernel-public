@@ -60,6 +60,7 @@
 
 #include "SDK/Interfaces/ISensorDataListener.hpp"
 #include "SensorLayer/Core/SensorConnection.hpp"
+#include "NotificationApps.hpp"
 
 #include <memory>
 
@@ -210,6 +211,13 @@ private:
     /// Gesture setting is on and sleep mode is off. The gesture runs in the
     /// IMU, so holding it costs next to nothing.
     Sensor::Connection mWristWake;
+
+    /// The accelerometer, while a private notification waits to be read:
+    /// turning the wrist to look reveals it (see NotifApps::GlanceDetector).
+    /// 20 Hz, only for the seconds the notification is on screen.
+    Sensor::Connection mGlanceAccel;
+    NotifApps::GlanceDetector mGlance;
+    bool mGlanceFacing = false;
 
     /// How long the backlight stays on after a button, a tilt, USB or boot.
     uint32_t backlightTimeoutMs();
@@ -541,6 +549,7 @@ private:
     // Compass (Settings > Sensors > Compass).
     void guiHandler(const G2BEvent::MagFeedStart &evt);
     void guiHandler(const G2BEvent::MagFeedStop &evt);
+    void guiHandler(const G2BEvent::NotificationGlance &evt);
     void guiHandler(const G2BEvent::MagCalStart &evt);
     void guiHandler(const G2BEvent::MagCalCancel &evt);
 

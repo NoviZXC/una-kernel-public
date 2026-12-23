@@ -762,13 +762,50 @@ void Model::phoneNotificationStop()
     }
 }
 
+bool Model::isDismissedCall(const PhoneNotification &n) const
+{
+    return mCallDismissedUid != 0 && n.getUid() == mCallDismissedUid &&
+            n.getCategory() == mCallDismissedCategory;
+}
+
+void Model::phoneCallDismiss(const std::shared_ptr<PhoneNotification> &call)
+{
+    if (!call) {
+        return;
+    }
+    mCallDismissedUid = call->getUid();
+    mCallDismissedCategory = call->getCategory();
+}
+
+uint32_t Model::phoneCallStartMs(const PhoneNotification &call)
+{
+    if (!mCallStartValid || mCallStartTitle != call.getTitle()) {
+        mCallStartTitle = call.getTitle();
+        mCallStartMs = getTimeMs();
+        mCallStartValid = true;
+    }
+    return mCallStartMs;
+}
+
 bool Model::phoneNotificationIsActive()
 {
-    return std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
+    const bool callOn = std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
         [](const std::shared_ptr<PhoneNotification>& notification) {
-            return (!notification->isShown() && !notification->isRead()) ||
-                notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL ||
-                notification->getCategory() == PhoneNotification::Category::INCOMING_CALL;
+            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL;
+        });
+    if (!callOn) {
+        mCallStartValid = false;    // the next active call starts its own timer
+    }
+
+    return std::any_of(mPhoneNotifications.begin(), mPhoneNotifications.end(),
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            const auto c = notification->getCategory();
+            const bool call = c == PhoneNotification::Category::ACTIVE_CALL ||
+                    c == PhoneNotification::Category::INCOMING_CALL;
+            if (call) {
+                return !isDismissedCall(*notification);
+            }
+            return !notification->isShown() && !notification->isRead();
         });
 }
 
@@ -804,10 +841,11 @@ std::shared_ptr<PhoneNotification> Model::phoneNotificationGetByUID(uint32_t uid
 
 std::shared_ptr<PhoneNotification> Model::phoneNotificationGetNextActive()
 {
-    // Looking for active call
+    // Looking for active call (not one the user left the screen of)
     auto it = std::find_if(mPhoneNotifications.rbegin(), mPhoneNotifications.rend(),
-        [](const std::shared_ptr<PhoneNotification>& notification) {
-            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL;
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            return notification->getCategory() == PhoneNotification::Category::ACTIVE_CALL &&
+                    !isDismissedCall(*notification);
         });
     if (it != mPhoneNotifications.rend()) {
         return *it;
@@ -815,8 +853,9 @@ std::shared_ptr<PhoneNotification> Model::phoneNotificationGetNextActive()
 
     // Incoming Call
     it = std::find_if(mPhoneNotifications.rbegin(), mPhoneNotifications.rend(),
-        [](const std::shared_ptr<PhoneNotification>& notification) {
-            return notification->getCategory() == PhoneNotification::Category::INCOMING_CALL;
+        [this](const std::shared_ptr<PhoneNotification>& notification) {
+            return notification->getCategory() == PhoneNotification::Category::INCOMING_CALL &&
+                    !isDismissedCall(*notification);
         });
     if (it != mPhoneNotifications.rend()) {
         return *it;
@@ -1545,7 +1584,9 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
         // Hide notification if it disabled in APP, or the phone silenced it
         // (Do Not Disturb / Focus): it is kept, unread, in the list.
         auto app = getActiveApp();
-        if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
+        if (isDismissedCall(*evt.notification)) {
+            // The user left this call's screen: keep it off.
+        } else if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
             modelListener->onPhoneNotificationNew(evt.notification);
         } else {
             evt.notification->markAsShown();
@@ -1562,7 +1603,9 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
         if (!(*it)->hasSameContent(*evt.notification)) {
             *it = evt.notification;
             auto app = getActiveApp();
-            if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
+            if (isDismissedCall(*evt.notification)) {
+                // The user left this call's screen: keep it off.
+            } else if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
                 modelListener->onPhoneNotificationNew(evt.notification);
             } else {
                 evt.notification->markAsShown();
@@ -1592,6 +1635,11 @@ void Model::evictOldestPhoneNotification()
     }
 
     mPhoneNotifications.erase(it);
+}
+
+void Model::onDataEvent(const B2GEvent::NotificationFacing &evt)
+{
+    modelListener->onNotificationFacing(evt.facing);
 }
 
 void Model::onDataEvent(const B2GEvent::WristRaise &evt)
@@ -2034,6 +2082,11 @@ void Model::onDataEvent(const B2GEvent::MagCalDone &evt)
 void Model::accessorySetMode(uint8_t mode)
 {
     mBackend.sendEventToBackend(G2BEvent::AccessorySetMode{mode});
+}
+
+void Model::notificationGlance(bool on)
+{
+    mBackend.sendEventToBackend(G2BEvent::NotificationGlance{on});
 }
 
 void Model::magFeedStart()

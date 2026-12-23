@@ -124,8 +124,12 @@ size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
  * @brief  Copies UTF-8 text dropping what the watch fonts cannot draw and
  *         would otherwise show as '?': characters outside the Basic
  *         Multilingual Plane (emoji), the emoji presentation selector
- *         U+FE0F, the zero-width joiner U+200D and the pictographic blocks
- *         U+2600..U+27BF. Malformed sequences are dropped too.
+ *         U+FE0F, the zero-width joiner U+200D, skin-tone modifiers and the
+ *         pictographic blocks U+2600..U+27BF. Malformed sequences are dropped
+ *         too.
+ *         Common emoji become text emoticons instead of vanishing
+ *         (U+1F602 -> "XD", U+2764 -> "<3", U+1F44D -> "(y)", see
+ *         EmojiText()); a run of the same emoji gives one emoticon.
  *         Runs of spaces left behind collapse to one, and the result is
  *         trimmed.
  * @param  in: NUL-terminated UTF-8.
@@ -134,6 +138,68 @@ size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
  * @return Bytes written, excluding the NUL.
  */
 size_t SanitizeUtf8(const char *in, char *out, size_t outLen);
+
+/**
+ * @brief  The text emoticon drawn for an emoji code point, or nullptr when
+ *         there is none (the emoji is dropped). ASCII only, so every watch
+ *         font has the glyphs.
+ */
+const char *EmojiText(uint32_t cp);
+
+/**
+ * @brief  What to show for a message with no drawable text, such as a photo
+ *         sent without a caption. Messaging apps put a media emoji in front
+ *         of an attachment ("\xF0\x9F\x93\xB7 Photo"); the first one found
+ *         names it, otherwise "Attachment".
+ * @param  raw: the message as received (NUL-terminated UTF-8, may be empty).
+ */
+const char *MediaPlaceholder(const char *raw);
+
+/**
+ * @brief  Recognises the wrist being turned to look at the watch, from the
+ *         accelerometer (watch axes, +Z out of the face, gravity included;
+ *         see Compass/FaceTilt.hpp).
+ *
+ *         The face has to be turned away first (more than ~55 deg from
+ *         facing up), then come to face up (within ~40 deg) and stay there
+ *         for kHoldMs. A watch that is already face up when watching starts,
+ *         as on a desk, is not a glance: the arm has to move.
+ *
+ *         The IMU's own wrist-wakeup gesture (lift-to-wake) is tuned to fire
+ *         on a deliberate raise only, and only while the Gesture setting is
+ *         on; this one is used while a private notification waits.
+ */
+class GlanceDetector
+{
+public:
+    static constexpr float kAwayNz = 0.57f;     ///< cos 55 deg
+    static constexpr float kFaceNz = 0.77f;     ///< cos 40 deg
+    static constexpr uint32_t kHoldMs = 250;
+    /// Readings far from 1 g are the arm moving, not a pose.
+    static constexpr float kMinG = 6.0f;        ///< m/s^2
+    static constexpr float kMaxG = 14.0f;
+
+    void reset();
+    /**
+     * @param  x, y, z: one reading, m/s^2.
+     * @param  tMs: its time, ms.
+     * @return true once, on the reading that completes a glance.
+     */
+    bool feed(float x, float y, float z, uint32_t tMs);
+
+    /// The face has been up and steady for kHoldMs, armed or not: someone
+    /// is (or may be) reading. Used to keep a notification open.
+    bool facing() const { return mFacing; }
+
+private:
+    bool mFacing = false;
+    bool mFaceHolding = false;
+    uint32_t mFaceStart = 0;
+    bool mArmed = false;
+    bool mFired = false;
+    bool mHolding = false;
+    uint32_t mHoldStart = 0;
+};
 
 } // namespace NotifApps
 

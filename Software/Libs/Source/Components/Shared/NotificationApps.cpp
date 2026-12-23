@@ -114,8 +114,11 @@ uint8_t native(Color2 c, uint8_t alpha2)
 
 bool isLight(Color2 c)
 {
-    // Perceived luminance on the 0..3 scale, weights ~0.3/0.6/0.1.
-    return (c.r * 3 + c.g * 6 + c.b) >= 22;
+    // Perceived luminance on the 0..3 scale, weights ~0.3/0.6/0.1. The
+    // reflective panel shows saturated green or amber about as light as
+    // white, so a white glyph vanishes on them (seen on the watch with
+    // WhatsApp's green): from mid luminance up the glyph is black.
+    return (c.r * 3 + c.g * 6 + c.b) >= 15;
 }
 
 uint8_t glyphAlpha(NotifGlyph g, uint32_t x, uint32_t y)
@@ -278,6 +281,164 @@ size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
     return n;
 }
 
+namespace {
+
+struct EmojiMap { uint32_t cp; const char *text; };
+
+// Emoji people send most, as the emoticons they stood for. Kept short and
+// ASCII: the body font is 18 px and every font has these glyphs.
+constexpr EmojiMap kEmoji[] = {
+    {0x263A, ":)"},  {0x2639, ":("},   {0x2705, "(v)"}, {0x2714, "(v)"},
+    {0x274C, "(x)"}, {0x2764, "<3"},
+    {0x1F389, "(party)"}, {0x1F44C, "(ok)"}, {0x1F44D, "(y)"},
+    {0x1F44E, "(n)"},  {0x1F44F, "(clap)"}, {0x1F494, "</3"},
+    {0x1F495, "<3"}, {0x1F496, "<3"}, {0x1F497, "<3"}, {0x1F498, "<3"},
+    {0x1F499, "<3"}, {0x1F49A, "<3"}, {0x1F49B, "<3"}, {0x1F49C, "<3"},
+    {0x1F49E, "<3"}, {0x1F4AA, "(strong)"}, {0x1F525, "(fire)"},
+    {0x1F5A4, "<3"},
+    {0x1F600, ":)"}, {0x1F601, ":D"}, {0x1F602, "XD"}, {0x1F603, ":)"},
+    {0x1F604, ":)"}, {0x1F605, ":)"}, {0x1F606, "XD"}, {0x1F607, "O:)"},
+    {0x1F609, ";)"}, {0x1F60A, ":)"}, {0x1F60B, ":P"}, {0x1F60D, "<3"},
+    {0x1F60E, "B)"}, {0x1F610, ":|"}, {0x1F611, ":|"}, {0x1F612, ":/"},
+    {0x1F614, ":("}, {0x1F615, ":/"}, {0x1F617, ":*"}, {0x1F618, ":*"},
+    {0x1F61A, ":*"}, {0x1F61B, ":P"}, {0x1F61C, ";P"}, {0x1F61D, "XP"},
+    {0x1F61E, ":("}, {0x1F61F, ":("}, {0x1F620, ">:("}, {0x1F621, ">:("},
+    {0x1F622, ":'("}, {0x1F623, ":("}, {0x1F625, ":'("}, {0x1F629, ":("},
+    {0x1F62D, ":'("}, {0x1F62E, ":O"}, {0x1F62F, ":O"}, {0x1F631, ":O"},
+    {0x1F632, ":O"}, {0x1F633, ":$"}, {0x1F634, "zzz"}, {0x1F641, ":("},
+    {0x1F642, ":)"}, {0x1F643, "(:"}, {0x1F644, "(eyeroll)"},
+    {0x1F64C, "\\o/"}, {0x1F64F, "(thanks)"},
+    {0x1F90D, "<3"}, {0x1F914, "(hmm)"}, {0x1F917, "(hug)"},
+    {0x1F923, "XD"}, {0x1F929, "*_*"}, {0x1F970, "<3"}, {0x1F972, ":')"},
+    {0x1F9E1, "<3"},
+};
+
+struct MediaMap { uint32_t cp; const char *text; };
+
+constexpr MediaMap kMedia[] = {
+    {0x1F4F7, "Photo"}, {0x1F4F8, "Photo"}, {0x1F5BC, "Photo"},
+    {0x1F3A5, "Video"}, {0x1F4F9, "Video"}, {0x1F3AC, "Video"},
+    {0x1F3A4, "Voice message"}, {0x1F399, "Voice message"},
+    {0x1F3B5, "Audio"}, {0x1F3B6, "Audio"},
+    {0x1F4C4, "Document"}, {0x1F4CE, "Document"}, {0x1F4C1, "Document"},
+    {0x1F4CD, "Location"}, {0x1F5FA, "Location"},
+    {0x1F464, "Contact"}, {0x1F4C7, "Contact"},
+    {0x1F4CA, "Poll"},
+};
+
+// Decodes one UTF-8 sequence at p. Sets n to the bytes consumed (at least
+// 1) and returns false for a malformed one.
+bool decodeUtf8(const uint8_t *p, uint32_t &cp, size_t &n)
+{
+    if (*p < 0x80) {
+        cp = *p;
+        n = 1;
+        return true;
+    }
+    if ((*p & 0xE0) == 0xC0) {
+        cp = *p & 0x1F;
+        n = 2;
+    } else if ((*p & 0xF0) == 0xE0) {
+        cp = *p & 0x0F;
+        n = 3;
+    } else if ((*p & 0xF8) == 0xF0) {
+        cp = *p & 0x07;
+        n = 4;
+    } else {
+        n = 1;          // stray continuation / invalid lead byte
+        return false;
+    }
+    for (size_t k = 1; k < n; ++k) {
+        if ((p[k] & 0xC0) != 0x80) {
+            n = k;      // resync on the offending byte
+            return false;
+        }
+        cp = (cp << 6) | (p[k] & 0x3F);
+    }
+    return true;
+}
+
+// What Montserrat 18 (the notification font) has glyphs for; see the
+// WildcardCharacters of Montserrat_SemiBold_18 in assets/texts/texts.xml.
+// Anything else would draw as '?': iOS puts invisible direction marks
+// (U+2068/U+2069, U+200E) around WhatsApp sender names, for one.
+bool isDrawable(uint32_t cp)
+{
+    if (cp == '\n' || (cp >= 0x20 && cp <= 0x7E)) {
+        return true;
+    }
+    if ((cp >= 0xA1 && cp <= 0x17F && cp != 0xAD) ||
+            (cp >= 0x400 && cp <= 0x45F) || cp == 0x490 || cp == 0x491) {
+        return true;
+    }
+    switch (cp) {
+        case 0x2013: case 0x2014: case 0x2018: case 0x2019: case 0x201A:
+        case 0x201C: case 0x201D: case 0x201E: case 0x2022: case 0x2026:
+        case 0x2030: case 0x2032: case 0x2033: case 0x2039: case 0x203A:
+        case 0x20AC: case 0x20A4: case 0x20B4: case 0x20BD: case 0x2116:
+        case 0x2122:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool isUndrawable(uint32_t cp)
+{
+    return !isDrawable(cp);
+}
+
+// Characters the font lacks that have a plain equivalent.
+uint32_t plainEquivalent(uint32_t cp)
+{
+    switch (cp) {
+        case 0x00A0: case 0x2002: case 0x2003: case 0x2009: case 0x202F:
+            return ' ';     // non-breaking and thin spaces
+        case 0x2010: case 0x2011: case 0x2012: case 0x2212:
+            return '-';
+        case 0x02BC:
+            return '\'';
+        case 0x0009:
+            return ' ';
+        case 0x2028: case 0x2029:
+            return '\n';
+        case 0x000D:
+            return 0;       // CR of CRLF: the LF follows
+        default:
+            return cp;
+    }
+}
+
+} // namespace
+
+const char *EmojiText(uint32_t cp)
+{
+    for (const auto &e : kEmoji) {
+        if (e.cp == cp) {
+            return e.text;
+        }
+    }
+    return nullptr;
+}
+
+const char *MediaPlaceholder(const char *raw)
+{
+    const auto *p = reinterpret_cast<const uint8_t *>(raw ? raw : "");
+    while (*p != 0) {
+        uint32_t cp = 0;
+        size_t n = 0;
+        if (decodeUtf8(p, cp, n)) {
+            for (const auto &m : kMedia) {
+                if (m.cp == cp) {
+                    return m.text;
+                }
+            }
+        }
+        p += n;
+    }
+    return "Attachment";
+}
+
 size_t SanitizeUtf8(const char *in, char *out, size_t outLen)
 {
     if (out == nullptr || outLen == 0) {
@@ -285,49 +446,76 @@ size_t SanitizeUtf8(const char *in, char *out, size_t outLen)
     }
     size_t o = 0;
     bool lastSpace = true;  // also trims leading spaces
+    bool needSpace = false; // an emoticon was just written
+    const char *lastEmoticon = nullptr;
     const auto *p = reinterpret_cast<const uint8_t *>(in ? in : "");
+
+    // Appends len bytes, whole or not at all. Returns false when full.
+    auto put = [&](const void *src, size_t len) {
+        if (o + len >= outLen) {
+            return false;
+        }
+        std::memcpy(&out[o], src, len);
+        o += len;
+        return true;
+    };
 
     while (*p != 0) {
         uint32_t cp = 0;
         size_t n = 0;
-        if (*p < 0x80) {
-            cp = *p;
-            n = 1;
-        } else if ((*p & 0xE0) == 0xC0) {
-            cp = *p & 0x1F;
-            n = 2;
-        } else if ((*p & 0xF0) == 0xE0) {
-            cp = *p & 0x0F;
-            n = 3;
-        } else if ((*p & 0xF8) == 0xF0) {
-            cp = *p & 0x07;
-            n = 4;
-        } else {
-            p++;            // stray continuation / invalid lead byte
-            continue;
-        }
-
-        bool valid = true;
-        for (size_t k = 1; k < n; ++k) {
-            if ((p[k] & 0xC0) != 0x80) {
-                valid = false;
-                n = k;      // resync on the offending byte
-                break;
+        const bool valid = decodeUtf8(p, cp, n);
+        const uint8_t *src = p;
+        size_t srcLen = n;
+        uint8_t plain = 0;
+        if (valid) {
+            const uint32_t eq = plainEquivalent(cp);
+            if (eq == 0) {
+                p += n;
+                continue;
             }
-            cp = (cp << 6) | (p[k] & 0x3F);
+            if (eq != cp) {
+                cp = eq;
+                plain = static_cast<uint8_t>(eq);
+                src = &plain;
+                srcLen = 1;
+            }
         }
 
-        const bool drop = !valid || cp > 0xFFFF || cp == 0xFE0F ||
-                cp == 0x200D || (cp >= 0x2600 && cp <= 0x27BF);
-
-        if (!drop) {
+        if (valid && isUndrawable(cp)) {
+            const char *emo = EmojiText(cp);
+            if (emo != nullptr && emo != lastEmoticon) {
+                // Its own word: "Hola :)", ":) gracias".
+                if (o > 0 && !lastSpace && out[o - 1] != '\n' && !put(" ", 1)) {
+                    break;
+                }
+                if (!put(emo, std::strlen(emo))) {
+                    break;
+                }
+                lastSpace = false;
+                needSpace = true;
+            }
+            if (emo != nullptr) {
+                lastEmoticon = emo;
+            }
+            // Selectors, joiners and skin tones keep a run together.
+            if (cp != 0xFE0F && cp != 0x200D && !(cp >= 0x1F3FB && cp <= 0x1F3FF) &&
+                    emo == nullptr) {
+                lastEmoticon = nullptr;
+            }
+        } else if (valid) {
             const bool space = (cp == ' ');
+            const bool newline = (cp == '\n');
+            lastEmoticon = nullptr;
+            if (needSpace && !space && !newline) {
+                if (!put(" ", 1)) {
+                    break;
+                }
+            }
+            needSpace = false;
             if (!(space && lastSpace)) {
-                if (o + n >= outLen) {
+                if (!put(src, srcLen)) {
                     break;  // keep whole characters only
                 }
-                std::memcpy(&out[o], p, n);
-                o += n;
             }
             lastSpace = space;
         }
@@ -339,6 +527,68 @@ size_t SanitizeUtf8(const char *in, char *out, size_t outLen)
     }
     out[o] = 0;
     return o;
+}
+
+void GlanceDetector::reset()
+{
+    mFacing = false;
+    mFaceHolding = false;
+    mFaceStart = 0;
+    mArmed = false;
+    mFired = false;
+    mHolding = false;
+    mHoldStart = 0;
+}
+
+bool GlanceDetector::feed(float x, float y, float z, uint32_t tMs)
+{
+    const float g2 = x * x + y * y + z * z;
+    if (g2 < kMinG * kMinG || g2 > kMaxG * kMaxG) {
+        // Moving: no pose to judge. Facing is kept through a jolt.
+        mHolding = false;
+        return false;
+    }
+    // Compare z / |g| without a square root: z >= k * |g|.
+    const bool faceUp = z > 0.0f && z * z >= kFaceNz * kFaceNz * g2;
+    const bool away = z <= 0.0f || z * z <= kAwayNz * kAwayNz * g2;
+
+    // Facing: face up and steady, whatever came before.
+    if (faceUp) {
+        if (!mFaceHolding) {
+            mFaceHolding = true;
+            mFaceStart = tMs;
+        } else if (tMs - mFaceStart >= kHoldMs) {
+            mFacing = true;
+        }
+    } else if (away) {
+        // Between the two thresholds facing is kept: no flicker at the edge.
+        mFaceHolding = false;
+        mFacing = false;
+    }
+
+    // Glance: the arm turned the face up, once.
+    if (mFired) {
+        return false;
+    }
+    if (away) {
+        mArmed = true;
+        mHolding = false;
+        return false;
+    }
+    if (!mArmed || !faceUp) {
+        mHolding = false;
+        return false;
+    }
+    if (!mHolding) {
+        mHolding = true;
+        mHoldStart = tMs;
+        return false;
+    }
+    if (tMs - mHoldStart >= kHoldMs) {
+        mFired = true;
+        return true;
+    }
+    return false;
 }
 
 } // namespace NotifApps

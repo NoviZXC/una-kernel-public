@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -128,6 +129,10 @@ TEST(NotificationApps, GlyphIsWhiteOnDarkAndBlackOnLightAccents)
 
     NotifApps::ComposeIcon({nullptr, NotifGlyph::Mail, {3, 3, 0}}, px);
     EXPECT_EQ(px[probe], 0xC0);         // opaque black
+
+    // WhatsApp green: white vanished on the reflective panel, so black.
+    NotifApps::ComposeIcon({nullptr, NotifGlyph::Mail, {0, 3, 1}}, px);
+    EXPECT_EQ(px[probe], 0xC0);
 }
 
 TEST(NotificationApps, SanitizeKeepsLatinAccents)
@@ -135,12 +140,142 @@ TEST(NotificationApps, SanitizeKeepsLatinAccents)
     EXPECT_EQ(Sanitize("¿Mañana a las 7? Sí, ánimo"), "¿Mañana a las 7? Sí, ánimo");
 }
 
-TEST(NotificationApps, SanitizeDropsEmojiAndCollapsesSpaces)
+TEST(NotificationApps, SanitizeTurnsCommonEmojiIntoEmoticons)
 {
-    // U+1F602 (4 bytes), U+2764 + U+FE0F (heart with selector), ZWJ family.
-    EXPECT_EQ(Sanitize("Ok \xF0\x9F\x98\x82 nos vemos"), "Ok nos vemos");
-    EXPECT_EQ(Sanitize("Te quiero \xE2\x9D\xA4\xEF\xB8\x8F"), "Te quiero");
+    // U+1F602 (4 bytes), U+2764 + U+FE0F (heart with selector).
+    EXPECT_EQ(Sanitize("Ok \xF0\x9F\x98\x82 nos vemos"), "Ok XD nos vemos");
+    EXPECT_EQ(Sanitize("Te quiero \xE2\x9D\xA4\xEF\xB8\x8F"), "Te quiero <3");
+    // Stuck to words on both sides: spaced out.
+    EXPECT_EQ(Sanitize("Hola\xF0\x9F\x98\x80gracias"), "Hola :) gracias");
+    // A run of the same one gives one emoticon; skin tones are dropped.
+    EXPECT_EQ(Sanitize("\xF0\x9F\x98\x82\xF0\x9F\x98\x82\xF0\x9F\x98\x82"), "XD");
+    EXPECT_EQ(Sanitize("Listo \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD"), "Listo (y)");
+    // Two different ones stay two.
+    EXPECT_EQ(Sanitize("\xF0\x9F\x98\x82\xE2\x9D\xA4\xEF\xB8\x8F"), "XD <3");
+}
+
+TEST(NotificationApps, SanitizeDropsEmojiItCannotName)
+{
+    // ZWJ family, a rocket.
     EXPECT_EQ(Sanitize("\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9 hola"), "hola");
+    EXPECT_EQ(Sanitize("Vamos \xF0\x9F\x9A\x80"), "Vamos");
+}
+
+TEST(NotificationApps, SanitizeDropsInvisibleDirectionMarks)
+{
+    // iOS wraps WhatsApp sender names in U+2068 ... U+2069; U+200E too.
+    EXPECT_EQ(Sanitize("\xE2\x81\xA8Hans Quiroz\xE2\x81\xA9"), "Hans Quiroz");
+    EXPECT_EQ(Sanitize("\xE2\x80\x8EHola"), "Hola");
+    // Characters the font lacks are dropped, not drawn as '?'.
+    EXPECT_EQ(Sanitize("a\xE4\xBD\xA0" "b"), "ab");
+    // Plain equivalents: no-break space, non-breaking hyphen, CRLF.
+    EXPECT_EQ(Sanitize("1\xC2\xA0km e\xE2\x80\x91mail\r\nok"), "1 km e-mail\nok");
+}
+
+TEST(NotificationApps, MediaPlaceholderNamesTheAttachment)
+{
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x93\xB7"), "Photo");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x8E\xA4 0:12"), "Voice message");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder("\xF0\x9F\x8E\xA5"), "Video");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder(""), "Attachment");
+    EXPECT_STREQ(NotifApps::MediaPlaceholder(nullptr), "Attachment");
+}
+
+namespace {
+constexpr float kG = 9.81f;
+// Face tilted by deg about X, as the accelerometer reads it (+Z out of face).
+void tilt(float deg, float &y, float &z)
+{
+    const float r = deg * 3.14159265f / 180.0f;
+    y = kG * std::sin(r);
+    z = kG * std::cos(r);
+}
+}
+
+TEST(NotificationApps, GlanceNeedsTheArmToTurnTheFaceUp)
+{
+    NotifApps::GlanceDetector d;
+    d.reset();
+    float y, z;
+    uint32_t t = 0;
+    // Arm down, face sideways: nothing.
+    tilt(90, y, z);
+    for (int i = 0; i < 10; ++i) {
+        EXPECT_FALSE(d.feed(0, y, z, t += 50));
+    }
+    // Turned to look: fires once after the hold time.
+    tilt(20, y, z);
+    bool fired = false;
+    int firedAt = -1;
+    for (int i = 0; i < 20; ++i) {
+        if (d.feed(0, y, z, t += 50)) {
+            EXPECT_FALSE(fired);
+            fired = true;
+            firedAt = i;
+        }
+    }
+    EXPECT_TRUE(fired);
+    EXPECT_GE(firedAt, 5);      // 250 ms at 50 ms
+    EXPECT_LE(firedAt, 6);
+}
+
+TEST(NotificationApps, GlanceIgnoresAWatchAlreadyFaceUp)
+{
+    NotifApps::GlanceDetector d;
+    d.reset();
+    float y, z;
+    tilt(10, y, z);
+    uint32_t t = 0;
+    for (int i = 0; i < 40; ++i) {
+        EXPECT_FALSE(d.feed(0, y, z, t += 50));
+    }
+    // ...but it is facing: the notification stays while it is read.
+    EXPECT_TRUE(d.facing());
+}
+
+TEST(NotificationApps, FacingEndsWhenTheWristTurnsAway)
+{
+    NotifApps::GlanceDetector d;
+    d.reset();
+    float y, z;
+    uint32_t t = 0;
+    tilt(15, y, z);
+    for (int i = 0; i < 10; ++i) {
+        d.feed(0, y, z, t += 50);
+    }
+    EXPECT_TRUE(d.facing());
+    tilt(50, y, z);     // between the thresholds: kept
+    d.feed(0, y, z, t += 50);
+    EXPECT_TRUE(d.facing());
+    tilt(80, y, z);
+    d.feed(0, y, z, t += 50);
+    EXPECT_FALSE(d.facing());
+}
+
+TEST(NotificationApps, GlanceIgnoresSwingsAndAFaceDown)
+{
+    NotifApps::GlanceDetector d;
+    d.reset();
+    float y, z;
+    uint32_t t = 0;
+    tilt(90, y, z);
+    d.feed(0, y, z, t += 50);
+    // Face up but under strong acceleration (swing): no hold.
+    tilt(10, y, z);
+    for (int i = 0; i < 10; ++i) {
+        EXPECT_FALSE(d.feed(0, 2 * y, 2 * z, t += 50));
+    }
+    // Face down: not a glance.
+    tilt(170, y, z);
+    for (int i = 0; i < 10; ++i) {
+        EXPECT_FALSE(d.feed(0, y, z, t += 50));
+    }
+    // A short flick through face up does not hold long enough.
+    tilt(10, y, z);
+    EXPECT_FALSE(d.feed(0, y, z, t += 50));
+    EXPECT_FALSE(d.feed(0, y, z, t += 50));
+    tilt(90, y, z);
+    EXPECT_FALSE(d.feed(0, y, z, t += 50));
 }
 
 TEST(NotificationApps, SanitizeKeepsNewlines)

@@ -1,6 +1,7 @@
 #include <gui/phonenotification_screen/PhoneNotificationView.hpp>
 #include <touchgfx/Color.hpp>
 #include <cstdio>
+#include <cstring>
 
 namespace {
 // Full-screen message layout on the 240x240 round display. The text column
@@ -8,15 +9,26 @@ namespace {
 // lines still fit inside the circle at the bottom.
 constexpr int16_t kTextX = 35;
 constexpr int16_t kTextW = 170;
+// Same order as the official details screen: icon on top, sender, then the
+// text; the app and time sit under the sender, quieter.
 constexpr int16_t kIconX = 102;
-constexpr int16_t kIconY = 6;
-constexpr int16_t kAppLineY = 42;
-constexpr int16_t kRuleY = 68;      // short accent-coloured rule under the app line
-constexpr int16_t kTitleY = 72;
-constexpr int16_t kBodyY = 96;
-constexpr int16_t kBodyLines = 5;
+constexpr int16_t kIconY = 8;
+constexpr int16_t kTitleY = 46;
+constexpr int16_t kAppLineY = 70;
+constexpr int16_t kRuleY = 97;      // short accent-coloured rule under the app line
+constexpr int16_t kBodyY = 102;
+constexpr int16_t kBodyLines = 4;
 constexpr int16_t kLineSpacing = -2;
 constexpr int16_t kLineH = 24 + kLineSpacing;  // Montserrat 18: 24 px font height
+
+// Calls: the call picture (or the app's icon for app calls) on top, the
+// caller large, then what kind of call and, once answered, how long.
+constexpr int16_t kCallImageX = 95;     // 50 px official call images
+constexpr int16_t kCallImageY = 10;
+constexpr int16_t kCallIconY = 16;      // 36 px app icon, same centre
+constexpr int16_t kCallerY = 80;
+constexpr int16_t kCallStatusY = 116;
+constexpr int16_t kCallTimerY = 138;
 
 // List layout. Rows sit around the selection, which stays in the middle of
 // the dial; each row is inset to follow the circle.
@@ -37,7 +49,17 @@ constexpr RowGeom kRows[5] = {
 
 // Shown under the app name while the content is private. Montserrat 18 has
 // the glyphs; there is no TouchGFX text for it yet.
-constexpr const char *kPrivateHint = "Raise wrist or press to read";
+constexpr const char *kPrivateHint = "Turn your wrist or press to read";
+
+bool isAscii(const char *s)
+{
+    for (; *s; ++s) {
+        if (static_cast<uint8_t>(*s) >= 0x80) {
+            return false;
+        }
+    }
+    return true;
+}
 
 touchgfx::colortype accentColor(const NotifApps::Color2 &c)
 {
@@ -55,6 +77,7 @@ void PhoneNotificationView::setupScreen()
     PhoneNotificationViewBase::setupScreen();
 
     body.setWildcard(bodyFullBuffer);
+    time.setWildcard(callTimeBuffer);   // room for h:mm:ss
 
     mIconId = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconWH,
             NotifApps::kIconWH, mIconPixels, Bitmap::ABGR2222);
@@ -65,12 +88,12 @@ void PhoneNotificationView::setupScreen()
     appIcon.setVisible(false);
     add(appIcon);
 
-    appLine.setPosition(40, kAppLineY, 160, 24);
-    appLine.setColor(touchgfx::Color::getColorFromRGB(170, 170, 170));
+    appLine.setPosition(kTextX, kAppLineY, kTextW, 24);
+    appLine.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
     appLine.setLinespacing(0);
     appLine.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
     appLine.setWildcard(appLineBuffer);
-    appLine.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
+    appLine.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
     appLine.setVisible(false);
     add(appLine);
 
@@ -258,7 +281,9 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
     }
 
     mNotification->markAsShown();
-    mCounter = skTimeout;
+    mCounter = (mHidden && !isCallCategory(mNotification->getCategory())) ?
+            skHiddenTimeout : readTimeout(*mNotification);
+    mFacingTicks = 0;
 
     setCategoryStyle(mNotification->getCategory());
 
@@ -269,15 +294,11 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
 
     fillSourceApp();
 
-    Unicode::snprintf(timeBuffer, TIME_SIZE, "%02u:%02u", mNotification->getTimestamp().tm_hour, mNotification->getTimestamp().tm_min);
-    time.invalidate();
 
     switch (mNotification->getCategory()) {
         case PhoneNotification::Category::ACTIVE_CALL:
-            fillActiveCallTime();
-            break;
         case PhoneNotification::Category::INCOMING_CALL:
-            Unicode::snprintf(bodyFullBuffer, BODY_FULL_SIZE, "%s", touchgfx::TypedText(T_TEXT_INCOMING_CALL).getText());
+            fillCall();
             break;
         case PhoneNotification::Category::MISSED_CALL:
             Unicode::snprintf(bodyFullBuffer, BODY_FULL_SIZE, "%s", touchgfx::TypedText(T_TEXT_MISSED_CALL).getText());
@@ -297,7 +318,14 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
                     mUtf8[len] = 0;
                 }
             }
-            NotifApps::SanitizeUtf8(mNotification->getMsg().c_str(), &mUtf8[len], sizeof(mUtf8) - len);
+            const size_t msgLen = NotifApps::SanitizeUtf8(mNotification->getMsg().c_str(),
+                    &mUtf8[len], sizeof(mUtf8) - len);
+            if (msgLen == 0) {
+                // A photo, voice note or file with no caption: name it
+                // instead of leaving the screen empty.
+                std::snprintf(&mUtf8[len], sizeof(mUtf8) - len, "%s",
+                        NotifApps::MediaPlaceholder(mNotification->getMsg().c_str()));
+            }
             Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), bodyFullBuffer, BODY_FULL_SIZE);
             break;
         }
@@ -308,6 +336,83 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
 
     if (isHiddenNow()) {
         fillHiddenSingle();
+    }
+}
+
+uint16_t PhoneNotificationView::readTimeout(const PhoneNotification &n)
+{
+    // 10 s for a short message, one more second per 15 characters past 60
+    // (about reading speed on a small screen), at most 25 s.
+    const size_t chars = n.getTitle().size() + n.getSubTitle().size() + n.getMsg().size();
+    uint32_t ms = 10 * 1000;
+    if (chars > 60) {
+        ms += static_cast<uint32_t>((chars - 60) / 15) * 1000;
+    }
+    if (ms > 25 * 1000) {
+        ms = 25 * 1000;
+    }
+    return static_cast<uint16_t>(GUI_CONFIG_MS_2_TICKS(ms));
+}
+
+void PhoneNotificationView::setFacing(bool facing)
+{
+    if (mFacing && !facing && mCounter < skAfterLookTimeout) {
+        mCounter = skAfterLookTimeout;  // a moment to look back
+    }
+    mFacing = facing;
+}
+
+bool PhoneNotificationView::holdForReader()
+{
+    // Someone is reading: the clock stands still, up to a minute.
+    if (!mFacing || mFacingTicks >= skFacingMax) {
+        return false;
+    }
+    mFacingTicks++;
+    return true;
+}
+
+bool PhoneNotificationView::isPhoneApp(const NotifApps::Identity &id)
+{
+    return id.name == nullptr || std::strcmp(id.name, "Phone") == 0;
+}
+
+void PhoneNotificationView::fillCall()
+{
+    const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(),
+            mNotification->getCategory());
+    const bool incoming = mNotification->getCategory() == PhoneNotification::Category::INCOMING_CALL;
+
+    // Caller: large Poppins when the name has no accents (Poppins is ASCII
+    // only), else Montserrat, which has them.
+    title.invalidate();
+    const char *caller = mUtf8;
+    NotifApps::SanitizeUtf8(mNotification->getTitle().c_str(), mUtf8, sizeof(mUtf8));
+    if (mUtf8[0] == 0) {
+        caller = "Unknown";
+    }
+    if (isAscii(caller)) {
+        title.setPosition(30, kCallerY, 180, 34);
+        title.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_25));
+    } else {
+        title.setPosition(30, kCallerY + 6, 180, 24);
+        title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
+    }
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(caller), titleBuffer, TITLE_SIZE);
+    titleBuffer[TITLE_SIZE - 1] = 0;
+    title.invalidate();
+
+    // What kind of call: the app for app calls ("WhatsApp call").
+    if (!isPhoneApp(id)) {
+        std::snprintf(mUtf8, sizeof(mUtf8), "%s call", id.name);
+    } else {
+        std::snprintf(mUtf8, sizeof(mUtf8), "%s", incoming ? "Incoming call" : "Call");
+    }
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), bodyFullBuffer, BODY_FULL_SIZE);
+    body.invalidate();
+
+    if (!incoming) {
+        fillActiveCallTime();
     }
 }
 
@@ -440,7 +545,7 @@ bool PhoneNotificationView::isCall()
 void PhoneNotificationView::handleTickEvent()
 {
     if (mMode == Mode::List) {
-        if (mCounter > 0) {
+        if (mCounter > 0 && !holdForReader()) {
             mCounter--;
         }
         if (mCounter == 0) {
@@ -466,7 +571,7 @@ void PhoneNotificationView::handleTickEvent()
             presenter->play();
         }
     } else {
-        if (mCounter > 0) {
+        if (mCounter > 0 && !holdForReader()) {
             mCounter--;
         }
         if (mCounter == 0) {
@@ -493,6 +598,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
 
     if (mMode == Mode::List) {
         mCounter = skListTimeout;
+        mFacingTicks = 0;
         if (key == Gui::Config::Button::L1 && mSelected > 0) {
             mSelected--;
             layoutList();
@@ -511,6 +617,10 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
         presenter->close();
         return;
     }
+
+    // Any press means someone is reading: start the time again.
+    mCounter = readTimeout(*mNotification);
+    mFacingTicks = 0;
 
     if (key == Gui::Config::Button::L1) {
 
@@ -540,11 +650,15 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
 
     if (key == Gui::Config::Button::R2) {
         if (mNotification->getCategory() == PhoneNotification::Category::ACTIVE_CALL) {
-            // Do nothing
+            // Back to the watch; the call goes on.
+            presenter->dismissCall(mNotification);
+            presenter->close();
         } else if (mNotification->getCategory() == PhoneNotification::Category::INCOMING_CALL) {
-            // Mute
+            // Silence the watch and go back to it; the phone keeps ringing.
             mNotification->markAsRead();
             presenter->stopPlay();
+            presenter->dismissCall(mNotification);
+            presenter->close();
         } else if (mOpenedFromList) {
             // Back to the list it was opened from
             showList();
@@ -556,11 +670,29 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
 }
 
 void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category category)
-{ 
+{
     buttons.setL1(Buttons::NONE);
     buttons.setL2(Buttons::NONE);
     buttons.setR1(Buttons::NONE);
     buttons.setR2(Buttons::NONE);
+
+    // Old areas first, before anything moves.
+    labelMute.invalidate();
+    labelDecline.invalidate();
+    labelEndCall.invalidate();
+    labelAnswer.invalidate();
+    imageCallActive.invalidate();
+    imageCallIncoming.invalidate();
+    imageCallMissed.invalidate();
+    imageEmail.invalidate();
+    imageMessage.invalidate();
+    time.invalidate();
+    background.invalidate();
+    appIcon.invalidate();
+    appLine.invalidate();
+    accentRule.invalidate();
+    title.invalidate();
+    body.invalidate();
 
     labelMute.setVisible(false);
     labelDecline.setVisible(false);
@@ -575,63 +707,57 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
 
     time.setVisible(false);
 
-    // Calls keep the strip layout generated by TouchGFX Designer.
-    background.setVisible(true);
+    // Every kind is full screen now; the teal strip is no longer used.
+    background.setVisible(false);
     appIcon.setVisible(false);
     appLine.setVisible(false);
     accentRule.setVisible(false);
-    accentRule.invalidate();
-    appIcon.invalidate();   // old position, in case it was a list row
-    background.invalidate();
-    title.invalidate();     // old area, before it moves
-    body.invalidate();
 
-    title.setPosition(20, 94, 200, 23);
-    title.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
-    title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
-    body.setPosition(20, 122, 200, 22);
-    body.setLinespacing(0);
-    body.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
-    body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
-
+    const NotifApps::Identity id = NotifApps::Resolve(mNotification->getAppId(), category);
 
     switch (category) {
         case PhoneNotification::Category::ACTIVE_CALL:
-            buttons.setR1(Buttons::RED);
-            labelEndCall.setVisible(true);
-
-            time.setVisible(true);
-
-            imageCallActive.setVisible(true);
-
-            title.setX(75);
-            title.setWidth(145);
-            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
-            body.setX(75);
-            body.setWidth(145);
-            body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18_L));
-            break;
-        case PhoneNotification::Category::INCOMING_CALL:
-            buttons.setR1(Buttons::AMBER);
-            labelAnswer.setVisible(true);
-
+        case PhoneNotification::Category::INCOMING_CALL: {
+            const bool incoming = category == PhoneNotification::Category::INCOMING_CALL;
+            if (incoming) {
+                buttons.setR1(Buttons::AMBER);
+                labelAnswer.setVisible(true);
+                buttons.setL2(Buttons::RED);
+                labelDecline.setVisible(true);
+            } else {
+                buttons.setR1(Buttons::RED);
+                labelEndCall.setVisible(true);
+            }
+            // R2 leaves the screen while the call goes on (and silences
+            // the watch for an incoming one).
             buttons.setR2(Buttons::WHITE);
+            Unicode::snprintf(labelMuteBuffer, LABELMUTE_SIZE, "%s", incoming ? "Silence" : "Back");
             labelMute.setVisible(true);
 
-            buttons.setL2(Buttons::RED);
-            labelDecline.setVisible(true);
+            // The official call picture for the phone's own calls, the app's
+            // icon for app calls (WhatsApp, FaceTime...).
+            if (isPhoneApp(id) || mIconId == BITMAP_INVALID) {
+                touchgfx::Image &img = incoming ? imageCallIncoming : imageCallActive;
+                img.setXY(kCallImageX, kCallImageY);
+                img.setVisible(true);
+            } else {
+                appIcon.setXY(kIconX, kCallIconY);
+                appIcon.setVisible(true);
+            }
 
-            time.setVisible(true);
+            title.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
+            title.setLinespacing(0);
+            body.setPosition(30, kCallStatusY, 180, 24);
+            body.setLinespacing(0);
+            body.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
+            body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
 
-            imageCallIncoming.setVisible(true);
-
-            title.setX(75);
-            title.setWidth(145);
-            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
-            body.setX(75);
-            body.setWidth(145);
-            body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18_L));
+            time.setPosition(60, kCallTimerY, 120, 32);
+            time.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
+            time.setTypedText(touchgfx::TypedText(T_TMP_SEMIBOLD_25));
+            time.setVisible(!incoming);
             break;
+        }
         case PhoneNotification::Category::MISSED_CALL:
         case PhoneNotification::Category::EMAIL:
         case PhoneNotification::Category::MESSAGE:
@@ -640,9 +766,7 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
             buttons.setR1(Buttons::AMBER);
             buttons.setR2(Buttons::WHITE);
 
-            // Full screen: source app icon and line on top, sender, then up
-            // to five lines of message.
-            background.setVisible(false);
+            // Icon on top, sender, app and time, then the message.
             appLine.setVisible(true);
             accentRule.setVisible(true);
             if (mIconId != BITMAP_INVALID) {
@@ -654,16 +778,18 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
                         category != PhoneNotification::Category::MISSED_CALL);
                 imageEmail.setVisible(category == PhoneNotification::Category::EMAIL);
                 imageCallMissed.setVisible(category == PhoneNotification::Category::MISSED_CALL);
-                imageMessage.setY(kIconY);
-                imageEmail.setY(kIconY);
-                imageCallMissed.setY(kIconY);
+                imageMessage.setXY(kCallImageX, 0);
+                imageEmail.setXY(kCallImageX, 0);
+                imageCallMissed.setXY(kCallImageX, 0);
             }
 
             title.setPosition(kTextX, kTitleY, kTextW, 24);
+            title.setLinespacing(0);
             title.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
-            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+            title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
             body.setPosition(kTextX, kBodyY, kTextW, kBodyLines * kLineH + 2);
             body.setLinespacing(kLineSpacing);
+            body.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
             body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
             break;
     }
@@ -671,7 +797,7 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
     background.invalidate();
     appIcon.invalidate();
     appLine.invalidate();
-
+    accentRule.invalidate();
 
     labelMute.invalidate();
     labelDecline.invalidate();
@@ -692,19 +818,21 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
 
 void PhoneNotificationView::fillActiveCallTime()
 {
-    uint32_t timePass = presenter->getTimePassMs(mNotification->getRxTimeMs()) / 1000;
+    // Counted from when the watch saw the call answered: the phone does not
+    // send the call's duration.
+    uint32_t timePass = presenter->callElapsedMs(*mNotification) / 1000;
     uint16_t h = 0;
     uint8_t m = 0;
     uint8_t s = 0;
     Gui::Utils::sec2hms(timePass, h, m, s);
 
     if (h > 0) {
-        Unicode::snprintf(bodyFullBuffer, BODY_FULL_SIZE, "%u:%02u:%02u", h, m, s);
+        Unicode::snprintf(callTimeBuffer, CALLTIME_SIZE, "%u:%02u:%02u", h, m, s);
     } else {
-        Unicode::snprintf(bodyFullBuffer, BODY_FULL_SIZE, "%u:%02u", m, s);
+        Unicode::snprintf(callTimeBuffer, CALLTIME_SIZE, "%u:%02u", m, s);
     }
-    bodyFullBuffer[BODY_FULL_SIZE - 1] = 0; // ensure string termination
-    body.invalidate();
+    callTimeBuffer[CALLTIME_SIZE - 1] = 0; // ensure string termination
+    time.invalidate();
 }
 
 bool PhoneNotificationView::isHigherPriority(PhoneNotification::Category n, PhoneNotification::Category o)
@@ -785,7 +913,7 @@ void PhoneNotificationView::showList()
 
     mMode = Mode::List;
     mOpenedFromList = false;
-    mCounter = skListTimeout;
+    mCounter = mHidden ? skHiddenTimeout : skListTimeout;
 
     // Hide the single-notification widgets.
     background.setVisible(false);

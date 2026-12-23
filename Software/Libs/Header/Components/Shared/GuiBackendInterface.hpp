@@ -253,6 +253,12 @@ struct AccessoryScanStop {};
 //
 // The feed runs for as long as the screen is up, so that a bearing is ready
 // the moment one is asked for; a calibration is a separate run the user starts.
+// Phone notification on screen: watch the accelerometer (20 Hz) for the
+// wrist being turned to look (NotifApps::GlanceDetector), answered with
+// B2GEvent::WristRaise, and for the face staying up, answered with
+// B2GEvent::NotificationFacing. Sent with on=false when the popup closes.
+struct NotificationGlance { bool on; };
+
 struct MagFeedStart {};   // screen opened: start delivering MagAzimuth
 struct MagFeedStop {};    // screen closed: stop it, and end a run this screen started
 // Start a calibration of at most 'seconds'. Answered by MagCalDone: when the
@@ -374,6 +380,7 @@ using Data = std::variant<
         MagFeedStop,
         MagCalStart,
         MagCalCancel,
+        NotificationGlance,
 
         WatchFaceStopped,
         AppsIdle,
@@ -478,6 +485,12 @@ struct PhoneNotificationRemove {
 // The wrist-raise gesture fired (the same one that wakes the backlight).
 // Only sent while lift-to-wake is on.
 struct WristRaise {
+};
+
+// While a phone notification is up: whether the face is turned up and steady
+// (someone is reading). Sent on change only.
+struct NotificationFacing {
+    bool facing;
 };
 
 // Current Now Playing media state (cleared snapshot on disconnect).
@@ -688,6 +701,7 @@ using Data = std::variant<
         PhoneNotificationAdd,
         PhoneNotificationRemove,
         WristRaise,
+        NotificationFacing,
 
         MediaNowPlaying,
         MediaControlRequest,

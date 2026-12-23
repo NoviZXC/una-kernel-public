@@ -8,6 +8,7 @@
  */
 
 #include "Backend.hpp"
+#include "SDK/SensorLayer/DataParsers/SensorDataParserAccelerometer.hpp"
 
 #define LOG_MODULE_PRX      "Backend"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
@@ -120,6 +121,7 @@ Backend::Backend()
                        RTC_BRK_REG_WATCH_ALTITUDE_CRC)
     , mSettings(Settings::AppSorting::GetInstance().getSettings())
     , mWristWake(SDK::Sensor::Type::WRIST_MOTION, this)
+    , mGlanceAccel(SDK::Sensor::Type::ACCELEROMETER, this, 50, 100)
 {
 }
 
@@ -472,7 +474,33 @@ void Backend::onSdlNewData(uint16_t                 handle,
                            uint16_t                 count,
                            uint16_t                 stride)
 {
-    if (!mWristWake.matchesDriver(handle) || count == 0) {
+    if (count == 0) {
+        return;
+    }
+
+    if (mGlanceAccel.matchesDriver(handle)) {
+        SDK::Sensor::DataBatch data(base, count, stride);
+        bool glance = false;
+        for (uint16_t i = 0; i < count; ++i) {
+            SDK::SensorDataParser::Accelerometer a(data[i]);
+            float x = 0, y = 0, z = 0;
+            if (a.getXYZ(x, y, z)) {
+                glance = mGlance.feed(x, y, z, a.getTimestamp()) || glance;
+            }
+        }
+        if (glance) {
+            LOG_INFO("Notification glance\n");
+            ComponentFactory::GetInstance().getBacklight().on(backlightTimeoutMs());
+            sendEventToGui(B2GEvent::WristRaise {});
+        }
+        if (mGlance.facing() != mGlanceFacing) {
+            mGlanceFacing = mGlance.facing();
+            sendEventToGui(B2GEvent::NotificationFacing {mGlanceFacing});
+        }
+        return;
+    }
+
+    if (!mWristWake.matchesDriver(handle)) {
         return;
     }
 
@@ -1991,6 +2019,22 @@ void Backend::guiHandler(const G2BEvent::AccessoryScanStart &evt)
 {
     if (Ble::AccessoryCentral *c = Ble::AccessoryCentral::instance()) {
         c->startDiscoveryScan(this);
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::NotificationGlance &evt)
+{
+    if (evt.on == mGlanceAccel.isConnected()) {
+        return;
+    }
+    mGlanceFacing = false;
+    if (evt.on) {
+        mGlance.reset();
+        if (!mGlanceAccel.connect()) {
+            LOG_WARNING("No accelerometer for notification glance\n");
+        }
+    } else {
+        mGlanceAccel.disconnect();
     }
 }
 
