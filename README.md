@@ -60,7 +60,7 @@ Commit your changes before you build. Changes made directly on a release tag may
 
 Leave the version to the build: don't create tags of your own, which the build would use whatever their names, and don't set `BUILD_VERSION`. Crash reports are matched to releases by version, so a custom build with a release's version is mistaken for that release.
 
-The build writes the version into `Software/App/UnaWatch-CubeIDE/.settings/org.eclipse.cdt.core.prefs` and rewrites `Software/App/UnaWatch-CubeIDE/.project`, and both count as changes; restore them with `git checkout -- Software/App/UnaWatch-CubeIDE/.settings Software/App/UnaWatch-CubeIDE/.project` before building again.
+The build writes the version into `Software/App/UnaWatch-CubeIDE/.settings/org.eclipse.cdt.core.prefs` and rewrites `Software/App/UnaWatch-CubeIDE/.project`, and both count as changes; restore them with `git checkout -- Software/App/UnaWatch-CubeIDE/.settings Software/App/UnaWatch-CubeIDE/.project` before building again. That also discards your own changes to these files, such as a source file linked in `.project`, so commit those before you build.
 
 A build of a release tag produces the same `.ota` as that release.
 
