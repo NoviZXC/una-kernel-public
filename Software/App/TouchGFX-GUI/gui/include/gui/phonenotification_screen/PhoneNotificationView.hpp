@@ -3,6 +3,7 @@
 
 #include <gui_generated/phonenotification_screen/PhoneNotificationViewBase.hpp>
 #include <gui/phonenotification_screen/PhoneNotificationPresenter.hpp>
+#include <touchgfx/containers/Container.hpp>
 #include <touchgfx/widgets/Box.hpp>
 #include <touchgfx/widgets/Image.hpp>
 #include <touchgfx/widgets/TextAreaWithWildcard.hpp>
@@ -13,7 +14,9 @@
  *
  * Two modes:
  *  - Single: one notification full screen (source-app icon, app and time,
- *    sender, up to five lines). Calls always use this mode.
+ *    sender, four lines of text at a time). L1/L2 scroll a longer text
+ *    three lines up/down; a bar on the right shows where you are.
+ *    Calls always use this mode.
  *  - List: when two or more messages arrive within 30 s of each other, one
  *    row per notification, oldest at the top, the newest selected in the
  *    middle. L1/L2 move the selection, R1 opens it full screen (R2 there
@@ -107,6 +110,16 @@ protected:
     void closeDone();
     bool isHigherPriority(PhoneNotification::Category n, PhoneNotification::Category o);
 
+    // --- Scrolling a long message (single mode, not calls) ---
+    /// Measures the text, keeps the scroll inside it, places the bar.
+    void layoutBody(bool keepScroll);
+    /// dir -1 up, +1 down. @return true if it moved.
+    bool scrollBody(int8_t dir);
+    bool canScroll() const { return mBodyMaxScroll > 0; }
+    int16_t mScrollY = 0;
+    int16_t mBodyMaxScroll = 0;
+    uint32_t mScrollUid = 0;
+
     /// Fills the app line ("WhatsApp · 21:34") and composes the app icon.
     void fillSourceApp();
 
@@ -142,10 +155,15 @@ protected:
     static const uint16_t APPLINE_SIZE = 40;
     touchgfx::Unicode::UnicodeChar appLineBuffer[APPLINE_SIZE] {};
 
-    // Replaces the generated 100-character body buffer: five lines of text
-    // need more room than the one-line strip did.
-    static const uint16_t BODY_FULL_SIZE = 260;
+    // Replaces the generated 100-character body buffer. The phone sends up
+    // to 2040 bytes of message (NotificationService asks for
+    // sizeof(mBuffer) - 8); this keeps all of it, scrolled in bodyClip.
+    static const uint16_t BODY_FULL_SIZE = 2100;
     touchgfx::Unicode::UnicodeChar bodyFullBuffer[BODY_FULL_SIZE] {};
+
+    touchgfx::Container bodyClip;   ///< the visible window of the message
+    touchgfx::Box scrollTrack;
+    touchgfx::Box scrollThumb;
 
     uint8_t mIconPixels[NotifApps::kIconWH * NotifApps::kIconWH] {};
     touchgfx::BitmapId mIconId = touchgfx::BITMAP_INVALID;
@@ -174,7 +192,7 @@ protected:
     static const uint16_t CALLTIME_SIZE = 12;
     touchgfx::Unicode::UnicodeChar callTimeBuffer[CALLTIME_SIZE] {};
 
-    char mUtf8[1024] {};    ///< Scratch for sanitised UTF-8.
+    char mUtf8[2400] {};    ///< Scratch for sanitised UTF-8.
 };
 
 #endif // PHONENOTIFICATIONVIEW_HPP

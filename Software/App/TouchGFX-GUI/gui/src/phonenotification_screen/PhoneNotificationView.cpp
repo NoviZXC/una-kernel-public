@@ -20,6 +20,12 @@ constexpr int16_t kBodyY = 102;
 constexpr int16_t kBodyLines = 4;
 constexpr int16_t kLineSpacing = -2;
 constexpr int16_t kLineH = 24 + kLineSpacing;  // Montserrat 18: 24 px font height
+constexpr int16_t kBodyH = kBodyLines * kLineH + 2;
+// A press scrolls three lines: the last line seen stays on screen.
+constexpr int16_t kScrollStep = (kBodyLines - 1) * kLineH;
+// Scroll bar right of the text column, inside the circle at that height.
+constexpr int16_t kScrollBarX = kTextX + kTextW + 4;
+constexpr int16_t kScrollThumbMinH = 10;
 
 // Calls: the call picture (or the app's icon for app calls) on top, the
 // caller large, then what kind of call and, once answered, how long.
@@ -78,6 +84,22 @@ void PhoneNotificationView::setupScreen()
 
     body.setWildcard(bodyFullBuffer);
     time.setWildcard(callTimeBuffer);   // room for h:mm:ss
+
+    // The body goes into a clipping window, in its place among the
+    // generated widgets, so a long message can move up inside it.
+    remove(body);
+    bodyClip.setPosition(0, 0, HAL::DISPLAY_WIDTH, HAL::DISPLAY_HEIGHT);
+    bodyClip.add(body);
+    insert(&buttons, bodyClip);
+
+    scrollTrack.setPosition(kScrollBarX, kBodyY, 2, kBodyH);
+    scrollTrack.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
+    scrollTrack.setVisible(false);
+    add(scrollTrack);
+    scrollThumb.setPosition(kScrollBarX, kBodyY, 2, kBodyH);
+    scrollThumb.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
+    scrollThumb.setVisible(false);
+    add(scrollThumb);
 
     mIconId = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconWH,
             NotifApps::kIconWH, mIconPixels, Bitmap::ABGR2222);
@@ -338,6 +360,75 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
     if (isHiddenNow()) {
         fillHiddenSingle();
     }
+
+    if (!isCallCategory(mNotification->getCategory())) {
+        // The phone re-sending the same message keeps the place.
+        const bool same = mScrollUid == mNotification->getUid() && !isHiddenNow();
+        mScrollUid = isHiddenNow() ? 0 : mNotification->getUid();
+        layoutBody(same);
+    }
+}
+
+void PhoneNotificationView::layoutBody(bool keepScroll)
+{
+    bodyClip.invalidate();
+    body.setWidth(kTextW);
+    body.resizeHeightToCurrentText();
+    if (body.getHeight() < kBodyH) {
+        body.setHeight(kBodyH);
+    }
+    const int16_t extra = body.getHeight() - kBodyH;
+    // Whole lines, so the window never stops half way through a line.
+    mBodyMaxScroll = extra > 0 ? static_cast<int16_t>(((extra + kLineH - 1) / kLineH) * kLineH) : 0;
+    if (!keepScroll) {
+        mScrollY = 0;
+    }
+    if (mScrollY > mBodyMaxScroll) {
+        mScrollY = mBodyMaxScroll;
+    }
+    body.setY(-mScrollY);
+    bodyClip.invalidate();
+
+    scrollTrack.invalidate();
+    scrollThumb.invalidate();
+    scrollTrack.setVisible(canScroll());
+    scrollThumb.setVisible(canScroll());
+    if (canScroll()) {
+        const int32_t total = mBodyMaxScroll + kBodyH;
+        int16_t h = static_cast<int16_t>((int32_t)kBodyH * kBodyH / total);
+        if (h < kScrollThumbMinH) {
+            h = kScrollThumbMinH;
+        }
+        const int16_t y = static_cast<int16_t>(kBodyY +
+                (int32_t)(kBodyH - h) * mScrollY / mBodyMaxScroll);
+        scrollThumb.setPosition(kScrollBarX, y, 2, h);
+    }
+    scrollTrack.invalidate();
+    scrollThumb.invalidate();
+
+    // The left buttons light up while there is more to read that way.
+    buttons.setL1(mScrollY > 0 ? Buttons::WHITE : Buttons::NONE);
+    buttons.setL2(mScrollY < mBodyMaxScroll ? Buttons::WHITE : Buttons::NONE);
+}
+
+bool PhoneNotificationView::scrollBody(int8_t dir)
+{
+    if (!canScroll()) {
+        return false;
+    }
+    int16_t y = static_cast<int16_t>(mScrollY + dir * kScrollStep);
+    if (y < 0) {
+        y = 0;
+    }
+    if (y > mBodyMaxScroll) {
+        y = mBodyMaxScroll;
+    }
+    if (y == mScrollY) {
+        return false;
+    }
+    mScrollY = y;
+    layoutBody(true);
+    return true;
 }
 
 uint16_t PhoneNotificationView::readTimeout(const PhoneNotification &n) const
@@ -654,8 +745,14 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
     mCounter = readTimeout(*mNotification);
     restartLimits();
 
-    if (key == Gui::Config::Button::L1) {
-
+    if (!isCallCategory(mNotification->getCategory()) &&
+            (key == Gui::Config::Button::L1 || key == Gui::Config::Button::L2)) {
+        // Scroll a long message; each press gives another full 25 s.
+        scrollBody(key == Gui::Config::Button::L1 ? -1 : 1);
+        if (mCounter < skMaxOpen) {
+            mCounter = skMaxOpen;
+        }
+        return;
     }
 
     if (key == Gui::Config::Button::L2) {
@@ -725,6 +822,12 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
     accentRule.invalidate();
     title.invalidate();
     body.invalidate();
+    bodyClip.invalidate();
+    scrollTrack.invalidate();
+    scrollThumb.invalidate();
+    scrollTrack.setVisible(false);
+    scrollThumb.setVisible(false);
+    mBodyMaxScroll = 0;
 
     labelMute.setVisible(false);
     labelDecline.setVisible(false);
@@ -779,7 +882,9 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
 
             title.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
             title.setLinespacing(0);
+            bodyClip.setPosition(0, 0, HAL::DISPLAY_WIDTH, HAL::DISPLAY_HEIGHT);
             body.setPosition(30, kCallStatusY, 180, 24);
+            body.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
             body.setLinespacing(0);
             body.setColor(touchgfx::Color::getColorFromRGB(128, 128, 128));
             body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_ITALIC_18));
@@ -819,7 +924,11 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
             title.setLinespacing(0);
             title.setColor(touchgfx::Color::getColorFromRGB(255, 255, 255));
             title.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
-            body.setPosition(kTextX, kBodyY, kTextW, kBodyLines * kLineH + 2);
+            // The window shows four lines; the text inside is as tall as it
+            // needs (layoutBody) and moves up as it is scrolled.
+            bodyClip.setPosition(kTextX, kBodyY, kTextW, kBodyH);
+            body.setPosition(0, -mScrollY, kTextW, kBodyH);
+            body.setWideTextAction(WIDE_TEXT_WORDWRAP);
             body.setLinespacing(kLineSpacing);
             body.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
             body.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
@@ -846,6 +955,7 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
 
     title.invalidate();
     body.invalidate();
+    bodyClip.invalidate();
 }
 
 void PhoneNotificationView::fillActiveCallTime()
@@ -951,6 +1061,10 @@ void PhoneNotificationView::showList()
     background.setVisible(false);
     title.setVisible(false);
     body.setVisible(false);
+    scrollTrack.invalidate();
+    scrollThumb.invalidate();
+    scrollTrack.setVisible(false);
+    scrollThumb.setVisible(false);
     appLine.setVisible(false);
     accentRule.setVisible(false);
     appIcon.setVisible(false);
