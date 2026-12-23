@@ -11,11 +11,34 @@ constexpr int16_t kTextW = 170;
 constexpr int16_t kIconX = 102;
 constexpr int16_t kIconY = 6;
 constexpr int16_t kAppLineY = 42;
-constexpr int16_t kTitleY = 68;
-constexpr int16_t kBodyY = 92;
+constexpr int16_t kRuleY = 68;      // short accent-coloured rule under the app line
+constexpr int16_t kTitleY = 72;
+constexpr int16_t kBodyY = 96;
 constexpr int16_t kBodyLines = 5;
 constexpr int16_t kLineSpacing = -2;
 constexpr int16_t kLineH = 24 + kLineSpacing;  // Montserrat 18: 24 px font height
+
+// List layout. Rows sit around the selection, which stays in the middle of
+// the dial; each row is inset to follow the circle.
+constexpr int16_t kHeaderY = 10;
+constexpr int16_t kRowH = 30;
+constexpr int16_t kSelY = 98;       // selected row: sender + two lines
+constexpr int16_t kSelH = 78;
+struct RowGeom { int16_t y; int16_t iconX; int16_t textX; int16_t textW; };
+// Slots 0,1 above the selection, 3,4 below; slot 2 is the selected row
+// (its icon sits before the sender, the snippet spans the text column).
+constexpr RowGeom kRows[5] = {
+    {kSelY - 2 * kRowH - 2,     40, 70, 130},
+    {kSelY - kRowH - 1,         30, 60, 150},
+    {kSelY + 4,                 kTextX, kTextX + 30, kTextW - 30},
+    {kSelY + kSelH + 2,         34, 64, 146},
+    {kSelY + kSelH + kRowH + 2, 60, 90, 92},
+};
+
+touchgfx::colortype accentColor(const NotifApps::Color2 &c)
+{
+    return touchgfx::Color::getColorFromRGB(c.r * 85, c.g * 85, c.b * 85);
+}
 } // namespace
 
 PhoneNotificationView::PhoneNotificationView()
@@ -46,6 +69,61 @@ void PhoneNotificationView::setupScreen()
     appLine.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
     appLine.setVisible(false);
     add(appLine);
+
+    accentRule.setPosition(108, kRuleY, 24, 2);
+    accentRule.setVisible(false);
+    add(accentRule);
+
+    // List mode
+    listHeader.setPosition(40, kHeaderY, 160, 24);
+    listHeader.setColor(touchgfx::Color::getColorFromRGB(170, 170, 170));
+    listHeader.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
+    listHeader.setWildcard(listHeaderBuffer);
+    listHeader.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18));
+    listHeader.setVisible(false);
+    add(listHeader);
+
+    selRuleTop.setPosition(30, kSelY - 1, 180, 1);
+    selRuleTop.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
+    selRuleTop.setVisible(false);
+    add(selRuleTop);
+    selRuleBottom.setPosition(30, kSelY + kSelH, 180, 1);
+    selRuleBottom.setColor(touchgfx::Color::getColorFromRGB(85, 85, 85));
+    selRuleBottom.setVisible(false);
+    add(selRuleBottom);
+    selBar.setPosition(26, kSelY + 6, 3, kSelH - 12);
+    selBar.setVisible(false);
+    add(selBar);
+
+    for (uint8_t i = 0; i < kSlots; ++i) {
+        mRowIconId[i] = Bitmap::dynamicBitmapCreateExternal(NotifApps::kIconSmallWH,
+                NotifApps::kIconSmallWH, mRowPixels[i], Bitmap::ABGR2222);
+        rowIcon[i].setXY(kRows[i].iconX, kRows[i].y + 3);
+        if (mRowIconId[i] != BITMAP_INVALID) {
+            rowIcon[i].setBitmap(Bitmap(mRowIconId[i]));
+        }
+        rowIcon[i].setVisible(false);
+        add(rowIcon[i]);
+    }
+    for (uint8_t i = 0; i < kSlots; ++i) {
+        rowText[i].setPosition(kRows[i].textX, kRows[i].y + 3, kRows[i].textW, 24);
+        rowText[i].setColor(i == kCenterSlot ?
+                touchgfx::Color::getColorFromRGB(255, 255, 255) :
+                touchgfx::Color::getColorFromRGB(170, 170, 170));
+        rowText[i].setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
+        rowText[i].setWildcard(rowBuffer[i]);
+        rowText[i].setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+        rowText[i].setVisible(false);
+        add(rowText[i]);
+    }
+    rowSnippet.setPosition(kTextX, kSelY + 30, kTextW, 2 * kLineH + 2);
+    rowSnippet.setLinespacing(kLineSpacing);
+    rowSnippet.setColor(touchgfx::Color::getColorFromRGB(192, 192, 192));
+    rowSnippet.setWideTextAction(WIDE_TEXT_WORDWRAP_ELLIPSIS);
+    rowSnippet.setWildcard(rowSnippetBuffer);
+    rowSnippet.setTypedText(touchgfx::TypedText(T_TMP_MONTSERRAT_SEMIBOLD_18_L));
+    rowSnippet.setVisible(false);
+    add(rowSnippet);
 }
 
 void PhoneNotificationView::tearDownScreen()
@@ -53,6 +131,12 @@ void PhoneNotificationView::tearDownScreen()
     if (mIconId != BITMAP_INVALID) {
         Bitmap::dynamicBitmapDelete(mIconId);
         mIconId = BITMAP_INVALID;
+    }
+    for (auto &id : mRowIconId) {
+        if (id != BITMAP_INVALID) {
+            Bitmap::dynamicBitmapDelete(id);
+            id = BITMAP_INVALID;
+        }
     }
     PhoneNotificationViewBase::tearDownScreen();
 }
@@ -64,6 +148,8 @@ void PhoneNotificationView::fillSourceApp()
 
     NotifApps::ComposeIcon(id, mIconPixels);
     appIcon.invalidate();
+    accentRule.setColor(accentColor(id.accent));
+    accentRule.invalidate();
 
     const std::tm ts = mNotification->getTimestamp();
     if (id.name != nullptr) {
@@ -78,13 +164,85 @@ void PhoneNotificationView::fillSourceApp()
     appLine.invalidate();
 }
 
+bool PhoneNotificationView::isCallCategory(PhoneNotification::Category c)
+{
+    return c == PhoneNotification::Category::INCOMING_CALL ||
+            c == PhoneNotification::Category::ACTIVE_CALL;
+}
+
 void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> notification)
 {
     if (notification == nullptr) {
         return;
     }
 
-    if (mNotification != notification) {
+    // Calls, and anything while a call is on screen, keep the original
+    // single-notification behaviour and its priorities.
+    const bool callOnScreen = mMode == Mode::Single && mNotification &&
+            isCallCategory(mNotification->getCategory());
+    if (isCallCategory(notification->getCategory()) || callOnScreen) {
+        mOpenedFromList = false;
+        if (mMode == Mode::List) {
+            // A call takes over the list, with its own alert.
+            hideList();
+            title.setVisible(true);
+            body.setVisible(true);
+            mMode = Mode::Single;
+            mNotification = nullptr;
+        }
+        showSingle(notification);
+        return;
+    }
+
+    const bool arrived = rebuildBurst();
+    if (mBurstCount >= 2) {
+        if (arrived) {
+            presenter->play();
+            mSelected = static_cast<int8_t>(mBurstCount - 1);   // newest
+            mOpenedFromList = false;
+            showList();
+        } else if (mMode == Mode::List) {
+            layoutList();
+        }
+        // In single mode opened from the list, a re-post just refreshes.
+        return;
+    }
+
+    mOpenedFromList = false;
+    showSingle(notification);
+}
+
+void PhoneNotificationView::refresh()
+{
+    if (mMode != Mode::List) {
+        return;
+    }
+    rebuildBurst();
+    if (mBurstCount >= 2) {
+        if (mSelected >= mBurstCount) {
+            mSelected = static_cast<int8_t>(mBurstCount - 1);
+        }
+        layoutList();
+    } else if (mBurstCount == 1) {
+        showSingle(mBurst[0]);      // mode is List: shown without a new alert
+    } else {
+        presenter->close();
+    }
+}
+
+void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notification)
+{
+    if (notification == nullptr) {
+        return;
+    }
+
+    if (mMode == Mode::List) {
+        hideList();
+        title.setVisible(true);
+        body.setVisible(true);
+        mMode = Mode::Single;
+        mNotification = notification;   // chosen from the list: no alert
+    } else if (mNotification != notification) {
         if (mNotification) {
             if (!isHigherPriority(notification->getCategory(), mNotification->getCategory())) {
                 return;
@@ -147,6 +305,32 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
 
 void PhoneNotificationView::removed(uint32_t uid, bool all)
 {
+    if (!all && (mMode == Mode::List || mOpenedFromList)) {
+        const bool onScreen = mNotification != nullptr && mNotification->getUid() == uid;
+        rebuildBurst();
+        if (mMode == Mode::List && mBurstCount >= 2) {
+            if (mSelected >= mBurstCount) {
+                mSelected = static_cast<int8_t>(mBurstCount - 1);
+            }
+            layoutList();
+            return;
+        }
+        if (mMode == Mode::List && mBurstCount == 0) {
+            presenter->close();
+            return;
+        }
+        if (mMode == Mode::Single && !onScreen) {
+            return;     // something else in the burst went away
+        }
+        if (mBurstCount == 1) {
+            // One left: show it full screen, without alerting again.
+            mOpenedFromList = false;
+            mMode = Mode::List;
+            showSingle(mBurst[0]);
+            return;
+        }
+    }
+
     if (all || (mNotification != nullptr && mNotification->getUid() == uid)) {
 
         if (mNotification != nullptr) { 
@@ -175,6 +359,16 @@ bool PhoneNotificationView::isCall()
 
 void PhoneNotificationView::handleTickEvent()
 {
+    if (mMode == Mode::List) {
+        if (mCounter > 0) {
+            mCounter--;
+        }
+        if (mCounter == 0) {
+            presenter->close();
+        }
+        return;
+    }
+
     if (mNotification == nullptr) {
         presenter->close();
         return;
@@ -196,13 +390,33 @@ void PhoneNotificationView::handleTickEvent()
             mCounter--;
         }
         if (mCounter == 0) {
-            presenter->close();
+            if (mOpenedFromList) {
+                showList();     // back to the list it was opened from
+            } else {
+                presenter->close();
+            }
         }
     }
 }
 
 void PhoneNotificationView::handleKeyEvent(uint8_t key)
 {
+    if (mMode == Mode::List) {
+        mCounter = skListTimeout;
+        if (key == Gui::Config::Button::L1 && mSelected > 0) {
+            mSelected--;
+            layoutList();
+        } else if (key == Gui::Config::Button::L2 && mSelected + 1 < mBurstCount) {
+            mSelected++;
+            layoutList();
+        } else if (key == Gui::Config::Button::R1) {
+            openSelected();
+        } else if (key == Gui::Config::Button::R2) {
+            presenter->close();
+        }
+        return;
+    }
+
     if (mNotification == nullptr) {
         presenter->close();
         return;
@@ -241,6 +455,9 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
             // Mute
             mNotification->markAsRead();
             presenter->stopPlay();
+        } else if (mOpenedFromList) {
+            // Back to the list it was opened from
+            showList();
         } else {
             // Hide message
             presenter->close();
@@ -272,6 +489,9 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
     background.setVisible(true);
     appIcon.setVisible(false);
     appLine.setVisible(false);
+    accentRule.setVisible(false);
+    accentRule.invalidate();
+    appIcon.invalidate();   // old position, in case it was a list row
     background.invalidate();
     title.invalidate();     // old area, before it moves
     body.invalidate();
@@ -334,7 +554,9 @@ void PhoneNotificationView::setCategoryStyle(PhoneNotification::Category categor
             // to five lines of message.
             background.setVisible(false);
             appLine.setVisible(true);
+            accentRule.setVisible(true);
             if (mIconId != BITMAP_INVALID) {
+                appIcon.setXY(kIconX, kIconY);
                 appIcon.setVisible(true);
             } else {
                 // No free dynamic bitmap slot: fall back to the category icon.
@@ -412,4 +634,173 @@ bool PhoneNotificationView::isHigherPriority(PhoneNotification::Category n, Phon
             break;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------------
+// List mode
+// ---------------------------------------------------------------------------
+
+bool PhoneNotificationView::rebuildBurst()
+{
+    std::shared_ptr<PhoneNotification> prev[NotifApps::kBurstMax];
+    const uint8_t prevCount = mBurstCount;
+    for (uint8_t i = 0; i < prevCount; ++i) {
+        prev[i] = mBurst[i];
+    }
+
+    for (auto &p : mBurst) {
+        p.reset();
+    }
+    mBurstCount = static_cast<uint8_t>(presenter->getBurst(mBurst));
+
+    bool arrived = false;
+    for (uint8_t i = 0; i < mBurstCount; ++i) {
+        bool known = false;
+        for (uint8_t k = 0; k < prevCount; ++k) {
+            known = known || (prev[k] && *prev[k] == *mBurst[i]);
+        }
+        // The one already on screen in single mode is not a new arrival.
+        known = known || (mNotification && *mNotification == *mBurst[i]);
+        arrived = arrived || !known;
+    }
+    return arrived;
+}
+
+void PhoneNotificationView::hideList()
+{
+    listHeader.setVisible(false);
+    selBar.setVisible(false);
+    selRuleTop.setVisible(false);
+    selRuleBottom.setVisible(false);
+    rowSnippet.setVisible(false);
+    for (uint8_t i = 0; i < kSlots; ++i) {
+        rowIcon[i].setVisible(false);
+        rowText[i].setVisible(false);
+    }
+    invalidate();
+}
+
+void PhoneNotificationView::showList()
+{
+    rebuildBurst();
+    if (mBurstCount < 2) {
+        // The burst shrank while a notification was open: nothing to go
+        // back to.
+        presenter->close();
+        return;
+    }
+    if (mSelected >= mBurstCount) {
+        mSelected = static_cast<int8_t>(mBurstCount - 1);
+    }
+
+    mMode = Mode::List;
+    mOpenedFromList = false;
+    mCounter = skListTimeout;
+
+    // Hide the single-notification widgets.
+    background.setVisible(false);
+    title.setVisible(false);
+    body.setVisible(false);
+    appLine.setVisible(false);
+    accentRule.setVisible(false);
+    appIcon.setVisible(false);
+    time.setVisible(false);
+    imageCallActive.setVisible(false);
+    imageCallIncoming.setVisible(false);
+    imageCallMissed.setVisible(false);
+    imageEmail.setVisible(false);
+    imageMessage.setVisible(false);
+    labelMute.setVisible(false);
+    labelDecline.setVisible(false);
+    labelEndCall.setVisible(false);
+    labelAnswer.setVisible(false);
+
+    buttons.setL1(Buttons::WHITE);
+    buttons.setL2(Buttons::WHITE);
+    buttons.setR1(Buttons::AMBER);
+    buttons.setR2(Buttons::WHITE);
+
+    for (uint8_t i = 0; i < mBurstCount; ++i) {
+        mBurst[i]->markAsShown();
+    }
+
+    layoutList();
+    invalidate();
+}
+
+void PhoneNotificationView::layoutList()
+{
+    // "3 notifications", or "2 / 3" style position when scrolling would help.
+    std::snprintf(mUtf8, sizeof(mUtf8), "%u notifications", (unsigned)mBurstCount);
+    Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), listHeaderBuffer,
+            sizeof(listHeaderBuffer) / sizeof(listHeaderBuffer[0]));
+    listHeader.setVisible(true);
+    listHeader.invalidate();
+
+    buttons.setL1(mSelected > 0 ? Buttons::WHITE : Buttons::NONE);
+    buttons.setL2(mSelected + 1 < mBurstCount ? Buttons::WHITE : Buttons::NONE);
+
+    for (uint8_t slot = 0; slot < kSlots; ++slot) {
+        const int idx = mSelected + static_cast<int>(slot) - kCenterSlot;
+        const bool used = idx >= 0 && idx < mBurstCount;
+        rowText[slot].invalidate();
+
+        rowIcon[slot].invalidate();
+        if (!used) {
+            rowText[slot].setVisible(false);
+            rowIcon[slot].setVisible(false);
+            continue;
+        }
+
+        const auto &n = mBurst[idx];
+        const NotifApps::Identity id = NotifApps::Resolve(n->getAppId(), n->getCategory());
+
+        // Row text: the sender; the app name when there is none.
+        const char *who = n->getTitle().empty() ? (id.name ? id.name : "") : n->getTitle().c_str();
+        NotifApps::SanitizeUtf8(who, mUtf8, sizeof(mUtf8));
+        Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowBuffer[slot], ROW_SIZE);
+        rowBuffer[slot][ROW_SIZE - 1] = 0;
+        rowText[slot].setVisible(true);
+        rowText[slot].invalidate();
+
+        NotifApps::ComposeIcon(id, mRowPixels[slot], NotifApps::kIconSmallWH);
+        rowIcon[slot].setVisible(mRowIconId[slot] != BITMAP_INVALID);
+        rowIcon[slot].invalidate();
+
+        if (slot == kCenterSlot) {
+            selBar.setColor(accentColor(id.accent));
+            selBar.setVisible(true);
+            selBar.invalidate();
+            selRuleTop.setVisible(true);
+            selRuleBottom.setVisible(true);
+
+            // Snippet: the message, or the subtitle when there is no message.
+            const std::string &src = n->getMsg().empty() ? n->getSubTitle() : n->getMsg();
+            NotifApps::SanitizeUtf8(src.c_str(), mUtf8, sizeof(mUtf8));
+            for (char *c = mUtf8; *c; ++c) {
+                if (*c == '\n') {
+                    *c = ' ';   // one line
+                }
+            }
+            Unicode::fromUTF8(reinterpret_cast<const uint8_t *>(mUtf8), rowSnippetBuffer, SNIPPET_SIZE);
+            rowSnippetBuffer[SNIPPET_SIZE - 1] = 0;
+            rowSnippet.setVisible(true);
+            rowSnippet.invalidate();
+        }
+    }
+}
+
+void PhoneNotificationView::openSelected()
+{
+    if (mSelected < 0 || mSelected >= mBurstCount) {
+        return;
+    }
+    std::shared_ptr<PhoneNotification> n = mBurst[mSelected];
+
+    hideList();
+    title.setVisible(true);
+    body.setVisible(true);
+    mMode = Mode::List;         // showSingle() switches it and skips the alert
+    showSingle(n);
+    mOpenedFromList = true;
 }

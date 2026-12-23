@@ -25,12 +25,13 @@ namespace {
  * one per icon on the arc -- one more than there are resting positions, since
  * one is entering as another leaves -- plus the enlarged centre icon, and
  * the tracking menu's wheel two per row it keeps loaded. One more is reserved
- * for the running app's own frame, and one for the phone notification
- * screens' source-app icon (popup or details, never both). Exhausting the
+ * for the running app's own frame, and six for the phone notification
+ * popup (its source-app icon plus five list-row icons; the details screen
+ * takes one, never at the same time). Exhausting the
  * table is silent -- dynamicBitmapCreateExternal just returns BITMAP_INVALID
  * and the icon does not draw -- so leave headroom above the worst case.
  */
-constexpr uint32_t kDynamicBitmaps = 18;
+constexpr uint32_t kDynamicBitmaps = 23;
 } // namespace
 
 #if defined(SIMULATOR)

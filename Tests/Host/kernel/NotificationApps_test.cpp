@@ -5,6 +5,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "Components/Shared/NotificationApps.hpp"
 
@@ -168,4 +169,69 @@ TEST(NotificationApps, SanitizeHandlesNullAndEmpty)
     EXPECT_EQ(out[0], '\0');
     EXPECT_EQ(Sanitize(""), "");
     EXPECT_EQ(NotifApps::SanitizeUtf8("abc", nullptr, 0), 0u);
+}
+
+TEST(NotificationApps, SmallIconIsADiscWithAGlyph)
+{
+    constexpr uint32_t W = NotifApps::kIconSmallWH;
+    uint8_t px[W * W];
+    NotifApps::ComposeIcon({nullptr, NotifGlyph::Mail, {0, 0, 2}}, px, W);
+    EXPECT_EQ(px[0] >> 6, 0);                       // transparent corner
+    EXPECT_EQ(px[(W / 2) * W + 1] >> 6, 3);         // opaque edge
+    int white = 0;
+    for (uint8_t p : px) {
+        white += (p == 0xFF);
+    }
+    EXPECT_GT(white, 40);                           // the glyph is there
+}
+
+TEST(NotificationApps, ComposeRejectsOutOfRangeSizes)
+{
+    uint8_t px[4] = {1, 2, 3, 4};
+    NotifApps::ComposeIcon({nullptr, NotifGlyph::Chat, {0, 3, 1}}, px, 2);
+    EXPECT_EQ(px[0], 1);
+}
+
+namespace {
+std::vector<int> Burst(std::vector<uint32_t> rx, size_t maxItems = NotifApps::kBurstMax)
+{
+    uint8_t idx[NotifApps::kBurstMax] {};
+    const size_t n = NotifApps::SelectBurst(rx.data(), rx.size(),
+            NotifApps::kBurstGapMs, maxItems, idx);
+    return std::vector<int>(idx, idx + n);
+}
+} // namespace
+
+TEST(NotificationApps, LoneNotificationIsABurstOfOne)
+{
+    EXPECT_EQ(Burst({100000}), (std::vector<int>{0}));
+    // An older one 31 s before does not join.
+    EXPECT_EQ(Burst({100000, 131001}), (std::vector<int>{1}));
+}
+
+TEST(NotificationApps, NotificationsWithin30sGroupOldestFirst)
+{
+    // Unordered input: 0 s, 50 s, 25 s.
+    EXPECT_EQ(Burst({100000, 150000, 125000}), (std::vector<int>{0, 2, 1}));
+}
+
+TEST(NotificationApps, BurstStopsAtTheFirstGapOver30s)
+{
+    // 0 s, 10 s | 60 s, 80 s: only the last two.
+    EXPECT_EQ(Burst({0, 10000, 60000, 80000}), (std::vector<int>{2, 3}));
+}
+
+TEST(NotificationApps, BurstKeepsTheNewestWhenCapped)
+{
+    EXPECT_EQ(Burst({1000, 2000, 3000, 4000}, 2), (std::vector<int>{2, 3}));
+}
+
+TEST(NotificationApps, EqualArrivalTimesAreBothKept)
+{
+    EXPECT_EQ(Burst({5000, 5000}).size(), 2u);
+}
+
+TEST(NotificationApps, EmptyBurst)
+{
+    EXPECT_TRUE(Burst({}).empty());
 }

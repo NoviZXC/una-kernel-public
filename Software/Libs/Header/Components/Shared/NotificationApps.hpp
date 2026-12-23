@@ -66,6 +66,7 @@ constexpr size_t kMaxAppIdLen = 32;
 constexpr uint32_t kGlyphWH = 24;                       ///< Glyph size.
 constexpr uint32_t kGlyphBytes = kGlyphWH * kGlyphWH / 4; ///< 2-bit packed.
 constexpr uint32_t kIconWH = 36;                        ///< Composed icon size.
+constexpr uint32_t kIconSmallWH = 24;                   ///< Icon size in list rows.
 
 extern const uint8_t kGlyphMasks[static_cast<uint8_t>(NotifGlyph::Count)][kGlyphBytes];
 
@@ -91,12 +92,33 @@ struct Identity {
 Identity Resolve(std::string_view appId, PhoneNotification::Category category);
 
 /**
- * @brief  Composes a kIconWH x kIconWH ABGR2222 icon: an anti-aliased disc in
- *         the accent colour with the glyph in white (black on light accents).
- *         Pixels outside the disc are fully transparent.
- * @param  out: kIconWH * kIconWH bytes.
+ * @brief  Composes a size x size ABGR2222 icon: an anti-aliased disc in the
+ *         accent colour with the glyph in white (black on light accents),
+ *         two thirds of the disc wide. Pixels outside the disc are fully
+ *         transparent.
+ * @param  out: size * size bytes.
+ * @param  size: kIconWH (popup) or kIconSmallWH (list rows); 8..64.
  */
-void ComposeIcon(const Identity &id, uint8_t *out);
+void ComposeIcon(const Identity &id, uint8_t *out, uint32_t size = kIconWH);
+
+/// Notifications that arrive within this gap of each other are grouped.
+constexpr uint32_t kBurstGapMs = 30 * 1000;
+/// Most notifications the grouped list keeps.
+constexpr size_t kBurstMax = 10;
+
+/**
+ * @brief  Picks the notifications that arrived as one burst: starting from
+ *         the newest, each older one joins while it arrived within gapMs of
+ *         the one after it. One result = show it full screen; two or more =
+ *         show the list.
+ * @param  rxMs: arrival time of each candidate, in any order (wrap-safe
+ *         differences are not needed: the GUI clock is a 32-bit ms counter
+ *         that wraps after 49 days, and a wrap only splits a burst).
+ * @param  outIdx: receives up to maxItems candidate indices, oldest first.
+ * @return Number of indices written.
+ */
+size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
+        size_t maxItems, uint8_t *outIdx);
 
 /**
  * @brief  Copies UTF-8 text dropping what the watch fonts cannot draw and

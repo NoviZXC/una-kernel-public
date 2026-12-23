@@ -125,24 +125,44 @@ uint8_t glyphAlpha(NotifGlyph g, uint32_t x, uint32_t y)
     return static_cast<uint8_t>((byte >> (6 - 2 * (i % 4))) & 3);
 }
 
-// 2-bit coverage of the disc at pixel (x, y), sampled 4x4.
-uint8_t discAlpha(uint32_t x, uint32_t y)
+// 2-bit coverage of a size x size disc at pixel (x, y), sampled 4x4.
+uint8_t discAlpha(uint32_t x, uint32_t y, uint32_t size)
 {
     constexpr int32_t kSub = 4;
-    constexpr int32_t kR2 = (kIconWH * kSub / 2) * (kIconWH * kSub / 2);
-    constexpr int32_t kC = kIconWH * kSub / 2;
+    const int32_t c = static_cast<int32_t>(size) * kSub / 2;
+    const int32_t r2 = c * c;
     int32_t inside = 0;
     for (int32_t sy = 0; sy < kSub; ++sy) {
         for (int32_t sx = 0; sx < kSub; ++sx) {
-            const int32_t dx = static_cast<int32_t>(x) * kSub + sx - kC;
-            const int32_t dy = static_cast<int32_t>(y) * kSub + sy - kC;
-            if (dx * dx + dy * dy < kR2) {
+            const int32_t dx = static_cast<int32_t>(x) * kSub + sx - c;
+            const int32_t dy = static_cast<int32_t>(y) * kSub + sy - c;
+            if (dx * dx + dy * dy < r2) {
                 inside++;
             }
         }
     }
     // 0..16 samples -> 0..3
     return static_cast<uint8_t>((inside * 3 + 8) / 16);
+}
+
+// Glyph alpha (0..3) at pixel (x, y) of a g x g rendering of the 24x24 mask:
+// the native mask when g == kGlyphWH, otherwise the 3x3-sample average over
+// the source area the pixel covers.
+uint8_t glyphAlphaScaled(NotifGlyph glyph, uint32_t x, uint32_t y, uint32_t g)
+{
+    if (g == kGlyphWH) {
+        return glyphAlpha(glyph, x, y);
+    }
+    uint32_t sum = 0;
+    for (uint32_t sy = 0; sy < 3; ++sy) {
+        for (uint32_t sx = 0; sx < 3; ++sx) {
+            const uint32_t gx = ((x * 3 + sx) * kGlyphWH + kGlyphWH / 2) / (g * 3);
+            const uint32_t gy = ((y * 3 + sy) * kGlyphWH + kGlyphWH / 2) / (g * 3);
+            sum += glyphAlpha(glyph, gx < kGlyphWH ? gx : kGlyphWH - 1,
+                    gy < kGlyphWH ? gy : kGlyphWH - 1);
+        }
+    }
+    return static_cast<uint8_t>((sum + 4) / 9);
 }
 
 uint8_t mix(uint8_t a, uint8_t b, uint8_t t /*0..3*/)
@@ -191,22 +211,71 @@ Identity Resolve(std::string_view appId, PhoneNotification::Category category)
     }
 }
 
-void ComposeIcon(const Identity &id, uint8_t *out)
+void ComposeIcon(const Identity &id, uint8_t *out, uint32_t size)
 {
+    if (out == nullptr || size < 8 || size > 64) {
+        return;
+    }
     const Color2 fg = isLight(id.accent) ? Color2 {0, 0, 0} : Color2 {3, 3, 3};
-    constexpr uint32_t kOff = (kIconWH - kGlyphWH) / 2;
+    const uint32_t g = (size * 2 + 1) / 3;     // glyph: 2/3 of the disc
+    const uint32_t off = (size - g) / 2;
 
-    for (uint32_t y = 0; y < kIconWH; ++y) {
-        for (uint32_t x = 0; x < kIconWH; ++x) {
-            const uint8_t disc = discAlpha(x, y);
+    for (uint32_t y = 0; y < size; ++y) {
+        for (uint32_t x = 0; x < size; ++x) {
+            const uint8_t disc = discAlpha(x, y, size);
             Color2 c = id.accent;
-            if (x >= kOff && x < kOff + kGlyphWH && y >= kOff && y < kOff + kGlyphWH) {
-                const uint8_t g = glyphAlpha(id.glyph, x - kOff, y - kOff);
-                c = {mix(c.r, fg.r, g), mix(c.g, fg.g, g), mix(c.b, fg.b, g)};
+            if (x >= off && x < off + g && y >= off && y < off + g) {
+                const uint8_t a = glyphAlphaScaled(id.glyph, x - off, y - off, g);
+                c = {mix(c.r, fg.r, a), mix(c.g, fg.g, a), mix(c.b, fg.b, a)};
             }
-            out[y * kIconWH + x] = native(c, disc);
+            out[y * size + x] = native(c, disc);
         }
     }
+}
+
+size_t SelectBurst(const uint32_t *rxMs, size_t count, uint32_t gapMs,
+        size_t maxItems, uint8_t *outIdx)
+{
+    if (rxMs == nullptr || outIdx == nullptr || count == 0 || maxItems == 0) {
+        return 0;
+    }
+    if (maxItems > kBurstMax) {
+        maxItems = kBurstMax;
+    }
+    count = count > 255 ? 255 : count;
+
+    // Selection walk from the newest down: at most kBurstMax steps over a
+    // short list, so no sort and no allocation.
+    uint8_t picked[kBurstMax];
+    size_t n = 0;
+    uint32_t prev = 0;
+    bool havePrev = false;
+    while (n < maxItems) {
+        int best = -1;
+        for (size_t i = 0; i < count; ++i) {
+            bool used = false;
+            for (size_t k = 0; k < n; ++k) {
+                used = used || picked[k] == i;
+            }
+            if (used || (havePrev && rxMs[i] > prev)) {
+                continue;
+            }
+            if (best < 0 || rxMs[i] > rxMs[best]) {
+                best = static_cast<int>(i);
+            }
+        }
+        if (best < 0 || (havePrev && prev - rxMs[best] > gapMs)) {
+            break;
+        }
+        picked[n++] = static_cast<uint8_t>(best);
+        prev = rxMs[best];
+        havePrev = true;
+    }
+
+    for (size_t k = 0; k < n; ++k) {
+        outIdx[k] = picked[n - 1 - k];   // oldest first
+    }
+    return n;
 }
 
 size_t SanitizeUtf8(const char *in, char *out, size_t outLen)

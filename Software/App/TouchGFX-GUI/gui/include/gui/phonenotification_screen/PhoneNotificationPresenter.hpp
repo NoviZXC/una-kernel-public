@@ -47,6 +47,14 @@ public:
 
     uint32_t getTimePassMs(uint32_t notificationRxTimeMs);
 
+    /**
+     * @brief  The notifications that arrived as one burst (within 30 s of
+     *         each other, see NotifApps::SelectBurst), oldest first. Calls and
+     *         notifications already read are left out.
+     * @return Number written to out (at most NotifApps::kBurstMax).
+     */
+    size_t getBurst(std::shared_ptr<PhoneNotification> *out);
+
 
 private:
     PhoneNotificationPresenter();

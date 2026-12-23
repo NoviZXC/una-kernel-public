@@ -28,6 +28,11 @@ void PhoneNotificationPresenter::onPhoneNotificationListChanged(const std::vecto
 {
     uint32_t currentUid = view.getUid();
 
+    if (view.isListMode()) {
+        view.refresh();
+        return;
+    }
+
     std::shared_ptr<PhoneNotification> notification = model->phoneNotificationGetByUID(currentUid);
     if (notification) {
         view.setNotification(notification);
@@ -79,3 +84,37 @@ uint32_t PhoneNotificationPresenter::getTimePassMs(uint32_t notificationRxTimeMs
     return 0;
 }
 
+
+size_t PhoneNotificationPresenter::getBurst(std::shared_ptr<PhoneNotification> *out)
+{
+    // The model keeps at most a few dozen notifications; candidates beyond
+    // the last 32 are too old to be part of a burst anyway.
+    constexpr size_t kMaxCandidates = 32;
+    std::shared_ptr<PhoneNotification> cand[kMaxCandidates];
+    uint32_t rx[kMaxCandidates];
+    size_t n = 0;
+
+    const auto &all = model->phoneNotificationGetAll();
+    for (auto it = all.rbegin(); it != all.rend() && n < kMaxCandidates; ++it) {
+        const auto &p = *it;
+        if (!p || p->isRead()) {
+            continue;
+        }
+        const auto c = p->getCategory();
+        if (c == PhoneNotification::Category::INCOMING_CALL ||
+                c == PhoneNotification::Category::ACTIVE_CALL) {
+            continue;
+        }
+        cand[n] = p;
+        rx[n] = p->getRxTimeMs();
+        n++;
+    }
+
+    uint8_t idx[NotifApps::kBurstMax];
+    const size_t count = NotifApps::SelectBurst(rx, n, NotifApps::kBurstGapMs,
+            NotifApps::kBurstMax, idx);
+    for (size_t i = 0; i < count; ++i) {
+        out[i] = cand[idx[i]];
+    }
+    return count;
+}
