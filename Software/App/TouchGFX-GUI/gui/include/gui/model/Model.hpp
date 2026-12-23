@@ -147,6 +147,10 @@ public:
     // the local settings, which reach listeners through onLocalSettings().
     void setSleepMode(bool on);
 
+    // Mute or unmute alerts by hand. The backend owns the mute (sleep mode sets
+    // it too) and answers with the local settings.
+    void setAlertMute(bool muted);
+
     // Which day the sleep window editor edits, 0 for Monday. Set before opening it.
     void setSleepEditDay(uint8_t day) { mSleepEditDay = day; }
     uint8_t getSleepEditDay() const { return mSleepEditDay; }

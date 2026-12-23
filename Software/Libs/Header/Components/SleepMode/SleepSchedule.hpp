@@ -184,9 +184,12 @@ inline bool evaluate(WatchSettingsLocal &settings, uint8_t day, uint16_t minute,
 /**
  * @brief   Merge a copy of the settings from the GUI with the backend's own.
  * @details The GUI saves the whole struct, from a copy that may predate the
- *          backend's last change of sleep state. Sleep state is the backend's,
- *          so it is kept from @p current; everything else is taken from @p
- *          incoming, alert mute included (the top menu can change it mid-sleep).
+ *          backend's last change of sleep state. Sleep state and the alert
+ *          mute that goes with it are the backend's, so they are kept from
+ *          @p current: an unrelated save (the Gesture toggle, say) from a copy
+ *          made before sleep mode muted alerts must not unmute them. The top
+ *          menu's mute switch says what it wants with its own event
+ *          (G2BEvent::AlertMuteSet). Everything else is taken from @p incoming.
  * @retval  The settings to save.
  */
 inline WatchSettingsLocal mergeFromGui(const WatchSettingsLocal &current,
@@ -197,6 +200,7 @@ inline WatchSettingsLocal mergeFromGui(const WatchSettingsLocal &current,
     merged.sleep.scheduledActive   = current.sleep.scheduledActive;
     merged.sleep.alertsMutedBefore = current.sleep.alertsMutedBefore;
     merged.sleep.heldByApps        = current.sleep.heldByApps;
+    merged.alertMutedFlag          = current.alertMutedFlag;
     return merged;
 }
 

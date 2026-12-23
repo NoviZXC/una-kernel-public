@@ -890,6 +890,13 @@ void Model::setSleepMode(bool on)
     mBackend.sendEventToBackend(G2BEvent::SleepModeSet {on});
 }
 
+void Model::setAlertMute(bool muted)
+{
+    // Shown at once; the backend's answer confirms it.
+    mSettings.local.alertMutedFlag = muted;
+    mBackend.sendEventToBackend(G2BEvent::AlertMuteSet {muted});
+}
+
 void Model::resetSettings()
 {
     mBackend.sendEventToBackend(G2BEvent::ResetSettings{});

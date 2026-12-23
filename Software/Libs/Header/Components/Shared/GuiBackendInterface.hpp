@@ -115,6 +115,13 @@ struct SleepModeSet {
     bool on;
 };
 
+/// Mute or unmute alerts by hand (the top menu). Sent on its own because a
+/// SettingsLocal save keeps the backend's mute: sleep mode sets it too.
+/// The backend applies it and answers with SettingsLocal.
+struct AlertMuteSet {
+    bool muted;
+};
+
 /// Not from the GUI: the backend's minute timer posts it so the sleep schedule
 /// is looked at on the backend thread, which owns the settings.
 struct SleepScheduleCheck {};
@@ -350,6 +357,7 @@ using Data = std::variant<
         Settings,
         SettingsLocal,
         SleepModeSet,
+        AlertMuteSet,
         SleepScheduleCheck,
         SleepHold,
         SleepHoldCheck,

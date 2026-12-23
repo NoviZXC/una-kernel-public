@@ -65,6 +65,9 @@ public:
                     LOG_DEBUG("Backend. Sleep mode %s\n", value.on ? "on" : "off");
                     SleepMode::set(mLocalSettings, value.on);
                     sendToGui(B2GEvent::SettingsLocal {mLocalSettings});
+                } else if constexpr (std::is_same_v<T, G2BEvent::AlertMuteSet>) {
+                    mLocalSettings.alertMutedFlag = value.muted;
+                    sendToGui(B2GEvent::SettingsLocal {mLocalSettings});
                 } else  if constexpr (std::is_same_v<T, G2BEvent::BleStartPairing>) {
                     LOG_DEBUG("Backend. Start pairing\n");
                     mBlePairingWait = true;

@@ -1043,6 +1043,21 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 }
 
+void Backend::guiHandler(const G2BEvent::AlertMuteSet &evt)
+{
+    LOG_INFO("Alerts %s by hand\n", evt.muted ? "muted" : "unmuted");
+
+    Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
+    WatchSettingsLocal settings = slm.getSettings();
+    if (settings.alertMutedFlag != evt.muted) {
+        settings.alertMutedFlag = evt.muted;
+        slm.saveSettings(settings);
+    }
+
+    // Answered even when nothing changed, so the GUI's copy ends up matching.
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
+}
+
 void Backend::guiHandler(const G2BEvent::SleepModeSet &evt)
 {
     LOG_INFO("Sleep mode %s by hand\n", evt.on ? "on" : "off");

@@ -302,6 +302,22 @@ TEST(SleepSchedule, GuiCopyCarriesScheduleEdits)
     EXPECT_FALSE(merged.sleep.schedule);
 }
 
+TEST(SleepSchedule, GuiCopyCannotUnmuteSleep)
+{
+    // Alerts unmuted, then sleep mode mutes them; the GUI still has the copy
+    // from before and saves the Gesture toggle from it.
+    WatchSettingsLocal current = scheduled();
+    current.alertMutedFlag = false;
+    WatchSettingsLocal stale = current;
+    SleepMode::set(current, true);
+    ASSERT_TRUE(current.alertMutedFlag);
+    stale.backlight.gesture = false;
+
+    const WatchSettingsLocal merged = SleepMode::mergeFromGui(current, stale);
+    EXPECT_TRUE(merged.alertMutedFlag);
+    EXPECT_FALSE(merged.backlight.gesture);
+}
+
 TEST(SleepSchedule, GuiCopyCarriesGesture)
 {
     WatchSettingsLocal current = scheduled();

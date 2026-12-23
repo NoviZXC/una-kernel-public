@@ -302,6 +302,7 @@ private:
     void guiHandler(const G2BEvent::Settings &evt);
     void guiHandler(const G2BEvent::SettingsLocal &evt);
     void guiHandler(const G2BEvent::SleepModeSet &evt);
+    void guiHandler(const G2BEvent::AlertMuteSet &evt);
     void guiHandler(const G2BEvent::SleepScheduleCheck &evt);
     void guiHandler(const G2BEvent::SleepHold &evt);
     void guiHandler(const G2BEvent::SleepHoldCheck &evt);
