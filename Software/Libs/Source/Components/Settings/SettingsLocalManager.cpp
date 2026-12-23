@@ -192,10 +192,10 @@ bool LocalManager::parse(const char*         buff,
     // Version 5. Absent in older files, which leaves it off.
     r.get("developerMode", settings.developerMode);
 
-    // Version 6. Absent in older files, which keeps the default (on).
+    // Version 8. Absent in older files, which keeps the default (on).
     r.get("notificationPrivacy", settings.notificationPrivacy);
 
-    // Version 7. A file without it takes the styles from the old switches,
+    // Version 8 too. A file without it takes the styles from the old switches,
     // so nobody loses what they had set.
     {
         auto &n = settings.notif;
