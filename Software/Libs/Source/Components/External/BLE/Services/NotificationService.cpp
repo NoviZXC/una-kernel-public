@@ -267,6 +267,9 @@ void NotificationService::onNotifSource(const uint8_t *pData, uint16_t len)
         evt.notification.action = ns.EventID;
         evt.notification.category = ns.CategoryID;
         evt.notification.uid = ns.NotificationUID;
+        // Set by iOS while Do Not Disturb or a Focus mode silences the
+        // notification on the phone. The watch keeps it, but does not alert.
+        evt.notification.silent = (ns.EventFlags & ANCS::EventFlagSilent) != 0;
 
         mInNotifQueue.push(evt, 1);
     }
@@ -356,6 +359,7 @@ bool NotificationService::notifHandler(const NotifInfo &notif)
     notification->rxTimeMs = OS::GetTimeMs();
     notification->platform = notif.platform;
     notification->uid = notif.uid;
+    notification->silent = notif.silent;
 
     bool isNewNotification = false;
 
