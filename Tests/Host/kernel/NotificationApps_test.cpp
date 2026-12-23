@@ -370,3 +370,59 @@ TEST(NotificationApps, EmptyBurst)
 {
     EXPECT_TRUE(Burst({}).empty());
 }
+
+// --- Alert styles (Settings > Notifications) ---
+
+TEST(NotificationApps, VibStylesGoFromNothingToSequences)
+{
+    Interface::IVibro::Note notes[Interface::IVibro::skMaxNotes] {};
+    EXPECT_EQ(NotifApps::VibNotes(NotifApps::VIB_OFF, notes), 0u);
+    for (uint8_t s = NotifApps::VIB_SOFT; s < NotifApps::VIB_COUNT; ++s) {
+        const uint8_t n = NotifApps::VibNotes(s, notes);
+        EXPECT_GE(n, 1u) << NotifApps::VibName(s);
+        EXPECT_LE(n, +Interface::IVibro::skMaxNotes);
+        EXPECT_NE(notes[0].effect, 0u);     // starts with a buzz, not a pause
+    }
+    // Standard is what every alert played before.
+    ASSERT_EQ(NotifApps::VibNotes(NotifApps::VIB_STANDARD, notes), 1u);
+    EXPECT_EQ(notes[0].effect, Interface::IVibro::ALERT_1000MS_100);
+    EXPECT_STREQ(NotifApps::VibName(NotifApps::VIB_HEARTBEAT), "Heartbeat");
+    EXPECT_STREQ(NotifApps::VibName(99), "?");
+}
+
+TEST(NotificationApps, SoundStylesFollowTheLevel)
+{
+    Interface::IBuzzer::Note notes[Interface::IBuzzer::skMaxNotes] {};
+    EXPECT_EQ(NotifApps::SndNotes(NotifApps::SND_OFF, 2, notes), 0u);
+    ASSERT_EQ(NotifApps::SndNotes(NotifApps::SND_BEEP, 3, notes), 1u);
+    EXPECT_EQ(notes[0].level, 3u);
+    // Alert at level 3 is the old pattern: 3,1,3,1,3,1,3.
+    ASSERT_EQ(NotifApps::SndNotes(NotifApps::SND_ALERT, 3, notes), 7u);
+    EXPECT_EQ(notes[0].level, 3u);
+    EXPECT_EQ(notes[1].level, 1u);
+    // A level out of range falls back to 2.
+    NotifApps::SndNotes(NotifApps::SND_BEEP, 9, notes);
+    EXPECT_EQ(notes[0].level, 2u);
+}
+
+TEST(NotificationApps, KindsAndOldSwitchesStayInStep)
+{
+    using K = WatchSettingsLocal::NotifAlerts;
+    EXPECT_EQ(NotifApps::KindOf(Cat::MESSAGE), K::MESSAGES);
+    EXPECT_EQ(NotifApps::KindOf(Cat::INCOMING_CALL), K::CALLS);
+    EXPECT_EQ(NotifApps::KindOf(Cat::MISSED_CALL), K::CALLS);
+    EXPECT_EQ(NotifApps::KindOf(Cat::EMAIL), K::OTHER);
+
+    WatchSettingsLocal s;
+    s.notif.fromSwitches(true, false);
+    EXPECT_EQ(s.notif.vib[K::CALLS], NotifApps::VIB_STANDARD);
+    EXPECT_EQ(s.notif.snd[K::CALLS], NotifApps::SND_OFF);
+
+    s.notif.vib[K::MESSAGES] = NotifApps::VIB_OFF;
+    s.notif.vib[K::CALLS] = NotifApps::VIB_OFF;
+    s.notif.vib[K::OTHER] = NotifApps::VIB_OFF;
+    s.notif.snd[K::CALLS] = NotifApps::SND_BEEP;
+    NotifApps::SyncSwitches(s);
+    EXPECT_FALSE(s.vibro.msgCalls);
+    EXPECT_TRUE(s.sound.msgCalls);
+}

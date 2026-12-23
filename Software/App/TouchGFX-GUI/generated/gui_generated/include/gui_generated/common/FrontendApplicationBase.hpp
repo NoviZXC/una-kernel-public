@@ -113,6 +113,12 @@ public:
     // SettingsVibration
     void gotoSettingsVibrationScreenNoTransition();
 
+    // SettingsNotif
+    void gotoSettingsNotifScreenNoTransition();
+
+    // SettingsNotifStyle
+    void gotoSettingsNotifStyleScreenNoTransition();
+
     // SettingsGNSS
     void gotoSettingsGNSSScreenNoTransition();
 
@@ -270,6 +276,12 @@ protected:
 
     // SettingsVibration
     void gotoSettingsVibrationScreenNoTransitionImpl();
+
+    // SettingsNotif
+    void gotoSettingsNotifScreenNoTransitionImpl();
+
+    // SettingsNotifStyle
+    void gotoSettingsNotifStyleScreenNoTransitionImpl();
 
     // SettingsGNSS
     void gotoSettingsGNSSScreenNoTransitionImpl();

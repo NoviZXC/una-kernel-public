@@ -270,6 +270,51 @@ struct WatchSettingsLocal {
     bool notificationPrivacy = true;
 
     /**
+     * @brief How each kind of phone notification alerts: a vibration style
+     *        and a sound style per kind (see NotifApps::VibStyle/SndStyle).
+     *        Settings > Notifications. The older vibro.msgCalls and
+     *        sound.msgCalls switches stay in step: on while any kind alerts.
+     */
+    struct NotifAlerts {
+        enum Kind : uint8_t { MESSAGES = 0, CALLS, OTHER, KINDS };
+        static constexpr uint8_t kVibStyles = 7;    ///< Off .. Heartbeat
+        static constexpr uint8_t kSndStyles = 5;    ///< Off .. Alert
+        static constexpr uint8_t kVibStandard = 3;  ///< what msgCalls played
+        static constexpr uint8_t kSndAlert = 4;     ///< what msgCalls played
+        /// Seconds a message stays on screen; 0 = by the length of the text.
+        static constexpr uint8_t kScreenTimesS[] = {0, 5, 10, 20};
+
+        uint8_t vib[KINDS] = {kVibStandard, kVibStandard, kVibStandard};
+        uint8_t snd[KINDS] = {0, 0, 0};
+        uint8_t level = 2;          ///< Buzzer level, 1..3.
+        uint8_t screenTimeS = 0;
+
+        bool anyVib() const { return vib[0] || vib[1] || vib[2]; }
+        bool anySnd() const { return snd[0] || snd[1] || snd[2]; }
+
+        /// From the single switches of version 7 and before.
+        void fromSwitches(bool vibro, bool sound)
+        {
+            for (uint8_t k = 0; k < KINDS; ++k) {
+                vib[k] = vibro ? kVibStandard : 0;
+                snd[k] = sound ? kSndAlert : 0;
+            }
+        }
+
+        bool operator==(const NotifAlerts &o) const
+        {
+            for (uint8_t k = 0; k < KINDS; ++k) {
+                if (vib[k] != o.vib[k] || snd[k] != o.snd[k]) {
+                    return false;
+                }
+            }
+            return level == o.level && screenTimeS == o.screenTimeS;
+        }
+        bool operator!=(const NotifAlerts &o) const { return !(*this == o); }
+    };
+    NotifAlerts notif;
+
+    /**
      * @brief Equality operator to compare two local settings configurations.
      * @param other The other SettingsLocal object to compare.
      * @return 'true' if the configurations are equal, 'false' otherwise.
@@ -287,7 +332,8 @@ struct WatchSettingsLocal {
                 backlight == other.backlight &&
                 sleep == other.sleep &&
                 developerMode == other.developerMode &&
-                notificationPrivacy == other.notificationPrivacy);
+                notificationPrivacy == other.notificationPrivacy &&
+                notif == other.notif);
     }
 
     /**

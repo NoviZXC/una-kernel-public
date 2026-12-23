@@ -71,6 +71,10 @@
 #include <gui/settingssounds_screen/SettingsSoundsPresenter.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationView.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationPresenter.hpp>
+#include <gui/settingsnotif_screen/SettingsNotifView.hpp>
+#include <gui/settingsnotif_screen/SettingsNotifPresenter.hpp>
+#include <gui/settingsnotifstyle_screen/SettingsNotifStyleView.hpp>
+#include <gui/settingsnotifstyle_screen/SettingsNotifStylePresenter.hpp>
 #include <gui/settingsgnss_screen/SettingsGNSSView.hpp>
 #include <gui/settingsgnss_screen/SettingsGNSSPresenter.hpp>
 #include <gui/settingssensors_screen/SettingsSensorsView.hpp>
@@ -530,6 +534,32 @@ void FrontendApplicationBase::gotoSettingsVibrationScreenNoTransition()
 void FrontendApplicationBase::gotoSettingsVibrationScreenNoTransitionImpl()
 {
     touchgfx::makeTransition<SettingsVibrationView, SettingsVibrationPresenter, touchgfx::NoTransition, Model >(&currentScreen, &currentPresenter, frontendHeap, &currentTransition, &model);
+}
+
+// SettingsNotif
+
+void FrontendApplicationBase::gotoSettingsNotifScreenNoTransition()
+{
+    transitionCallback = touchgfx::Callback<FrontendApplicationBase>(this, &FrontendApplicationBase::gotoSettingsNotifScreenNoTransitionImpl);
+    pendingScreenTransitionCallback = &transitionCallback;
+}
+
+void FrontendApplicationBase::gotoSettingsNotifScreenNoTransitionImpl()
+{
+    touchgfx::makeTransition<SettingsNotifView, SettingsNotifPresenter, touchgfx::NoTransition, Model >(&currentScreen, &currentPresenter, frontendHeap, &currentTransition, &model);
+}
+
+// SettingsNotifStyle
+
+void FrontendApplicationBase::gotoSettingsNotifStyleScreenNoTransition()
+{
+    transitionCallback = touchgfx::Callback<FrontendApplicationBase>(this, &FrontendApplicationBase::gotoSettingsNotifStyleScreenNoTransitionImpl);
+    pendingScreenTransitionCallback = &transitionCallback;
+}
+
+void FrontendApplicationBase::gotoSettingsNotifStyleScreenNoTransitionImpl()
+{
+    touchgfx::makeTransition<SettingsNotifStyleView, SettingsNotifStylePresenter, touchgfx::NoTransition, Model >(&currentScreen, &currentPresenter, frontendHeap, &currentTransition, &model);
 }
 
 // SettingsGNSS

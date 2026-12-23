@@ -55,6 +55,8 @@ public:
 
     /// Private notifications on: start hidden until reveal().
     void setPrivacy(bool on);
+    /// Settings > Notifications > Time on screen: seconds, 0 = automatic.
+    void setScreenTime(uint8_t seconds) { mScreenTimeS = seconds; }
     /// The wrist-raise gesture or a button: show the content.
     void reveal();
     /// The face is up and steady (someone is reading): hold the popup open.
@@ -87,7 +89,8 @@ protected:
     /// The phone's own dialer (official call pictures) rather than an app.
     static bool isPhoneApp(const NotifApps::Identity &id);
     /// How long a notification stays: longer for longer text.
-    static uint16_t readTimeout(const PhoneNotification &n);
+    uint16_t readTimeout(const PhoneNotification &n) const;
+    uint8_t mScreenTimeS = 0;   ///< 0: by the length of the text
     /// true while the face is up and the time on screen should stand still.
     bool holdForReader();
     bool mFacing = false;

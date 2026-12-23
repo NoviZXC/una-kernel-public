@@ -1888,6 +1888,58 @@
         ]
       },
       {
+        "Name": "SettingsNotif",
+        "CanvasBufferSize": 3600,
+        "Components": [
+          {
+            "Type": "CustomContainerInstance",
+            "Name": "menu",
+            "Width": 240,
+            "Height": 240,
+            "CustomContainerDefinitionName": "Menu"
+          }
+        ],
+        "Interactions": [
+          {
+            "InteractionName": "Interaction1",
+            "Trigger": {
+              "Type": "TriggerScreenTransitionBegins"
+            },
+            "Action": {
+              "Type": "ActionGotoScreen",
+              "ScreenTransitionType": "ScreenTransitionNone",
+              "ActionComponent": "SettingsNotif"
+            }
+          }
+        ]
+      },
+      {
+        "Name": "SettingsNotifStyle",
+        "CanvasBufferSize": 3600,
+        "Components": [
+          {
+            "Type": "CustomContainerInstance",
+            "Name": "menu",
+            "Width": 240,
+            "Height": 240,
+            "CustomContainerDefinitionName": "Menu"
+          }
+        ],
+        "Interactions": [
+          {
+            "InteractionName": "Interaction1",
+            "Trigger": {
+              "Type": "TriggerScreenTransitionBegins"
+            },
+            "Action": {
+              "Type": "ActionGotoScreen",
+              "ScreenTransitionType": "ScreenTransitionNone",
+              "ActionComponent": "SettingsNotifStyle"
+            }
+          }
+        ]
+      },
+      {
         "Name": "SettingsGNSS",
         "CanvasBufferSize": 3600,
         "Components": [

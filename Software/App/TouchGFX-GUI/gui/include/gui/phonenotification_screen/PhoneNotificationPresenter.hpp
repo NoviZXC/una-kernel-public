@@ -35,7 +35,7 @@ public:
     virtual void onWristRaise() override;
     virtual void onNotificationFacing(bool facing) override;
 
-    void play();
+    void play(PhoneNotification::Category category);
 
     void stopPlay();
 

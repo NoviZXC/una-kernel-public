@@ -91,6 +91,10 @@ public:
     /// and as a sample while the user chooses. The backend skips it while
     /// alerts are muted.
     void playNotificationVibration(uint8_t level);
+
+    /// Vibrate in a style (NotifApps::VibStyle). False if it is Off.
+    bool playNotificationStyle(uint8_t style);
+
     void batteryMuteLow();
     bool batteryIsMuted();
 
@@ -117,7 +121,13 @@ public:
     void bleStopFCC();
 
     // BLE Phone notification
-    void phoneNotificationPlay();
+    /// Alert for a notification of this category, with its kind's styles.
+    void phoneNotificationPlay(PhoneNotification::Category category = PhoneNotification::Category::MESSAGE);
+    /// Settings > Notifications: play a style once to try it (muting applies).
+    void notificationStylePreview(bool sound, uint8_t style, uint8_t level);
+    /// Settings > Notifications: the kind whose styles are being edited.
+    void setNotifEditKind(uint8_t kind) { mNotifEditKind = kind; }
+    uint8_t getNotifEditKind() const { return mNotifEditKind; }
     void phoneNotificationStop();
     bool phoneNotificationIsActive();
     void phoneNotificationClearAll();
@@ -483,6 +493,7 @@ protected:
     /// Vector storing pointers to a phone notification with reserved capacity.
     std::vector<std::shared_ptr<PhoneNotification>> mPhoneNotifications;
     uint32_t mPhoneNotificationUidForDetails = 0;
+    uint8_t mNotifEditKind = 0;
 
     /// The call the user left the screen of, and in which state.
     uint32_t mCallDismissedUid = 0;

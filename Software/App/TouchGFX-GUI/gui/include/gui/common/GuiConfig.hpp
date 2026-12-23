@@ -182,6 +182,7 @@ enum Id {
     ID_WATCH_FACE,
     ID_BACKLIGHT,
     ID_PHONE,
+    ID_NOTIFICATIONS,
     ID_SOUNDS,
     ID_VIBRATION,
     ID_GNSS,
@@ -267,14 +268,32 @@ namespace Phone
  * @note    The order of items is important, it is used in the menu logic.
  */
 enum Id {
-    ID_PRIVACY = 0, // Private notifications toggle
-    ID_UNPAIR,
+    ID_UNPAIR = 0,
     ID_PAIR,
 
     ID_COUNT,   // Number of items in the phone settings menu
     ID_DEFAULT = ID_UNPAIR,
 };
 } // namespace Phone
+
+namespace Notifications
+{
+/**
+ * @brief   Settings > Notifications items: one per kind of notification
+ *          (each opens its vibration and sound), then the general ones.
+ */
+enum Id {
+    ID_MESSAGES = 0,
+    ID_CALLS,
+    ID_OTHER,
+    ID_SCREEN_TIME,
+    ID_VOLUME,
+    ID_PRIVACY,
+
+    ID_COUNT,
+    ID_DEFAULT = ID_MESSAGES,
+};
+} // namespace Notifications
 
 namespace Sounds
 {

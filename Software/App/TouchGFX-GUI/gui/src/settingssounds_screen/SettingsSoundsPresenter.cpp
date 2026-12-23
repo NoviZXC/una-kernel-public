@@ -33,6 +33,10 @@ void SettingsSoundsPresenter::saveMsgCalls(bool state)
 {
     WatchSettingsLocal sett = model->getLocalSettings();
     sett.sound.msgCalls = state;
+    // The single switch sets every kind in Settings > Notifications.
+    for (uint8_t k = 0; k < WatchSettingsLocal::NotifAlerts::KINDS; ++k) {
+        sett.notif.snd[k] = state ? WatchSettingsLocal::NotifAlerts::kSndAlert : 0;
+    }
     model->saveLocalSettings(sett);
 }
 

@@ -224,7 +224,7 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
     const bool arrived = rebuildBurst();
     if (mBurstCount >= 2) {
         if (arrived) {
-            presenter->play();
+            presenter->play(mBurst[mBurstCount - 1]->getCategory());
             mSelected = static_cast<int8_t>(mBurstCount - 1);   // newest
             mOpenedFromList = false;
             showList();
@@ -276,7 +276,7 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
             }
         }
 
-        presenter->play();
+        presenter->play(notification->getCategory());
         mNotification = notification;
     }
 
@@ -339,10 +339,14 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
     }
 }
 
-uint16_t PhoneNotificationView::readTimeout(const PhoneNotification &n)
+uint16_t PhoneNotificationView::readTimeout(const PhoneNotification &n) const
 {
+    // A fixed time when one is set in Settings > Notifications. Otherwise
     // 10 s for a short message, one more second per 15 characters past 60
     // (about reading speed on a small screen), at most 25 s.
+    if (mScreenTimeS > 0) {
+        return static_cast<uint16_t>(GUI_CONFIG_MS_2_TICKS(mScreenTimeS * 1000U));
+    }
     const size_t chars = n.getTitle().size() + n.getSubTitle().size() + n.getMsg().size();
     uint32_t ms = 10 * 1000;
     if (chars > 60) {
@@ -568,7 +572,7 @@ void PhoneNotificationView::handleTickEvent()
         if (mIncominCallCounter == 0) {
             // Restart notification sound/vibro
             mIncominCallCounter = skIncominCallPeriod;
-            presenter->play();
+            presenter->play(mNotification->getCategory());
         }
     } else {
         if (mCounter > 0 && !holdForReader()) {

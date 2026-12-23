@@ -25,6 +25,9 @@
 #include <string_view>
 
 #include "PhoneNotification.hpp"
+#include "WatchSettingsLocal.hpp"
+#include "IVibro.hpp"
+#include "IBuzzer.hpp"
 
 namespace NotifApps {
 
@@ -200,6 +203,47 @@ private:
     bool mHolding = false;
     uint32_t mHoldStart = 0;
 };
+
+// ---------------------------------------------------------------------------
+// Alert styles (Settings > Notifications)
+// ---------------------------------------------------------------------------
+
+/// Vibration styles, softest first. Stored in WatchSettingsLocal::NotifAlerts.
+enum VibStyle : uint8_t {
+    VIB_OFF = 0, VIB_SOFT, VIB_TAP, VIB_STANDARD, VIB_STRONG, VIB_PULSE,
+    VIB_HEARTBEAT, VIB_COUNT
+};
+/// Sound styles (the buzzer: beeps only, there is no speaker).
+enum SndStyle : uint8_t {
+    SND_OFF = 0, SND_BEEP, SND_DOUBLE, SND_RISING, SND_ALERT, SND_COUNT
+};
+static_assert(VIB_COUNT == WatchSettingsLocal::NotifAlerts::kVibStyles, "vib styles");
+static_assert(SND_COUNT == WatchSettingsLocal::NotifAlerts::kSndStyles, "snd styles");
+static_assert(VIB_STANDARD == WatchSettingsLocal::NotifAlerts::kVibStandard, "standard");
+static_assert(SND_ALERT == WatchSettingsLocal::NotifAlerts::kSndAlert, "alert");
+
+/// Menu name of a style ("Soft", "Heartbeat"...). ASCII.
+const char *VibName(uint8_t style);
+const char *SndName(uint8_t style);
+
+/**
+ * @brief  The haptic sequence of a vibration style.
+ * @return Notes written to out (0 for Off), at most IVibro::skMaxNotes.
+ */
+uint8_t VibNotes(uint8_t style, Interface::IVibro::Note *out);
+
+/**
+ * @brief  The buzzer melody of a sound style at a level (1..3).
+ * @return Notes written to out (0 for Off), at most IBuzzer::skMaxNotes.
+ */
+uint8_t SndNotes(uint8_t style, uint8_t level, Interface::IBuzzer::Note *out);
+
+/// Which setting applies to a notification category.
+WatchSettingsLocal::NotifAlerts::Kind KindOf(PhoneNotification::Category c);
+
+/// Keeps the old single switches (Settings > Vibration/Sounds > Msg. & Calls)
+/// in step with the styles: on while any kind alerts.
+void SyncSwitches(WatchSettingsLocal &s);
 
 } // namespace NotifApps
 

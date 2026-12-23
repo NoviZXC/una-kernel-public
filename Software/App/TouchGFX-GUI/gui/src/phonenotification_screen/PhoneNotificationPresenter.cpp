@@ -13,6 +13,7 @@ void PhoneNotificationPresenter::activate()
     // private notification, and the popup stays while it is being read.
     model->notificationGlance(true);
     view.setPrivacy(model->getLocalSettings().notificationPrivacy);
+    view.setScreenTime(model->getLocalSettings().notif.screenTimeS);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
     model->setPosNotificationListUid(0);
@@ -49,9 +50,9 @@ void  PhoneNotificationPresenter::onPhoneNotificationRemoved(uint32_t uid, bool 
     view.removed(uid, all);
 }
 
-void PhoneNotificationPresenter::play()
+void PhoneNotificationPresenter::play(PhoneNotification::Category category)
 {
-    model->phoneNotificationPlay();
+    model->phoneNotificationPlay(category);
 }
 
 void PhoneNotificationPresenter::stopPlay()

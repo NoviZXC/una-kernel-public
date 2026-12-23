@@ -74,6 +74,10 @@
 #include <gui/settingssounds_screen/SettingsSoundsPresenter.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationView.hpp>
 #include <gui/settingsvibration_screen/SettingsVibrationPresenter.hpp>
+#include <gui/settingsnotif_screen/SettingsNotifView.hpp>
+#include <gui/settingsnotif_screen/SettingsNotifPresenter.hpp>
+#include <gui/settingsnotifstyle_screen/SettingsNotifStyleView.hpp>
+#include <gui/settingsnotifstyle_screen/SettingsNotifStylePresenter.hpp>
 #include <gui/settingsgnss_screen/SettingsGNSSView.hpp>
 #include <gui/settingsgnss_screen/SettingsGNSSPresenter.hpp>
 #include <gui/settingssensors_screen/SettingsSensorsView.hpp>
@@ -167,6 +171,8 @@ public:
             touchgfx::meta::TypeList< SettingsPhone2View,
             touchgfx::meta::TypeList< SettingsSoundsView,
             touchgfx::meta::TypeList< SettingsVibrationView,
+            touchgfx::meta::TypeList< SettingsNotifView,
+            touchgfx::meta::TypeList< SettingsNotifStyleView,
             touchgfx::meta::TypeList< SettingsGNSSView,
             touchgfx::meta::TypeList< SettingsSensorsView,
             touchgfx::meta::TypeList< SettingsCompassView,
@@ -187,7 +193,7 @@ public:
             touchgfx::meta::TypeList< BleTestFCCView,
             touchgfx::meta::TypeList< BleTestTxFCCView,
             touchgfx::meta::TypeList< MediaControlView,
-            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
+            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
             > GeneratedViewTypes;
 
     /**
@@ -230,6 +236,8 @@ public:
             touchgfx::meta::TypeList< SettingsPhone2Presenter,
             touchgfx::meta::TypeList< SettingsSoundsPresenter,
             touchgfx::meta::TypeList< SettingsVibrationPresenter,
+            touchgfx::meta::TypeList< SettingsNotifPresenter,
+            touchgfx::meta::TypeList< SettingsNotifStylePresenter,
             touchgfx::meta::TypeList< SettingsGNSSPresenter,
             touchgfx::meta::TypeList< SettingsSensorsPresenter,
             touchgfx::meta::TypeList< SettingsCompassPresenter,
@@ -250,7 +258,7 @@ public:
             touchgfx::meta::TypeList< BleTestFCCPresenter,
             touchgfx::meta::TypeList< BleTestTxFCCPresenter,
             touchgfx::meta::TypeList< MediaControlPresenter,
-            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
+            touchgfx::meta::Nil > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > >
             > GeneratedPresenterTypes;
 
     /**

@@ -1,4 +1,5 @@
 #include <gui/model/Model.hpp>
+#include "NotificationApps.hpp"
 #include <gui/model/ModelListener.hpp>
 #include <gui/common/FrontendApplication.hpp>
 #include <gui/topmenu_screen/TopMenuOrder.hpp>
@@ -578,6 +579,24 @@ void Model::playNotificationVibration(uint8_t level)
     mBackend.sendEventToBackend(vdata);
 }
 
+bool Model::playNotificationStyle(uint8_t style)
+{
+    // Standard is the pattern the strength level shapes (Settings >
+    // Vibration); the other styles have patterns of their own.
+    if (style == NotifApps::VIB_STANDARD) {
+        playNotificationVibration(mSettings.local.vibro.level);
+        return true;
+    }
+
+    G2BEvent::VibroCtrl vdata {};
+    vdata.num = NotifApps::VibNotes(style, vdata.notes);
+    if (vdata.num == 0) {
+        return false;
+    }
+    mBackend.sendEventToBackend(vdata);
+    return true;
+}
+
 void Model::batteryMuteLow()
 {
     mBattery.muted = true;
@@ -703,7 +722,7 @@ void Model::bleStopFCC()
 
 
 // BLE Phone notification
-void Model::phoneNotificationPlay()
+void Model::phoneNotificationPlay(PhoneNotification::Category category)
 {
     // Muted means no alerting of any kind, lighting the screen included: a
     // notification must not glow in a cinema or a dark bedroom. Only the
@@ -717,24 +736,37 @@ void Model::phoneNotificationPlay()
 
     mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
 
-    if (mSettings.local.vibro.msgCalls) {
-        playNotificationVibration(mSettings.local.vibro.level);
+    // Each kind (messages, calls, email & other) has its own vibration and
+    // sound style: Settings > Notifications.
+    const auto &n = mSettings.local.notif;
+    const auto kind = NotifApps::KindOf(category);
+
+    if (playNotificationStyle(n.vib[kind])) {
         mNotificationVibroStarted = true;
     }
 
-    if (mSettings.local.sound.msgCalls) {
-        G2BEvent::BuzzerCtrl bdata{};
-        bdata.notes[0] = { 100, 3 };
-        bdata.notes[1] = { 100, 1 };
-        bdata.notes[2] = { 100, 3 };
-        bdata.notes[3] = { 100, 1 };
-        bdata.notes[4] = { 100, 3 };
-        bdata.notes[5] = { 100, 1 };
-        bdata.notes[6] = { 100, 3 };
-        bdata.num = 7;
-
+    G2BEvent::BuzzerCtrl bdata {};
+    bdata.num = NotifApps::SndNotes(n.snd[kind], n.level, bdata.notes);
+    if (bdata.num > 0) {
         mBackend.sendEventToBackend(bdata);
         mNotificationBuzzerStarted = true;
+    }
+}
+
+void Model::notificationStylePreview(bool sound, uint8_t style, uint8_t level)
+{
+    // A try-out from the settings menu. Stops what is playing first, so
+    // moving quickly through the list plays only the one selected.
+    if (sound) {
+        mBackend.sendEventToBackend(G2BEvent::BuzzerCtrl {});
+        G2BEvent::BuzzerCtrl bdata {};
+        bdata.num = NotifApps::SndNotes(style, level, bdata.notes);
+        if (bdata.num > 0) {
+            mBackend.sendEventToBackend(bdata);
+        }
+    } else {
+        mBackend.sendEventToBackend(G2BEvent::VibroCtrl {});
+        playNotificationStyle(style);
     }
 }
 

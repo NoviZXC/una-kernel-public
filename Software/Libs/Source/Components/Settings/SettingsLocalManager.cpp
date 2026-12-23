@@ -12,6 +12,8 @@
  *   "gpsPwrMode":0,
  *   "developerMode":false,
  *   "notificationPrivacy":true,
+ *   "notif":{"vibMsg":3,"vibCall":3,"vibOther":3,"sndMsg":0,"sndCall":0,
+ *            "sndOther":0,"level":2,"screenTime":0},
  *   "sound":{
  *     "buttons":false,
  *     "msgCalls":false,
@@ -193,6 +195,41 @@ bool LocalManager::parse(const char*         buff,
     // Version 6. Absent in older files, which keeps the default (on).
     r.get("notificationPrivacy", settings.notificationPrivacy);
 
+    // Version 7. A file without it takes the styles from the old switches,
+    // so nobody loses what they had set.
+    {
+        auto &n = settings.notif;
+        static const char *const kVibKeys[] = {"notif.vibMsg", "notif.vibCall", "notif.vibOther"};
+        static const char *const kSndKeys[] = {"notif.sndMsg", "notif.sndCall", "notif.sndOther"};
+        bool found = false;
+        for (uint8_t k = 0; k < WatchSettingsLocal::NotifAlerts::KINDS; ++k) {
+            uint8_t v = 0;
+            if (r.get(kVibKeys[k], v)) {
+                found = true;
+                if (v < WatchSettingsLocal::NotifAlerts::kVibStyles) {
+                    n.vib[k] = v;
+                }
+            }
+            if (r.get(kSndKeys[k], v) && v < WatchSettingsLocal::NotifAlerts::kSndStyles) {
+                n.snd[k] = v;
+            }
+        }
+        if (!found) {
+            n.fromSwitches(settings.vibro.msgCalls, settings.sound.msgCalls);
+        }
+        uint8_t v = 0;
+        if (r.get("notif.level", v) && v >= 1 && v <= 3) {
+            n.level = v;
+        }
+        if (r.get("notif.screenTime", v)) {
+            for (uint8_t t : WatchSettingsLocal::NotifAlerts::kScreenTimesS) {
+                if (t == v) {
+                    n.screenTimeS = v;
+                }
+            }
+        }
+    }
+
     r.get("sleep.schedule",         settings.sleep.schedule);
     r.get("sleep.active",            settings.sleep.active);
     r.get("sleep.scheduledActive",   settings.sleep.scheduledActive);
@@ -267,6 +304,19 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("msgCalls", settings.vibro.msgCalls);
         w.add("alerts", settings.vibro.alerts);
         w.add("level", settings.vibro.level);
+    }
+
+    {
+        SDK::JsonStreamWriter::KeyedMapScope m{w, "notif"};
+        const auto &n = settings.notif;
+        w.add("vibMsg", n.vib[WatchSettingsLocal::NotifAlerts::MESSAGES]);
+        w.add("vibCall", n.vib[WatchSettingsLocal::NotifAlerts::CALLS]);
+        w.add("vibOther", n.vib[WatchSettingsLocal::NotifAlerts::OTHER]);
+        w.add("sndMsg", n.snd[WatchSettingsLocal::NotifAlerts::MESSAGES]);
+        w.add("sndCall", n.snd[WatchSettingsLocal::NotifAlerts::CALLS]);
+        w.add("sndOther", n.snd[WatchSettingsLocal::NotifAlerts::OTHER]);
+        w.add("level", n.level);
+        w.add("screenTime", n.screenTimeS);
     }
 
     {

@@ -33,7 +33,6 @@ public:
     virtual void onBleConnect(bool connected) override;
 
     void unpair();
-    void savePrivacy(bool on);
     void startPairing();
 
 private:

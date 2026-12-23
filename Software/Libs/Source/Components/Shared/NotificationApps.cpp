@@ -591,4 +591,114 @@ bool GlanceDetector::feed(float x, float y, float z, uint32_t tMs)
     return false;
 }
 
+// ---------------------------------------------------------------------------
+// Alert styles
+// ---------------------------------------------------------------------------
+
+const char *VibName(uint8_t style)
+{
+    static const char *const kNames[VIB_COUNT] = {
+        "Off", "Soft", "Tap", "Standard", "Strong", "Pulse", "Heartbeat"};
+    return style < VIB_COUNT ? kNames[style] : "?";
+}
+
+const char *SndName(uint8_t style)
+{
+    static const char *const kNames[SND_COUNT] = {
+        "Off", "Beep", "Double", "Rising", "Alert"};
+    return style < SND_COUNT ? kNames[style] : "?";
+}
+
+uint8_t VibNotes(uint8_t style, Interface::IVibro::Note *out)
+{
+    using V = Interface::IVibro;
+    auto fx = [](uint8_t e, uint8_t loop = 0) { return V::Note {e, loop, 0}; };
+    auto pause = [](uint32_t ms) { return V::Note {V::NO_EFFECT, 0, ms}; };
+    uint8_t n = 0;
+    switch (style) {
+        case VIB_SOFT:
+            out[n++] = fx(V::SOFT_BUMP_100);
+            break;
+        case VIB_TAP:
+            out[n++] = fx(V::DOUBLE_CLICK_100);
+            break;
+        case VIB_STANDARD:
+            out[n++] = fx(V::ALERT_1000MS_100);     // what every alert used before
+            break;
+        case VIB_STRONG:
+            out[n++] = fx(V::STRONG_BUZZ_100);
+            out[n++] = pause(150);
+            out[n++] = fx(V::STRONG_BUZZ_100);
+            break;
+        case VIB_PULSE:
+            out[n++] = fx(V::PULSING_STRONG_1_100, 1);
+            break;
+        case VIB_HEARTBEAT:
+            out[n++] = fx(V::SHORT_DOUBLE_CLICK_STRONG_1_100);
+            out[n++] = pause(400);
+            out[n++] = fx(V::SHORT_DOUBLE_CLICK_STRONG_1_100);
+            break;
+        default:
+            break;
+    }
+    return n;
+}
+
+uint8_t SndNotes(uint8_t style, uint8_t level, Interface::IBuzzer::Note *out)
+{
+    using B = Interface::IBuzzer;
+    if (level < 1 || level > 3) {
+        level = 2;
+    }
+    auto tone = [level](uint32_t ms, uint16_t hz = 0) { return B::Note {ms, level, hz}; };
+    auto rest = [](uint32_t ms) { return B::Note {ms, 0, 0}; };
+    uint8_t n = 0;
+    switch (style) {
+        case SND_BEEP:
+            out[n++] = tone(80);
+            break;
+        case SND_DOUBLE:
+            out[n++] = tone(60);
+            out[n++] = rest(60);
+            out[n++] = tone(60);
+            break;
+        case SND_RISING:
+            out[n++] = tone(70, 2700);
+            out[n++] = tone(70, 3400);
+            out[n++] = tone(90, 4100);
+            break;
+        case SND_ALERT: {
+            // The pattern every alert used before (levels 3 and 1 in turn);
+            // the loud notes follow the level.
+            for (uint8_t i = 0; i < 7; ++i) {
+                out[n++] = B::Note {100, static_cast<uint8_t>((i % 2 == 0) ? level : 1), 0};
+            }
+            break;
+        }
+        default:
+            break;
+    }
+    return n;
+}
+
+WatchSettingsLocal::NotifAlerts::Kind KindOf(PhoneNotification::Category c)
+{
+    switch (c) {
+        case PhoneNotification::Category::INCOMING_CALL:
+        case PhoneNotification::Category::ACTIVE_CALL:
+        case PhoneNotification::Category::MISSED_CALL:
+            return WatchSettingsLocal::NotifAlerts::CALLS;
+        case PhoneNotification::Category::MESSAGE:
+            return WatchSettingsLocal::NotifAlerts::MESSAGES;
+        default:
+            return WatchSettingsLocal::NotifAlerts::OTHER;
+    }
+}
+
+void SyncSwitches(WatchSettingsLocal &s)
+{
+    s.vibro.msgCalls = s.notif.anyVib();
+    s.sound.msgCalls = s.notif.anySnd();
+}
+
 } // namespace NotifApps

@@ -12,7 +12,6 @@ void SettingsPhone2Presenter::activate()
     // Reset idle timer
     model->resetIdleTimer();
 
-    view.setPrivacy(model->getLocalSettings().notificationPrivacy);
     view.bonded(model->bleGetBondedCount());
     view.connected(model->bleIsConnected());
 }
@@ -42,10 +41,4 @@ void SettingsPhone2Presenter::startPairing()
     if (!model->bleIsPairingActive()) {
         model->bleStartPairing();
     }
-}
-void SettingsPhone2Presenter::savePrivacy(bool on)
-{
-    WatchSettingsLocal sett = model->getLocalSettings();
-    sett.notificationPrivacy = on;
-    model->saveLocalSettings(sett);
 }

@@ -82,6 +82,9 @@ void SettingsView::handleKeyEvent(uint8_t key)
                     application().gotoSettingsPhone1ScreenNoTransition();
                 }
                 break;
+            case Gui::Config::Menu::Top::Settings::ID_NOTIFICATIONS:
+                application().gotoSettingsNotifScreenNoTransition();
+                break;
             case Gui::Config::Menu::Top::Settings::ID_SOUNDS:
                 application().gotoSettingsSoundsScreenNoTransition();
                 break;
@@ -144,6 +147,12 @@ void SettingsView::update()
     pS->config(T_TEXT_PHONE);
     pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::ID_PHONE);
     pN->config(T_TEXT_PHONE);
+
+    // NOTIFICATIONS
+    pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::ID_NOTIFICATIONS);
+    pS->config(T_TEXT_NOTIFICATIONS);
+    pN = menu.getNotSelectedItem(Gui::Config::Menu::Top::Settings::ID_NOTIFICATIONS);
+    pN->config(T_TEXT_NOTIFICATIONS);
 
     // SOUNDS
     pS = menu.getSelectedItem(Gui::Config::Menu::Top::Settings::ID_SOUNDS);
