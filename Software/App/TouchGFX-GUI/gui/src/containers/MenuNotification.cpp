@@ -293,8 +293,10 @@ void MenuNotification::layout()
     sideBar.setCircular(false);
     sideBar.setCount(static_cast<uint16_t>(num + 1));
     sideBar.setActiveId(static_cast<uint16_t>(mSelected));
-    buttons.setL1(mSelected > 0 ? Buttons::WHITE : Buttons::NONE);
-    buttons.setL2(mSelected < num ? Buttons::WHITE : Buttons::NONE);
+    // No L1/L2 arcs, as in the other menus: next to them the side bar's
+    // handle read as a third button.
+    buttons.setL1(Buttons::NONE);
+    buttons.setL2(Buttons::NONE);
     buttons.setR1(Buttons::AMBER);
 
     rowSnippet.setVisible(false);

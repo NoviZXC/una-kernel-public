@@ -659,9 +659,10 @@ void PhoneNotificationView::layoutBody(bool keepScroll)
     }
     sideBar.invalidate();
 
-    // The left buttons light up while there is more to read that way.
-    buttons.setL1(mScrollY > 0 ? Buttons::WHITE : Buttons::NONE);
-    buttons.setL2(mScrollY < mBodyMaxScroll ? Buttons::WHITE : Buttons::NONE);
+    // As in the menus, the side bar stands alone on the left: with the L1
+    // and L2 arcs lit above and below it, its handle read as a third button.
+    buttons.setL1(Buttons::NONE);
+    buttons.setL2(Buttons::NONE);
 }
 
 bool PhoneNotificationView::scrollBody(int8_t dir)
@@ -1412,8 +1413,9 @@ void PhoneNotificationView::layoutList()
         listHeader.invalidate();
     }
 
-    buttons.setL1(mSelected > 0 ? Buttons::WHITE : Buttons::NONE);
-    buttons.setL2(mSelected + 1 < mBurstCount ? Buttons::WHITE : Buttons::NONE);
+    // The arcs say which way there is more only where no side bar does.
+    buttons.setL1((!mDense && mSelected > 0) ? Buttons::WHITE : Buttons::NONE);
+    buttons.setL2((!mDense && mSelected + 1 < mBurstCount) ? Buttons::WHITE : Buttons::NONE);
 
     for (uint8_t slot = 0; slot < kMaxSlots; ++slot) {
         const int idx = mSelected + static_cast<int>(slot) - g.center;
