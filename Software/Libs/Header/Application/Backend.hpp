@@ -178,6 +178,14 @@ private:
     /// replaces the value it read (compare-exchange), so a callback left over
     /// from a previous session cannot overwrite that reset.
     std::atomic<int8_t> mFindPhoneReached {-1};
+    /// The Find my Phone screen wants the alert. The timer is one-shot and
+    /// rearms itself only while this is set, so a stop from the backend or
+    /// BLE thread cannot be undone by a callback already running.
+    std::atomic<bool> mFindPhoneActive {false};
+    /// Find my Phone repeats the alert every second; the first goes out this
+    /// soon after the screen opens, on the timer task.
+    static constexpr uint32_t kFindPhoneAlertPeriodMs = 1000;
+    static constexpr uint32_t kFindPhoneFirstAlertMs  = 10;
 
     /// The two directions between this thread and the GUI's.
     ///
@@ -240,6 +248,8 @@ private:
     void minuteTimCallback(void *arg);
     void bleMonitorTimCallback(void *arg);
     void findPhoneTimCallback(void *arg);
+    /// Stop the alert timer; a timer that is not running is not an error.
+    void stopFindPhoneTimer();
     void musicHoldTimCallback(void *arg);
 
     bool isBleFirmwareFile(std::string_view path);
