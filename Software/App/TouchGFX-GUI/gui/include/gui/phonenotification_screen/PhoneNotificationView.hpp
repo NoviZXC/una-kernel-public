@@ -18,18 +18,24 @@
 /**
  * Phone notification popup.
  *
- * It uses the parts the menus use: the Title container on top (the app's
- * name), the side bar between the left buttons, the teal selection bar.
+ * Two layouts (Settings > Notifications > Layout):
+ *  - Classic, the default: the app's icon on top, the sender centred, the
+ *    app and the time under it, then four lines of text.
+ *  - More text: the parts the menus use. The Title container on top (the
+ *    app's name), the icon and the sender on one line (the time when there
+ *    is no sender), then six lines of text; a teal bar under the selection
+ *    of the list.
  *
  * Two modes:
- *  - Single: one notification full screen. Under the title, the app's icon
- *    and the sender (the time when there is no sender), then six lines of
- *    text at a time. L1/L2 scroll a longer text a page up/down, keeping one
- *    line; the side bar shows where you are. Calls always use this mode.
+ *  - Single: one notification full screen. L1/L2 scroll a longer text a
+ *    page up/down, keeping one line; the side bar between the left buttons
+ *    shows where you are. Calls always use this mode.
  *  - List: when two or more messages arrive within 30 s of each other, one
- *    row per notification, oldest at the top, the newest selected on the
- *    teal bar. L1/L2 move the selection, R1 opens it full screen (R2 there
- *    comes back to the list), R2 closes.
+ *    row per notification, oldest at the top, the newest selected. L1/L2
+ *    move the selection, R1 opens it full screen (R2 there comes back to
+ *    the list), R2 closes.
+ *
+ * Times follow the clock format of the watch (Settings > Clock).
  *
  * Private notifications (Settings > Phone > Private, on by default): a
  * message first shows only the app that sent it (and, in the list, one app
@@ -69,6 +75,10 @@ public:
     void setPrivacy(bool on);
     /// Settings > Notifications > Time on screen: seconds, 0 = automatic.
     void setScreenTime(uint8_t seconds) { mScreenTimeS = seconds; }
+    /// Settings > Notifications > Layout: false = classic, true = more text.
+    void setMoreText(bool on);
+    /// Settings > Clock > Time format: true writes times as "4:05 PM".
+    void set12Hour(bool on) { m12Hour = on; }
     /// The wrist-raise gesture or a button: show the content.
     void reveal();
     /// The face is up and steady (someone is reading): hold the popup open.
@@ -125,7 +135,8 @@ protected:
     /// Breaks words wider than the text column (links), which word wrap
     /// alone would cut off at the edge.
     void wrapLongWords();
-    /// The text window: six lines, two for the private view's hint.
+    /// The text window: four or six lines by the layout, two for the
+    /// private view's hint of the "more text" one.
     int16_t mBodyY = 0;
     int16_t mBodyH = 0;
     /// dir -1 up, +1 down. @return true if it moved.
@@ -135,8 +146,14 @@ protected:
     int16_t mBodyMaxScroll = 0;
     uint32_t mScrollUid = 0;
 
-    /// Puts the app's name in the title and composes its icons.
+    /// Composes the app's icons; "more text" also puts its name in the title.
     void fillSourceApp();
+    /// Classic: "App · time" under the sender; app == nullptr: just the time.
+    void fillAppLine(const char *app);
+    /// Places the list's rows and selection for the layout in use.
+    void applyLayout();
+    bool mDense = false;    ///< the "more text" layout
+    bool m12Hour = false;
     /// The title on top, in capitals like the menus' ("WHATSAPP", "3 NEW").
     void setHead(const char *ascii);
 
@@ -166,10 +183,14 @@ protected:
 
     // Single mode widgets, added on top of the generated ones so the
     // TouchGFX Designer project stays untouched.
-    Title headTitle;                ///< official menu title: the app
+    Title headTitle;                ///< more text: official menu title, the app
     SideBarSmall sideBar;           ///< official scroll position bar
-    touchgfx::Image appIcon;        ///< 36 px: calls and the private view
-    touchgfx::Image senderIcon;     ///< 24 px, before the sender
+    touchgfx::Image appIcon;        ///< 36 px: classic, calls, private view
+    touchgfx::Image senderIcon;     ///< more text: 24 px, before the sender
+    touchgfx::TextAreaWithOneWildcard appLine;  ///< classic: "WhatsApp · 14:07"
+    static const uint16_t APPLINE_SIZE = 40;
+    touchgfx::Unicode::UnicodeChar appLineBuffer[APPLINE_SIZE] {};
+    touchgfx::Box accentRule;       ///< classic: rule in the app's colour
     static const uint16_t HEAD_SIZE = 16;   // Title::TEXT_SIZE
     touchgfx::Unicode::UnicodeChar headBuffer[HEAD_SIZE] {};
 
@@ -183,25 +204,30 @@ protected:
 
     uint8_t mIconPixels[NotifApps::kIconWH * NotifApps::kIconWH] {};
     touchgfx::BitmapId mIconId = touchgfx::BITMAP_INVALID;
-    uint8_t mSenderPixels[NotifApps::kIconSmallWH * NotifApps::kIconSmallWH] {};
-    touchgfx::BitmapId mSenderIconId = touchgfx::BITMAP_INVALID;
 
-    // List mode widgets: four row slots (one above the selection, the
-    // selected one on the teal bar, two below), each with a 24 px icon.
-    static const uint8_t kSlots = 4;
-    static const uint8_t kCenterSlot = 1;
+    // List mode widgets: up to five row slots, each with a 24 px icon.
+    // Classic uses the five (two above the selection, two below); "more
+    // text" uses four, and the fifth icon is its sender icon.
+    static const uint8_t kMaxSlots = 5;
     static const uint16_t ROW_SIZE = 48;
     static const uint16_t SNIPPET_SIZE = 120;
-    touchgfx::Box selBar;           ///< the menus' teal selection bar
-    touchgfx::Image rowIcon[kSlots];
-    touchgfx::TextAreaWithOneWildcard rowText[kSlots];
-    touchgfx::Unicode::UnicodeChar rowBuffer[kSlots][ROW_SIZE] {};
+    static const uint16_t LISTHEADER_SIZE = 24;
+    touchgfx::TextAreaWithOneWildcard listHeader;   ///< classic: "3 new"
+    touchgfx::Unicode::UnicodeChar listHeaderBuffer[LISTHEADER_SIZE] {};
+    touchgfx::Box selBar;           ///< app colour bar, or the menus' teal one
+    touchgfx::Box selRuleTop;       ///< classic: rules around the selection
+    touchgfx::Box selRuleBottom;
+    touchgfx::Image rowIcon[kMaxSlots];
+    touchgfx::TextAreaWithOneWildcard rowText[kMaxSlots];
+    touchgfx::Unicode::UnicodeChar rowBuffer[kMaxSlots][ROW_SIZE] {};
     touchgfx::TextAreaWithOneWildcard rowSnippet;
     touchgfx::Unicode::UnicodeChar rowSnippetBuffer[SNIPPET_SIZE] {};
-    uint8_t mRowPixels[kSlots][NotifApps::kIconSmallWH * NotifApps::kIconSmallWH] {};
-    touchgfx::BitmapId mRowIconId[kSlots] = {touchgfx::BITMAP_INVALID,
+    uint8_t mRowPixels[kMaxSlots][NotifApps::kIconSmallWH * NotifApps::kIconSmallWH] {};
+    touchgfx::BitmapId mRowIconId[kMaxSlots] = {touchgfx::BITMAP_INVALID,
             touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID,
-            touchgfx::BITMAP_INVALID};
+            touchgfx::BITMAP_INVALID, touchgfx::BITMAP_INVALID};
+    uint8_t *senderPixels() { return mRowPixels[kMaxSlots - 1]; }
+    touchgfx::BitmapId senderIconId() const { return mRowIconId[kMaxSlots - 1]; }
 
     static const uint16_t CALLTIME_SIZE = 12;
     touchgfx::Unicode::UnicodeChar callTimeBuffer[CALLTIME_SIZE] {};

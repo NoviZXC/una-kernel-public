@@ -287,6 +287,7 @@ enum Id {
     ID_CALLS,
     ID_OTHER,
     ID_SCREEN_TIME,
+    ID_LAYOUT,
     ID_VOLUME,
     ID_PRIVACY,
 

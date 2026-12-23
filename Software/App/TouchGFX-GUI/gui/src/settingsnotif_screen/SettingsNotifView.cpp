@@ -94,6 +94,9 @@ void SettingsNotifView::refresh()
     }
     setItem(Ids::ID_SCREEN_TIME, "Time on screen", tip);
 
+    // How a message is laid out: the classic screen or six lines of text.
+    setItem(Ids::ID_LAYOUT, "Layout", n.moreText ? "More text" : "Classic");
+
     setItem(Ids::ID_VOLUME, "Beep volume", volumeName(n.level));
 
     // Private: a toggle, as in the other settings menus.
@@ -139,6 +142,9 @@ void SettingsNotifView::handleKeyEvent(uint8_t key)
                 s.notif.screenTimeS = times[(i + 1) % count];
                 break;
             }
+            case Ids::ID_LAYOUT:
+                s.notif.moreText = !s.notif.moreText;
+                break;
             case Ids::ID_VOLUME:
                 s.notif.level = static_cast<uint8_t>(s.notif.level % 3 + 1);
                 presenter->previewVolume(s.notif.level);

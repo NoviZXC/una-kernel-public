@@ -288,6 +288,9 @@ struct WatchSettingsLocal {
         uint8_t snd[KINDS] = {0, 0, 0};
         uint8_t level = 2;          ///< Buzzer level, 1..3.
         uint8_t screenTimeS = 0;
+        /// Message layout: false = classic (icon on top, sender, app and
+        /// time, four lines of text); true = more text (six lines).
+        bool moreText = false;
 
         bool anyVib() const { return vib[0] || vib[1] || vib[2]; }
         bool anySnd() const { return snd[0] || snd[1] || snd[2]; }
@@ -308,7 +311,8 @@ struct WatchSettingsLocal {
                     return false;
                 }
             }
-            return level == o.level && screenTimeS == o.screenTimeS;
+            return level == o.level && screenTimeS == o.screenTimeS &&
+                    moreText == o.moreText;
         }
         bool operator!=(const NotifAlerts &o) const { return !(*this == o); }
     };

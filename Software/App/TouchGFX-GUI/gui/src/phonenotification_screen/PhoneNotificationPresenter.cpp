@@ -22,6 +22,8 @@ void PhoneNotificationPresenter::activate()
     model->notificationGlance(true);
     view.setPrivacy(model->getLocalSettings().notificationPrivacy);
     view.setScreenTime(model->getLocalSettings().notif.screenTimeS);
+    view.setMoreText(model->getLocalSettings().notif.moreText);
+    view.set12Hour(model->getLocalSettings().clock.format == WatchSettingsLocal::Clock::FMT_12H);
     view.setNotification(model->phoneNotificationGetNextActive());
     model->phoneNotificationSetUidForDetails(0);
     model->setPosNotificationListUid(0);
