@@ -23,6 +23,21 @@ git clone --recurse-submodules --branch v<version> https://github.com/UNAWatch/u
 cd una-kernel-public
 ```
 
+A fork may not have the release tags, and then `--branch v<version>` fails. To build from your fork, clone its default branch and fetch the tags from this repository:
+
+```bash
+git clone --recurse-submodules https://github.com/<your-account>/una-kernel-public.git
+cd una-kernel-public
+git fetch --tags https://github.com/UNAWatch/una-kernel-public.git
+```
+
+To build a release or another branch, check it out and update the submodule to match:
+
+```bash
+git checkout <tag or branch>
+git submodule update --init --recursive
+```
+
 Then build it in the same container that UNA's releases are built in:
 
 ```bash
@@ -36,7 +51,16 @@ docker run --rm -v "$PWD:/workspace" xanderhendriks/stm32cubeide:16.0 bash -c \
        /workspace/Software/App/UnaWatch-CubeIDE/'
 ```
 
-The files above are written to `Exe/`. The version comes from the release tag that is checked out. After a commit of your own, it is that tag followed by your commit's hash, and `-dirty` if you have uncommitted changes. The build writes the version into `Software/App/UnaWatch-CubeIDE/.settings/org.eclipse.cdt.core.prefs` and rewrites `Software/App/UnaWatch-CubeIDE/.project`, and both count as changes; restore them with `git checkout -- Software/App/UnaWatch-CubeIDE/.settings Software/App/UnaWatch-CubeIDE/.project` before building again. To set the version yourself, add `-e BUILD_VERSION=<version>` to `docker run`.
+The files above are written to `Exe/`. The build takes its version from git:
+
+- With a release tag checked out, it is that release's version, such as `1.9.0`. If a release candidate and the final release are the same commit, it is the final release's version.
+- After commits of your own, it is the nearest tag, the number of commits since it and your commit's hash, such as `1.9.0-2-4160d10`, then `-dirty` if you have uncommitted changes.
+
+Commit your changes before you build. Changes made directly on a release tag may not show in the version, so the build can pass for the release.
+
+Leave the version to the build: don't create tags of your own, which the build would use whatever their names, and don't set `BUILD_VERSION`. Crash reports are matched to releases by version, so a custom build with a release's version is mistaken for that release.
+
+The build writes the version into `Software/App/UnaWatch-CubeIDE/.settings/org.eclipse.cdt.core.prefs` and rewrites `Software/App/UnaWatch-CubeIDE/.project`, and both count as changes; restore them with `git checkout -- Software/App/UnaWatch-CubeIDE/.settings Software/App/UnaWatch-CubeIDE/.project` before building again.
 
 A build of a release tag produces the same `.ota` as that release.
 
