@@ -1540,9 +1540,10 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
             evicted = true;
         }
         mPhoneNotifications.push_back(evt.notification);
-        // Hide notification if it disabled in APP
+        // Hide notification if it disabled in APP, or the phone silenced it
+        // (Do Not Disturb / Focus): it is kept, unread, in the list.
         auto app = getActiveApp();
-        if (!app || app->caps.enPhoneNotification) {
+        if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
             modelListener->onPhoneNotificationNew(evt.notification);
         } else {
             evt.notification->markAsShown();
@@ -1559,7 +1560,7 @@ void Model::onDataEvent(const B2GEvent::PhoneNotificationAdd &evt)
         if (!(*it)->hasSameContent(*evt.notification)) {
             *it = evt.notification;
             auto app = getActiveApp();
-            if (!app || app->caps.enPhoneNotification) {
+            if (!evt.notification->isSilent() && (!app || app->caps.enPhoneNotification)) {
                 modelListener->onPhoneNotificationNew(evt.notification);
             } else {
                 evt.notification->markAsShown();

@@ -79,6 +79,10 @@ public:
     const std::string& getPositiveAction() const { return positiveAction; }
     const std::string& getNegativeAction() const { return negativeAction; }
 
+    /// The phone asked the watch not to alert for it (iOS: ANCS
+    /// EventFlagSilent, set while Do Not Disturb or a Focus mode silences it).
+    bool isSilent() const { return silent; }
+
     void markAsShown() { shown = true; }
     bool isShown() { return shown; }
     void markAsRead() { read = true; }
@@ -155,6 +159,7 @@ public:
             appId = other.appId;
             positiveAction = other.positiveAction;
             negativeAction = other.negativeAction;
+            silent = other.silent;
             shown = other.shown;
             read = other.read;
         }
@@ -173,6 +178,7 @@ protected:
     std::string positiveAction; ///< Action to perform for a positive response (e.g., "Accept").
     std::string negativeAction; ///< Action to perform for a negative response (e.g., "Decline").
 
+    bool silent = false;        ///< The phone asked for no alert (see isSilent()).
     bool shown = false;         ///< Flag to mark notification as shown.
     bool read = false;          ///< Flag to mark notification as read.
 

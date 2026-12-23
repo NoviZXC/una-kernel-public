@@ -85,6 +85,7 @@ private:
         uint8_t action;
         uint8_t category;
         uint32_t uid;
+        bool silent;    ///< iOS EventFlagSilent: deliver without alerting.
     };
 
     enum EventID {
