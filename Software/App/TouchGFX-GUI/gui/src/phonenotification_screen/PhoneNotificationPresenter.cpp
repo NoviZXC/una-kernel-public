@@ -1,6 +1,14 @@
 #include <gui/phonenotification_screen/PhoneNotificationView.hpp>
 #include <gui/phonenotification_screen/PhoneNotificationPresenter.hpp>
 
+namespace {
+bool isCallCategory(PhoneNotification::Category c)
+{
+    return c == PhoneNotification::Category::INCOMING_CALL ||
+            c == PhoneNotification::Category::ACTIVE_CALL;
+}
+} // namespace
+
 PhoneNotificationPresenter::PhoneNotificationPresenter(PhoneNotificationView& v)
     : view(v)
 {
@@ -58,6 +66,15 @@ void PhoneNotificationPresenter::play(PhoneNotification::Category category)
 void PhoneNotificationPresenter::stopPlay()
 {
     model->phoneNotificationStop();
+}
+
+void PhoneNotificationPresenter::markAllShown()
+{
+    for (const auto &n : model->phoneNotificationGetAll()) {
+        if (n && !isCallCategory(n->getCategory())) {
+            n->markAsShown();
+        }
+    }
 }
 
 void PhoneNotificationPresenter::close()

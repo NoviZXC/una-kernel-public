@@ -225,6 +225,7 @@ void PhoneNotificationView::setNotification(std::shared_ptr<PhoneNotification> n
     if (mBurstCount >= 2) {
         if (arrived) {
             presenter->play(mBurst[mBurstCount - 1]->getCategory());
+            restartLimits();
             mSelected = static_cast<int8_t>(mBurstCount - 1);   // newest
             mOpenedFromList = false;
             showList();
@@ -278,12 +279,12 @@ void PhoneNotificationView::showSingle(std::shared_ptr<PhoneNotification> notifi
 
         presenter->play(notification->getCategory());
         mNotification = notification;
+        restartLimits();    // a new arrival starts its own time
     }
 
     mNotification->markAsShown();
     mCounter = (mHidden && !isCallCategory(mNotification->getCategory())) ?
             skHiddenTimeout : readTimeout(*mNotification);
-    mFacingTicks = 0;
 
     setCategoryStyle(mNotification->getCategory());
 
@@ -366,9 +367,34 @@ void PhoneNotificationView::setFacing(bool facing)
     mFacing = facing;
 }
 
+void PhoneNotificationView::restartLimits()
+{
+    mFacingTicks = 0;
+    mOpenTicks = 0;
+}
+
+bool PhoneNotificationView::overLimit()
+{
+    // Whatever keeps it open (a face up on a desk, the phone updating the
+    // same message), a popup nobody touches closes after 25 s.
+    if (mOpenTicks < skMaxOpen) {
+        mOpenTicks++;
+        return false;
+    }
+    return true;
+}
+
+void PhoneNotificationView::closeDone()
+{
+    // Closed by the user or by time: what came in before it is not shown
+    // again one by one (it stays in the notifications list).
+    presenter->markAllShown();
+    presenter->close();
+}
+
 bool PhoneNotificationView::holdForReader()
 {
-    // Someone is reading: the clock stands still, up to a minute.
+    // Someone is reading: the clock stands still (overLimit() still applies).
     if (!mFacing || mFacingTicks >= skFacingMax) {
         return false;
     }
@@ -552,8 +578,8 @@ void PhoneNotificationView::handleTickEvent()
         if (mCounter > 0 && !holdForReader()) {
             mCounter--;
         }
-        if (mCounter == 0) {
-            presenter->close();
+        if (mCounter == 0 || overLimit()) {
+            closeDone();
         }
         return;
     }
@@ -578,11 +604,13 @@ void PhoneNotificationView::handleTickEvent()
         if (mCounter > 0 && !holdForReader()) {
             mCounter--;
         }
-        if (mCounter == 0) {
+        if (overLimit()) {
+            closeDone();
+        } else if (mCounter == 0) {
             if (mOpenedFromList) {
                 showList();     // back to the list it was opened from
             } else {
-                presenter->close();
+                closeDone();
             }
         }
     }
@@ -593,7 +621,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
     if (isHiddenNow()) {
         // First press only reveals; R2 dismisses without showing anything.
         if (key == Gui::Config::Button::R2) {
-            presenter->close();
+            closeDone();
         } else {
             reveal();
         }
@@ -602,7 +630,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
 
     if (mMode == Mode::List) {
         mCounter = skListTimeout;
-        mFacingTicks = 0;
+        restartLimits();
         if (key == Gui::Config::Button::L1 && mSelected > 0) {
             mSelected--;
             layoutList();
@@ -612,7 +640,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
         } else if (key == Gui::Config::Button::R1) {
             openSelected();
         } else if (key == Gui::Config::Button::R2) {
-            presenter->close();
+            closeDone();
         }
         return;
     }
@@ -624,7 +652,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
 
     // Any press means someone is reading: start the time again.
     mCounter = readTimeout(*mNotification);
-    mFacingTicks = 0;
+    restartLimits();
 
     if (key == Gui::Config::Button::L1) {
 
@@ -668,7 +696,7 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
             showList();
         } else {
             // Hide message
-            presenter->close();
+            closeDone();
         }
     }
 }

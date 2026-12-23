@@ -27,8 +27,8 @@
  * hidden. Once revealed, the popup stays revealed until it closes.
  *
  * Time on screen grows with the text (10-25 s), starts again on a button,
- * and stands still while the face is up (NotificationFacing), up to a
- * minute.
+ * and stands still while the face is up (NotificationFacing). Untouched,
+ * a popup never stays more than 25 s, looked at or not.
  *
  * Calls are full screen too. R2 goes back to the watch while the call goes
  * on (an incoming call is silenced on the watch); the call does not come
@@ -96,7 +96,15 @@ protected:
     bool mFacing = false;
     uint16_t mFacingTicks = 0;
     static const uint16_t skAfterLookTimeout = GUI_CONFIG_MS_2_TICKS(4 * 1000);
-    static const uint16_t skFacingMax = GUI_CONFIG_MS_2_TICKS(60 * 1000);
+    static const uint16_t skFacingMax = GUI_CONFIG_MS_2_TICKS(25 * 1000);
+    /// Longest a popup stays without a button press or a new arrival.
+    static const uint16_t skMaxOpen = GUI_CONFIG_MS_2_TICKS(25 * 1000);
+    uint16_t mOpenTicks = 0;
+    void restartLimits();
+    /// Counts the time open; true once it is past skMaxOpen.
+    bool overLimit();
+    /// Close by the user or by time: older unshown ones do not pop up next.
+    void closeDone();
     bool isHigherPriority(PhoneNotification::Category n, PhoneNotification::Category o);
 
     /// Fills the app line ("WhatsApp · 21:34") and composes the app icon.

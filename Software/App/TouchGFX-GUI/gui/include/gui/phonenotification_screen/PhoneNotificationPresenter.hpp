@@ -41,6 +41,9 @@ public:
 
     void close();
 
+    /// Marks every stored message as shown, so none pops up after this one.
+    void markAllShown();
+
     void setDetailsUid(uint32_t uid);
 
     void posAction(const std::shared_ptr<PhoneNotification> &notification);
