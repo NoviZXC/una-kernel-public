@@ -6,6 +6,7 @@
 
 #if !defined(SIMULATOR)
 #include <TouchGFXHAL.hpp>
+#include "OS.hpp"
 #endif
 
 
@@ -275,10 +276,12 @@ void Model::resetIdleTimer()
 
 uint32_t Model::getTimeMs()
 {
+    // The clock that stamps PhoneNotification::rxTimeMs.
 #if defined(SIMULATOR)
-    Backend::GetInstance().getTimeMs();
+    return Backend::GetInstance().getTimeMs();
+#else
+    return OS::GetTimeMs();
 #endif
-    return 0;
 }
 
 void Model::claimL2Hold(bool claimed)
