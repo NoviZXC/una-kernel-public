@@ -29,11 +29,20 @@ public:
 
     virtual void onPhoneNotificationListChanged(const std::vector<std::shared_ptr<PhoneNotification>> &list) override;
     virtual void onAppGlanceList(const App::GlanceListRef &list) override;
+    virtual void onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>> &list) override;
 
     void requestGlanceList();
 
+    /// Open the app @p pid; leaving it comes back to the glances.
+    bool appStart(uint32_t pid);
+
 private:
     GlancesPresenter();
+
+    /// Tell the glance apps their screen is gone, once.
+    void stopGlances();
+
+    bool mGlancesStopped = false;
 
     GlancesView& view;
 };
