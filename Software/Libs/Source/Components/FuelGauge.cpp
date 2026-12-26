@@ -210,3 +210,21 @@ bool FuelGauge::getTelemetry(Hardware::MAX17262::Telemetry& t)
 
     return mMAX17262.readTelemetry(t);
 }
+
+bool FuelGauge::readRawReg(uint8_t reg, uint16_t& v)
+{
+    if (mIsPresent == false) {
+        return false;
+    }
+
+    return mMAX17262.readReg(reg, v);
+}
+
+bool FuelGauge::writeRawReg(uint8_t reg, uint16_t v)
+{
+    if (mIsPresent == false) {
+        return false;
+    }
+
+    return mMAX17262.writeReg(reg, v);
+}

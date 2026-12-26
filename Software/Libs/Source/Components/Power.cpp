@@ -8,6 +8,7 @@
  */
 
 #include "Power.hpp"
+#include "Hrv/DebugLog.hpp"
 
 #define LOG_MODULE_PRX      "Power"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
@@ -144,7 +145,133 @@ void Power::fuelGaugeHandler()
         return;
     }
 
+    // TEST BUILD 6: keep FullCapRep while no charger is attached.
+    //
+    // Measured on a watch (25 h off the cable, 2026-12-08): with VFSOC above
+    // FullSOCThr the gauge keeps qualifying an end of charge on the small
+    // positive currents it reads at rest (FStat.FQ toggles about once a
+    // minute) and lowers FullCapRep to RepCap each time. RepCap fell 204 ->
+    // 176 mAh, FullCapRep followed it one step behind, and RepSOC stayed at
+    // 100 %. An end of charge cannot happen without a charger, so off the
+    // cable FullCapRep may not go down: remember it, and write it back when
+    // the gauge lowers it. On the cable the gauge is left alone, so a real
+    // end of charge still teaches it the capacity.
+    {
+        constexpr uint8_t  kRegFullCapRep = 0x10;
+        constexpr uint16_t kMinRaw        = 100;    //  50 mAh (0.5 mAh per count)
+        constexpr uint16_t kMaxRaw        = 1200;   // 600 mAh
+        static bool     sHeld     = false;
+        static uint16_t sHeldRaw  = 0;
+        static uint32_t sRestores = 0;
+
+        uint16_t raw = 0;
+        if (mIsUsbDetected) {
+            if (sHeld) {
+                Hrv::dbg("Batt6 release (cable) held %u restores %u",
+                         static_cast<unsigned>(sHeldRaw / 2u), static_cast<unsigned>(sRestores));
+            }
+            sHeld = false;
+        } else if (FuelGauge::GetInstance().readRawReg(kRegFullCapRep, raw) &&
+                   raw >= kMinRaw && raw <= kMaxRaw) {
+            if (!sHeld) {
+                sHeld     = true;
+                sHeldRaw  = raw;
+                sRestores = 0;
+                Hrv::dbg("Batt6 hold fullcaprep %u", static_cast<unsigned>(raw / 2u));
+            } else if (raw > sHeldRaw) {
+                sHeldRaw = raw;
+            } else if (raw < sHeldRaw) {
+                if (FuelGauge::GetInstance().writeRawReg(kRegFullCapRep, sHeldRaw)) {
+                    ++sRestores;
+                    // What the gauge saw when it lowered it: the evidence for
+                    // the false end of charge. It can happen every minute or
+                    // two, so only the first 20 and then every 20th are kept.
+                    if (sRestores <= 20u || (sRestores % 20u) == 0u) {
+                        Hrv::dbg("Batt6 restore #%u fullcaprep %u -> %u I %d uA avgI %d uA fs %04x",
+                                 static_cast<unsigned>(sRestores),
+                                 static_cast<unsigned>(raw / 2u), static_cast<unsigned>(sHeldRaw / 2u),
+                                 static_cast<int>(t.current * 1000.0f),
+                                 static_cast<int>(t.avgCurrent * 1000.0f),
+                                 static_cast<unsigned>(t.fStat));
+                    }
+                    // RepSOC in this reading may be RepCap over the lowered
+                    // FullCapRep; work it out again from RepCap (reg 0x05).
+                    uint16_t repCapRaw = 0;
+                    if (FuelGauge::GetInstance().readRawReg(0x05, repCapRaw) && repCapRaw <= sHeldRaw) {
+                        t.repSoc = 100.0f * static_cast<float>(repCapRaw) / static_cast<float>(sHeldRaw);
+                    }
+                    t.fullCapRep = static_cast<float>(sHeldRaw) * 0.5f;
+                }
+            }
+        }
+    }
+
     mBattLevel = (t.repSoc > 100.0f) ? 100.0f : t.repSoc;
+
+    // TEST BUILD: the gauge read 100 % through a night and a run. Trace the
+    // raw gauge every 15 min (and on the first read) to tell a stalled
+    // RepSOC from a battery that really did not drain.
+    {
+        static uint32_t sLastTraceMs = 0;
+        static bool     sTraced      = false;
+        const uint32_t  now          = OS::GetTimeMs();
+        FuelGauge& fg = FuelGauge::GetInstance();
+        auto reg = [&fg](uint8_t r) -> unsigned {
+            uint16_t v = 0;
+            return fg.readRawReg(r, v) ? v : 0xFFFFu;
+        };
+        if (!sTraced) {
+            // Test build 5: the configuration the gauge is really running,
+            // to compare with FuelGauge.cpp (FullSOCThr, SOCHold, IChgTerm).
+            Hrv::dbg("Batt cfg design %04x ichg %04x fullThr %04x hold %04x vempty %04x model %04x",
+                     reg(0x18), reg(0x1E), reg(0x13), reg(0xD3), reg(0x3A), reg(0xDB));
+        }
+        // Build 5b also traced on every FStat.FQ change; FQ toggles about once
+        // a minute off the cable, so that became a line a minute. Every
+        // 15 min is enough: each FullCapRep restore has its own line.
+        if (!sTraced || (now - sLastTraceMs) >= 15u * 60u * 1000u) {
+            static uint8_t sTraceCount = 0;
+            const bool first = !sTraced;
+            sTraced      = true;
+            sLastTraceMs = now;
+            // Second line: the inner SOC stages. VFSOC is the voltage-only
+            // estimate, MixSOC the voltage + coulomb mix, RepCap/RepSOC what
+            // is reported. RepSOC at 100 with VFSOC and MixSOC falling points
+            // at the reported-value stage; all three at 100, at the model.
+            // Currents in uA with their sign (the gauge's offset is up to
+            // 1 mA, the same order as the watch at rest).
+            Hrv::dbg("Batt2 vfsoc %u mix %u av %u repcap %u fullnom %d I %d uA avgI %d uA",
+                     reg(0xFF) >> 8, reg(0x0D) >> 8, reg(0x0E) >> 8,
+                     reg(0x05) / 2u,
+                     static_cast<int>(t.fullCapNom),
+                     static_cast<int>(t.current * 1000.0f),
+                     static_cast<int>(t.avgCurrent * 1000.0f));
+            Hrv::dbg("Batt soc %d.%d V %d mV avgI %d mA qh %d full %d st %04x fs %04x",
+                     static_cast<int>(t.repSoc),
+                     static_cast<int>(t.repSoc * 10.0f) % 10,
+                     static_cast<int>(t.avgVCell * 1000.0f),
+                     static_cast<int>(t.avgCurrent),
+                     static_cast<int>(t.qh),
+                     static_cast<int>(t.fullCapRep),
+                     static_cast<unsigned>(t.status),
+                     static_cast<unsigned>(t.fStat));
+            // Capacities behind those percentages (0.5 mAh per count), the
+            // open-circuit voltage the model works from, and the learning
+            // accumulators.
+            Hrv::dbg("Batt4 fullcap %u avcap %u mixcap %u vfocv %u mV dq %04x dp %04x cyc %u",
+                     reg(0x35) / 2u, reg(0x1F) / 2u, reg(0x0F) / 2u,
+                     static_cast<unsigned>((reg(0xFB) * 5u) / 64u),
+                     static_cast<unsigned>(t.dQAcc), static_cast<unsigned>(t.dPAcc),
+                     static_cast<unsigned>(t.cycles));
+            // Once an hour (and at boot): the gauge's own settings, to see
+            // whether anything rewrites them.
+            if (first || (++sTraceCount % 4u) == 0u) {
+                Hrv::dbg("Batt3 misc %04x cfg %04x cfg2 %04x learn %04x relax %04x hib %04x tmr %04x%04x",
+                         reg(0x2B), reg(0x1D), reg(0xBB), reg(0x28), reg(0x2A), reg(0xBA),
+                         reg(0xBE), reg(0x3E));
+            }
+        }
+    }
 
     // Publish the die temperature every cycle (unthrottled): the thermal guard
     // debounces it, and this read is already validated above at no extra I2C

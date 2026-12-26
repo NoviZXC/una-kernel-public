@@ -127,6 +127,20 @@ public:
      */
     bool getTelemetry(Hardware::MAX17262::Telemetry& t);
 
+    /**
+     * @brief   TEST BUILD: read one raw gauge register, for diagnostics.
+     * @retval  'true' on success, 'false' if the gauge is absent or the read
+     *          failed.
+     */
+    bool readRawReg(uint8_t reg, uint16_t& v);
+
+    /**
+     * @brief   TEST BUILD: write one raw gauge register.
+     * @retval  'true' on success, 'false' if the gauge is absent or the write
+     *          failed.
+     */
+    bool writeRawReg(uint8_t reg, uint16_t v);
+
 protected:
 
     /**
