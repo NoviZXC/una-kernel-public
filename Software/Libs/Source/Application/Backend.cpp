@@ -96,7 +96,7 @@ void Backend::run()
 
     mMinuteTimer.init("MinuteTim", this, &Backend::minuteTimCallback, true, nullptr);
     mBleMonitorTimer.init("BleMonitorTim", this, &Backend::bleMonitorTimCallback, true, nullptr);
-    mFindPhoneTimer.init("FindPhoneTim", this, &Backend::findPhoneTimCallback, true, nullptr);
+    mFindPhoneTimer.init("FindPhoneTim", this, &Backend::findPhoneTimCallback, false, nullptr);
     mMusicHoldTimer.init("MusicHoldTim", this, &Backend::musicHoldTimCallback, false, nullptr);
 
     WatchSettingsDebug settingsDebug = Settings::DebugManager::GetInstance().getSettings();
@@ -553,8 +553,49 @@ void Backend::bleMonitorTimCallback(void *arg)
 
 void Backend::findPhoneTimCallback(void *arg)
 {
+    (void)arg;
+
+    // On the timer task, so a CCS send that waits for the BLE TX pool holds
+    // up the timer task and not the backend thread.
+    if (!mFindPhoneActive.load()) {
+        return;
+    }
+
     if (pBleCustomCommandService) {
         pBleCustomCommandService->sendEventFindPhoneAlert(true);
+    }
+
+    // The screen follows the subscription, not the send's result: a send can
+    // also fail for a moment (e.g. the notification queue is full) while the
+    // phone is listening, and that must not flip the screen to waiting.
+    const bool reached = pBleCustomCommandService
+            && pBleCustomCommandService->isEventSubscribed();
+
+    // Only a change is sent, not every second. It is recorded whether or not
+    // the GUI queue took it: a caller may report a drop but must not retry
+    // (mGuiTxQueue), and the screen asks again each time it opens. If the
+    // screen was reopened since the value was read, the exchange fails and
+    // the next tick tells the new screen.
+    int8_t told = mFindPhoneReached.load();
+    const int8_t state = reached ? 1 : 0;
+    if (state != told) {
+        if (!sendEventToGui(B2GEvent::FindPhoneStatus {reached})) {
+            LOG_WARNING("FindPhone: status dropped (GUI queue full)\n");
+        }
+        mFindPhoneReached.compare_exchange_strong(told, state);
+    }
+
+    // Rearm for the next alert, unless the screen closed or the phone
+    // answered while this one was being sent.
+    if (mFindPhoneActive.load() && !mFindPhoneTimer.start(kFindPhoneAlertPeriodMs)) {
+        LOG_ERROR("FindPhone: could not rearm the alert timer\n");
+    }
+}
+
+void Backend::stopFindPhoneTimer()
+{
+    if (mFindPhoneTimer.isRunning() && !mFindPhoneTimer.stop()) {
+        LOG_ERROR("FindPhone: could not stop the alert timer\n");
     }
 }
 
@@ -833,11 +874,21 @@ void Backend::guiHandler(const G2BEvent::FindPhone &evt)
 {
     LOG_DEBUG("FindPhone %s\n", evt.enable ? "on" : "off");
     if (evt.enable) {
-        if (!mFindPhoneTimer.start(1000)) {
+        // The first alert goes almost at once rather than a second from now,
+        // and tells the screen whether a phone is there to hear it. It runs on
+        // the timer task like the rest. A timer callback from a previous
+        // session may still be running; the compare-exchange in
+        // findPhoneTimCallback keeps it from undoing this reset.
+        mFindPhoneReached.store(-1);
+        mFindPhoneActive.store(true);
+
+        if (!mFindPhoneTimer.start(kFindPhoneFirstAlertMs)) {
+            mFindPhoneActive.store(false);
             sendEventToGui(B2GEvent::FindPhoneConfirmation {});
         }
     } else {
-        mFindPhoneTimer.stop();
+        mFindPhoneActive.store(false);
+        stopFindPhoneTimer();
         if (pBleCustomCommandService) {
             pBleCustomCommandService->sendEventFindPhoneAlert(false);
         }
@@ -2983,11 +3034,13 @@ bool Backend::stageFwUpdate(const char *path)
 
 void Backend::onFindPhoneConfirmation()
 {
+    // Cleared first, so a callback already running does not rearm.
+    mFindPhoneActive.store(false);
+    stopFindPhoneTimer();
     if (pBleCustomCommandService) {
         pBleCustomCommandService->sendEventFindPhoneAlert(false);
     }
     sendEventToGui(B2GEvent::FindPhoneConfirmation {});
-    mFindPhoneTimer.stop();
     LOG_DEBUG("Phone found\n");
 }
 

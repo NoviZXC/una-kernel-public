@@ -1759,6 +1759,12 @@ void Model::onDataEvent(const B2GEvent::FindPhoneConfirmation &evt)
     modelListener->onFindPhoneConfirmed();
 }
 
+void Model::onDataEvent(const B2GEvent::FindPhoneStatus &evt)
+{
+    LOG_DEBUG("FindPhoneStatus [phoneReached = %u]\n", evt.phoneReached);
+    modelListener->onFindPhoneStatus(evt.phoneReached);
+}
+
 void Model::onDataEvent(const B2GEvent::Settings &evt)
 {
     LOG_DEBUG("Settings\n");

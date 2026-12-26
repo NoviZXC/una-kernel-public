@@ -27,6 +27,7 @@ public:
 
     virtual ~TopMenuFindPresenter() {}
     virtual void onFindPhoneConfirmed() override;
+    virtual void onFindPhoneStatus(bool phoneReached) override;
     virtual void onAppStartReq(uint32_t pid) override {}  // Not called in this screen
     virtual void onAppLaunchFailed() override {}  // Not shown over this screen
 

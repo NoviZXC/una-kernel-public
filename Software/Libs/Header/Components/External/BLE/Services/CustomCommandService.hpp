@@ -10,6 +10,7 @@
 #ifndef __COMPONENT_BLE_SERVICE_CCS_HPP
 #define __COMPONENT_BLE_SERVICE_CCS_HPP
 
+#include <atomic>
 #include "IBle.hpp"
 
 namespace Ble
@@ -67,6 +68,13 @@ public:
     bool sendEventFindPhoneAlert(bool active);
 
     /**
+     * @brief   Whether a phone is connected and subscribed to the event
+     *          characteristic, so that events reach it.
+     * @note    Safe to call from any thread.
+     */
+    bool isEventSubscribed() const { return mEvtNotificationEnabled; }
+
+    /**
      * @brief   Reports the system error the watch is currently in.
      * @param   code: SystemError value, 0 for no error.
      * @retval  'true' if the event was sent.
@@ -116,7 +124,8 @@ private:
     CharacteristicHandle mChrEvt {};
 
     bool mCmdNotificationEnabled = false;
-    bool mEvtNotificationEnabled = false;
+    /// Set from the BLE thread, read from others (isEventSubscribed()).
+    std::atomic<bool> mEvtNotificationEnabled {false};
 
     struct CommandId {
         enum : uint8_t {

@@ -171,6 +171,7 @@ public:
     virtual void onHomeWidget(const HomeWidgetData &widget) { }
 
     virtual void onFindPhoneConfirmed() { }
+    virtual void onFindPhoneStatus(bool phoneReached) { }
 
 protected:
     Model* model;
