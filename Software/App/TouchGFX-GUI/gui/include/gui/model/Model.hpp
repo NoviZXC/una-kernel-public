@@ -680,6 +680,11 @@ protected:
     void onDataEvent(const B2GEvent::MagAzimuth &evt);
     void onDataEvent(const B2GEvent::MagCalProgress &evt);
     void onDataEvent(const B2GEvent::MagCalDone &evt);
+    void onDataEvent(const B2GEvent::HrHistory &evt);
+    void onDataEvent(const B2GEvent::TrendBars &evt);
+    void onDataEvent(const B2GEvent::BattHistory &evt);
+    void onDataEvent(const B2GEvent::SleepHrv &evt);
+    void onDataEvent(const B2GEvent::SleepReport &evt);
 
     void onDataEvent(const B2GEvent::HomeWidget &evt);
 
@@ -718,8 +723,17 @@ public:
     void magFeedStop();
     void magCalStart(uint32_t seconds);
     void magCalCancel();
+    void hrHistoryRequest(uint16_t minutes);
+    void trendRequest(uint8_t kind, uint8_t view);
+    void sleepHrvRequest(bool withHistory);
+    void sleepReportRequest();
+    /// R1 on the morning's sleep notification: the glances screen opens
+    /// straight on the report.
+    void setOpenSleepReport(bool on) { mOpenSleepReport = on; }
+    bool takeOpenSleepReport() { const bool on = mOpenSleepReport; mOpenSleepReport = false; return on; }
 
 private:
+    bool                                       mOpenSleepReport = false;
     B2GEvent::AccessoryConfig                  mAccessoryConfig {};
     std::vector<B2GEvent::AccessoryScanResult> mAccessoryScanResults;
     B2GEvent::AccessoryStatus                  mAccessoryStatus {};

@@ -150,6 +150,8 @@ void MenuGlances::loadOrbitNames(int16_t fromRow)
         }
         if (row == Id::NOTIFICATION) {
             mOrbitFx.setName(k, touchgfx::TypedText(T_TEXT_NOTIFICATIONS).getText());
+        } else if (row == Id::SLEEP_HRV) {
+            mOrbitFx.setName(k, "Sleep");
         } else if (row - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
             mOrbitFx.setName(k, mWidgetsPool[row - Id::COUNT].altname);
         } else {
@@ -225,9 +227,9 @@ void MenuGlances::applyList(const App::GlanceListRef &list)
 
     // The same item, wherever it now is; or the item asked for by
     // selectGlance(), the first time a list has it.
-    int16_t row = App::GlanceListOrder::KeepRow(items, shownId, oldRow);
+    int16_t row = keepRow(items, shownId, oldRow);
     if (mWantedId != kNoWantedId) {
-        const int16_t wanted = App::GlanceListOrder::FindRow(items, mWantedId);
+        const int16_t wanted = findRow(items, mWantedId);
         if (wanted >= 0) {
             row = wanted;
             mWantedId = kNoWantedId;
@@ -241,9 +243,38 @@ void MenuGlances::applyList(const App::GlanceListRef &list)
     update();
 }
 
+int16_t MenuGlances::findRow(const App::GlanceList *list, uint32_t id) const
+{
+    if (id == kSleepHrvId) {
+        return Id::SLEEP_HRV;
+    }
+    const int16_t row = App::GlanceListOrder::FindRow(list, id);
+    return (row > 0) ? static_cast<int16_t>(row + Id::COUNT - 1) : row;
+}
+
+int16_t MenuGlances::keepRow(const App::GlanceList *list, uint32_t id, int16_t oldRow) const
+{
+    const int16_t row = findRow(list, id);
+    if (row >= 0) {
+        return row;
+    }
+    // The item has gone: the same place, clamped to the rows there now.
+    const int16_t last = static_cast<int16_t>(Id::COUNT + App::GlanceListOrder::Count(list) - 1);
+    return (oldRow < 0) ? 0 : ((oldRow > last) ? last : oldRow);
+}
+
+uint32_t MenuGlances::idAtRow(const App::GlanceList *list, int16_t row) const
+{
+    if (row == Id::SLEEP_HRV) {
+        return kSleepHrvId;
+    }
+    return App::GlanceListOrder::IdAtRow(list, (row < Id::COUNT) ? int16_t {0}
+                                                : static_cast<int16_t>(row - Id::COUNT + 1));
+}
+
 void MenuGlances::selectGlance(uint32_t id)
 {
-    const int16_t row = App::GlanceListOrder::FindRow(mList.get(), id);
+    const int16_t row = findRow(mList.get(), id);
     if (row < 0) {
         // Not listed yet: taken up by the first list that has it.
         mWantedId = id;
@@ -262,7 +293,7 @@ void MenuGlances::selectGlance(uint32_t id)
 
 uint32_t MenuGlances::getSelectedGlance()
 {
-    return App::GlanceListOrder::IdAtRow(mList.get(), wheel.getSelectedItem());
+    return idAtRow(mList.get(), wheel.getSelectedItem());
 }
 
 uint32_t MenuGlances::getGlanceToRemember()
@@ -345,6 +376,54 @@ bool MenuGlances::isNotificationSelected()
     return wheel.getSelectedItem() == Id::NOTIFICATION;
 }
 
+void MenuGlances::setSleepHrv(uint16_t msX10, uint8_t valid, uint16_t asleepMin)
+{
+    if (msX10 == mHrvMsX10 && valid == mHrvValid && asleepMin == mAsleepMin) {
+        return;
+    }
+    mHrvMsX10 = msX10;
+    mHrvValid = valid;
+    mAsleepMin = asleepMin;
+    update();
+}
+
+MenuGlances::Kind MenuGlances::selectedKind()
+{
+    const int16_t sel = static_cast<int16_t>(wheel.getSelectedItem());
+    if (sel == Id::NOTIFICATION) {
+        return Kind::NOTIFICATION;
+    }
+    if (sel == Id::SLEEP_HRV) {
+        return Kind::SLEEP_HRV;
+    }
+    if (isHeartRateSelected()) {
+        return Kind::HEART_RATE;
+    }
+    const int16_t index = static_cast<int16_t>(sel - Id::COUNT);
+    if (index < 0 || index >= static_cast<int16_t>(mWidgetsPool.size())) {
+        return Kind::NONE;
+    }
+    char low[App::kNameLen]{};
+    const char *name = mWidgetsPool[index].altname;
+    for (size_t i = 0; i + 1 < sizeof(low) && name[i]; i++) {
+        const char c = name[i];
+        low[i] = (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    }
+    if (std::strstr(low, "step")) {
+        return Kind::STEPS;
+    }
+    if (std::strstr(low, "activ")) {
+        return Kind::ACTIVITY;
+    }
+    if (std::strstr(low, "batt")) {
+        return Kind::BATTERY;
+    }
+    if (selectedAppPid() != 0) {
+        return Kind::APP;
+    }
+    return Kind::NONE;
+}
+
 void MenuGlances::setUtilityApps(const std::shared_ptr<std::vector<App::Item>> &apps)
 {
     mUtilityApps = apps;
@@ -362,6 +441,16 @@ uint32_t MenuGlances::selectedAppPid()
     return App::FindGuiPidByName(*mUtilityApps, mWidgetsPool[i].altname);
 }
 
+bool MenuGlances::isHeartRateSelected()
+{
+    const int16_t index = static_cast<int16_t>(wheel.getSelectedItem()) - Id::COUNT;
+    if (index < 0 || index >= static_cast<int16_t>(mWidgetsPool.size())) {
+        return false;
+    }
+    const char *name = mWidgetsPool[index].altname;
+    return std::strstr(name, "HR") != nullptr || std::strstr(name, "Heart") != nullptr;
+}
+
 void MenuGlances::selectNextLastActivity()
 {
 
@@ -371,6 +460,10 @@ void MenuGlances::wheelUpdateItem(MenuGlancesItem &item, int16_t itemIndex)
 {
     if (itemIndex == Id::NOTIFICATION) {
         item.setName(T_TEXT_NOTIFICATIONS);
+        return;
+    }
+    if (itemIndex == Id::SLEEP_HRV) {
+        item.setName("Sleep");
         return;
     }
 
@@ -409,6 +502,8 @@ void MenuGlances::fillCentreItem(MenuGlancesCenterItem &item, int16_t itemIndex)
 
     if (itemIndex == Id::NOTIFICATION) {
         item.setNotifications(mNotifCount, mNotifLatest);
+    } else if (itemIndex == Id::SLEEP_HRV) {
+        item.setSleepHrv(mHrvMsX10, mHrvValid, mAsleepMin);
     } else if (itemIndex >= Id::COUNT &&
                itemIndex - Id::COUNT < static_cast<int16_t>(mWidgetsPool.size())) {
         for (DrawableGlanceData::ControlMapItem& mapItem : mWidgetsPool[itemIndex - Id::COUNT].controlMap) {
@@ -427,7 +522,7 @@ void MenuGlances::fillCentreItem(MenuGlancesCenterItem &item, int16_t itemIndex)
 
 void MenuGlances::updateR1()
 {
-    if (isNotificationSelected() || selectedAppPid() != 0) {
+    if (selectedKind() != Kind::NONE) {
         buttons.setR1(Buttons::AMBER);
     } else {
         buttons.setR1(Buttons::NONE);

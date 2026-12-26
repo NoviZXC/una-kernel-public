@@ -93,6 +93,149 @@ public:
 
                         sendToGui(B2GEvent::MagCalProgress {0});
                     }
+                } else if constexpr (std::is_same_v<T, G2BEvent::HrHistoryRequest>) {
+                    // A made-up day, or the 1440 per-minute values of a real
+                    // one from the file named in UNA_SIM_HR (e.g. cut from a
+                    // dh.tmp), ending at the minute in UNA_SIM_HR_END.
+                    B2GEvent::HrHistory h{};
+                    const uint16_t kB = B2GEvent::HrHistory::kBuckets;
+                    h.minutes = (value.minutes == 60) ? 60 : 240;
+                    h.rest = 54;
+                    uint8_t day[1440]{};
+                    int end = 12 * 60 + 34;
+                    const char *path = getenv("UNA_SIM_HR");
+                    FILE *f = path ? fopen(path, "rb") : nullptr;
+                    if (f != nullptr) {
+                        (void) fread(day, 1, sizeof(day), f);
+                        fclose(f);
+                        if (getenv("UNA_SIM_HR_END") != nullptr) { end = atoi(getenv("UNA_SIM_HR_END")); }
+                    } else {
+                        for (int m = 0; m < 1440; m++) {
+                            int base = 60 + (m * 7) % 9;
+                            if (m >= 9 * 60 + 10 && m < 9 * 60 + 50) { base = 140 + (m % 5) * 3; }
+                            if (m >= 11 * 60 && m < 11 * 60 + 15) { continue; }
+                            day[m] = static_cast<uint8_t>(base);
+                        }
+                    }
+                    h.endMinute = static_cast<uint16_t>(end);
+                    const uint16_t per = h.minutes / kB;
+                    uint32_t tot = 0, n = 0;
+                    for (uint16_t b = 0; b < kB; b++) {
+                        uint32_t s = 0, c = 0;
+                        for (uint16_t k = 0; k < per; k++) {
+                            const int m = end - (h.minutes - 1) + b * per + k;
+                            const uint8_t v = (m >= 0 && m < 1440) ? day[m] : 0;
+                            if (v == 0) { continue; }
+                            s += v; c++; tot += v; n++;
+                            if (h.lo == 0 || v < h.lo) { h.lo = v; }
+                            if (v > h.hi) { h.hi = v; }
+                        }
+                        h.v[b] = c ? static_cast<uint8_t>((s + c / 2) / c) : 0;
+                    }
+                    h.avg = n ? static_cast<uint8_t>((tot + n / 2) / n) : 0;
+                    sendToGui(h);
+                } else if constexpr (std::is_same_v<T, G2BEvent::TrendRequest>) {
+                    // 288 slots of 10 min ending now, 5 bytes each (steps u16,
+                    // active u8, pct x2 u8 or 0xFF, flags u8) from UNA_SIM_TREND;
+                    // "now" is the minute of day in UNA_SIM_NOW.
+                    uint8_t raw[288 * 5]{};
+                    const char *path = getenv("UNA_SIM_TREND");
+                    FILE *f = path ? fopen(path, "rb") : nullptr;
+                    if (f != nullptr) { (void) fread(raw, 1, sizeof(raw), f); fclose(f); }
+                    const int now = getenv("UNA_SIM_NOW") ? atoi(getenv("UNA_SIM_NOW")) : 9 * 60 + 30;
+                    auto slot = [&](int k, uint16_t &st, uint8_t &ac, uint8_t &px2, uint8_t &fl) {
+                        const uint8_t *r = raw + (287 - k) * 5;   // k slots back
+                        st = static_cast<uint16_t>(r[0] | (r[1] << 8)); ac = r[2]; px2 = r[3]; fl = r[4];
+                    };
+                    if (value.kind == G2BEvent::TREND_BATTERY) {
+                        B2GEvent::BattHistory o{};
+                        const uint8_t per = value.view ? 2 : 1;
+                        o.view = value.view; o.stepMinutes = per * 10;
+                        o.firstMinute = static_cast<uint16_t>((((now / 10) * 10 - (72 * per - 1) * 10) % 1440 + 1440) % 1440);
+                        for (int i = 0; i < 72; i++) {
+                            o.pct[i] = 0xFF; o.flags[i] = 0;
+                            for (int k = 0; k < per; k++) {
+                                uint16_t st; uint8_t ac, px2, fl;
+                                slot(72 * per - 1 - (i * per + k), st, ac, px2, fl);
+                                if (px2 != 0xFF) { o.pct[i] = px2 / 2; }
+                                o.flags[i] |= fl;
+                            }
+                        }
+                        uint16_t st; uint8_t ac, px2, fl;
+                        slot(0, st, ac, px2, fl); o.now = px2 / 2;
+                        uint8_t e = 0; int ek = 0;
+                        for (int k = 1; k <= 36; k++) { slot(k, st, ac, px2, fl); if (fl & 1) break; if (px2 != 0xFF) { e = px2; ek = k; } }
+                        uint8_t l; slot(0, st, ac, l, fl);
+                        if (ek >= 12) { o.ratePerHourX10 = static_cast<int16_t>((e - l) * 10 * 60 / 2 / (ek * 10)); }
+                        sendToGui(o);
+                    } else {
+                        B2GEvent::TrendBars o{};
+                        o.kind = value.kind; o.view = value.view; o.recorded = (f != nullptr);
+                        const bool stp = value.kind == G2BEvent::TREND_STEPS;
+                        if (value.view == 0) {
+                            o.firstMinute = static_cast<uint16_t>(((now / 10) * 10 - 230 + 1440) % 1440);
+                            o.nowBar = 23;
+                            for (int i = 0; i < 24; i++) {
+                                uint16_t st; uint8_t ac, px2, fl; slot(23 - i, st, ac, px2, fl);
+                                o.v[i] = stp ? st : ac; o.total += o.v[i];
+                            }
+                        } else {
+                            o.nowBar = static_cast<uint8_t>(now / 60);
+                            const int sinceMid = now / 10;          // slots since midnight
+                            for (int k = 0; k <= sinceMid && k < 144; k++) {
+                                uint16_t st; uint8_t ac, px2, fl; slot(sinceMid - k, st, ac, px2, fl);
+                                o.v[k / 6] = static_cast<uint16_t>(o.v[k / 6] + (stp ? st : ac));
+                                o.total += stp ? st : ac;
+                            }
+                        }
+                        sendToGui(o);
+                    }
+                } else if constexpr (std::is_same_v<T, G2BEvent::SleepHrvRequest>) {
+                    // 36 slot bytes + nightX10 u16 + weekX10 u16 + nights u8 + valid u8.
+                    B2GEvent::SleepHrv o{};
+                    o.withHistory = value.withHistory; o.firstMinute = 22 * 60;
+                    uint8_t raw[42]{};
+                    const char *path = getenv("UNA_SIM_HRV");
+                    FILE *f = path ? fopen(path, "rb") : nullptr;
+                    if (f != nullptr) { (void) fread(raw, 1, sizeof(raw), f); fclose(f); }
+                    memcpy(o.slot, raw, 36);
+                    o.nightMsX10 = static_cast<uint16_t>(raw[36] | (raw[37] << 8));
+                    o.weekMsX10 = static_cast<uint16_t>(raw[38] | (raw[39] << 8));
+                    o.weekNights = raw[40]; o.valid = raw[41]; o.windows = raw[41];
+                    if (const char *a = getenv("UNA_SIM_ASLEEP")) { o.asleepMin = (uint16_t)atoi(a); }
+                    sendToGui(o);
+                } else if constexpr (std::is_same_v<T, G2BEvent::SleepReportRequest>) {
+                    // Text file (UNA_SIM_REPORT): line 1 score base wakeups weekday
+                    // lowBin hasDetail hrvLow onset wake asleep awake rmssdX10
+                    // baseRmssdX10 hrvDeltaPct nightHrX10 baseHrX10; then 48 band,
+                    // 24 hr and 7 nights numbers, the usual minutes asleep and
+                    // 7 nights of minutes asleep.
+                    B2GEvent::SleepReport o{};
+                    o.score = 255; o.hrLowBin = 255;
+                    const char *path = getenv("UNA_SIM_REPORT");
+                    FILE *f = path ? fopen(path, "r") : nullptr;
+                    if (f != nullptr) {
+                        unsigned v[16]{}; int d = 0;
+                        if (fscanf(f, "%u %u %u %u %u %u %u %u %u %u %u %u %u %d %u %u",
+                                   &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8],
+                                   &v[9], &v[10], &v[11], &v[12], &d, &v[14], &v[15]) == 16) {
+                            o.valid = true; o.dateKey = 20261210;
+                            o.score = (uint8_t)v[0]; o.baseNights = (uint8_t)v[1]; o.wakeups = (uint8_t)v[2];
+                            o.weekday = (uint8_t)v[3]; o.hrLowBin = (uint8_t)v[4]; o.hasDetail = v[5] != 0;
+                            o.hrvLow = v[6] != 0; o.onsetMinute = (uint16_t)v[7]; o.wakeMinute = (uint16_t)v[8];
+                            o.asleepMin = (uint16_t)v[9]; o.awakeMin = (uint16_t)v[10]; o.rmssdX10 = (uint16_t)v[11];
+                            o.baseRmssdX10 = (uint16_t)v[12]; o.hrvDeltaPct = (int16_t)d;
+                            o.nightHrX10 = (uint16_t)v[14]; o.baseHrX10 = (uint16_t)v[15];
+                            unsigned x = 0;
+                            for (int i = 0; i < 48 && fscanf(f, "%u", &x) == 1; i++) o.band[i] = (uint8_t)x;
+                            for (int i = 0; i < 24 && fscanf(f, "%u", &x) == 1; i++) o.hr[i] = (uint8_t)x;
+                            for (int i = 0; i < 7 && fscanf(f, "%u", &x) == 1; i++) o.nightsMs[i] = (uint8_t)x;
+                            if (fscanf(f, "%u", &x) == 1) o.baseAsleepMin = (uint16_t)x;
+                            for (int i = 0; i < 7 && fscanf(f, "%u", &x) == 1; i++) o.nightsSleep5[i] = (uint8_t)((x + 2) / 5);
+                        }
+                        fclose(f);
+                    }
+                    sendToGui(o);
                 } else if constexpr (std::is_same_v<T, G2BEvent::MagCalCancel>) {
                     // Always answered, as on the watch.
                     mMagRunTicks = 0;

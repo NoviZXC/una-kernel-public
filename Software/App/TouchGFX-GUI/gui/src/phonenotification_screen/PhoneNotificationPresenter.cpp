@@ -84,6 +84,11 @@ void PhoneNotificationPresenter::close()
     model->switchToNextPriorityScreen();
 }
 
+void PhoneNotificationPresenter::openSleepReport()
+{
+    model->setOpenSleepReport(true);
+}
+
 void PhoneNotificationPresenter::setDetailsUid(uint32_t uid)
 {
     model->phoneNotificationSetUidForDetails(uid);

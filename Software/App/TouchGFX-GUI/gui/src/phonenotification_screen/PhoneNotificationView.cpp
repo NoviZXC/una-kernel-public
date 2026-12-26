@@ -1044,6 +1044,11 @@ void PhoneNotificationView::handleKeyEvent(uint8_t key)
             mNotification->markAsRead();
             presenter->posAction(mNotification);
             presenter->stopPlay();
+        } else if (mNotification->getAppId() == "una.sleep") {
+            // The watch's own morning report: open its screens.
+            mNotification->markAsRead();
+            presenter->openSleepReport();
+            application().gotoGlancesScreenNoTransition();
         } else {
             // Read details
             presenter->setDetailsUid(mNotification->getUid());

@@ -32,6 +32,17 @@ public:
     virtual void onAppList(App::Type type, const std::shared_ptr<std::vector<App::Item>> &list) override;
 
     void requestGlanceList();
+    void requestHrHistory(uint16_t minutes);
+    bool is12Hour();
+    virtual void onHrHistory(const B2GEvent::HrHistory &evt) override;
+    void requestTrend(uint8_t kind, uint8_t view);
+    void requestSleepHrv(bool withHistory);
+    virtual void onTrendBars(const B2GEvent::TrendBars &evt) override;
+    virtual void onBattHistory(const B2GEvent::BattHistory &evt) override;
+    virtual void onSleepHrv(const B2GEvent::SleepHrv &evt) override;
+    void requestSleepReport();
+    bool takeOpenSleepReport();
+    virtual void onSleepReport(const B2GEvent::SleepReport &evt) override;
 
     /// Open the app @p pid; leaving it comes back to the glances.
     bool appStart(uint32_t pid);

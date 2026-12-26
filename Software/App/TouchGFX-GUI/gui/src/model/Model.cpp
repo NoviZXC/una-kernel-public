@@ -745,11 +745,15 @@ void Model::phoneNotificationPlay(PhoneNotification::Category category)
         return;
     }
 
-    mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000});
-
     // Each kind (messages, calls, email & other) has its own vibration and
     // sound style: Settings > Notifications.
     const auto &n = mSettings.local.notif;
+
+    // The backlight for as long as Settings > Notifications > Backlight
+    // says, so the message can be read in the dark; 0 leaves it off.
+    if (n.lightS > 0) {
+        mBackend.sendEventToBackend(G2BEvent::BacklightCtrl {true, 1000u * n.lightS});
+    }
     const auto kind = NotifApps::KindOf(category);
 
     if (playNotificationStyle(n.vib[kind])) {
@@ -2136,6 +2140,51 @@ void Model::onDataEvent(const B2GEvent::MagCalProgress &evt)
 void Model::onDataEvent(const B2GEvent::MagCalDone &evt)
 {
     modelListener->onMagCalDone(evt.completed, evt.stored);
+}
+
+void Model::onDataEvent(const B2GEvent::HrHistory &evt)
+{
+    modelListener->onHrHistory(evt);
+}
+
+void Model::onDataEvent(const B2GEvent::TrendBars &evt)
+{
+    modelListener->onTrendBars(evt);
+}
+
+void Model::onDataEvent(const B2GEvent::BattHistory &evt)
+{
+    modelListener->onBattHistory(evt);
+}
+
+void Model::onDataEvent(const B2GEvent::SleepHrv &evt)
+{
+    modelListener->onSleepHrv(evt);
+}
+
+void Model::trendRequest(uint8_t kind, uint8_t view)
+{
+    mBackend.sendEventToBackend(G2BEvent::TrendRequest{kind, view});
+}
+
+void Model::onDataEvent(const B2GEvent::SleepReport &evt)
+{
+    modelListener->onSleepReport(evt);
+}
+
+void Model::sleepReportRequest()
+{
+    mBackend.sendEventToBackend(G2BEvent::SleepReportRequest{});
+}
+
+void Model::sleepHrvRequest(bool withHistory)
+{
+    mBackend.sendEventToBackend(G2BEvent::SleepHrvRequest{withHistory});
+}
+
+void Model::hrHistoryRequest(uint16_t minutes)
+{
+    mBackend.sendEventToBackend(G2BEvent::HrHistoryRequest{minutes});
 }
 
 void Model::accessorySetMode(uint8_t mode)

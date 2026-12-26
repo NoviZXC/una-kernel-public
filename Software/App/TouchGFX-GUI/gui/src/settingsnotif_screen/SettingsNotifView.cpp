@@ -94,6 +94,14 @@ void SettingsNotifView::refresh()
     }
     setItem(Ids::ID_SCREEN_TIME, "Time on screen", tip);
 
+    // How long a notification lights the screen.
+    if (n.lightS == 0) {
+        std::snprintf(tip, sizeof(tip), "Off");
+    } else {
+        std::snprintf(tip, sizeof(tip), "%u s", (unsigned)n.lightS);
+    }
+    setItem(Ids::ID_LIGHT, "Backlight", tip, n.lightS != 0);
+
     // How a message is laid out: the classic screen or six lines of text.
     setItem(Ids::ID_LAYOUT, "Layout", n.moreText ? "More text" : "Classic");
 
@@ -140,6 +148,17 @@ void SettingsNotifView::handleKeyEvent(uint8_t key)
                     i++;
                 }
                 s.notif.screenTimeS = times[(i + 1) % count];
+                break;
+            }
+            case Ids::ID_LIGHT: {
+                // Next value in Off, 1, 5, 10, 15, 20.
+                const auto &times = Alerts::kLightTimesS;
+                const size_t count = sizeof(times) / sizeof(times[0]);
+                size_t i = 0;
+                while (i < count && times[i] != s.notif.lightS) {
+                    i++;
+                }
+                s.notif.lightS = times[(i + 1) % count];
                 break;
             }
             case Ids::ID_LAYOUT:

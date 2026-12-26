@@ -45,6 +45,7 @@ public:
     void markAllShown();
 
     void setDetailsUid(uint32_t uid);
+    void openSleepReport();
 
     void posAction(const std::shared_ptr<PhoneNotification> &notification);
 

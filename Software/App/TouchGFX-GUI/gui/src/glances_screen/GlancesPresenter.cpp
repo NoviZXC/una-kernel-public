@@ -42,6 +42,7 @@ void GlancesPresenter::activate()
     model->appGlancesStart();
 
     requestGlanceList();
+    requestSleepHrv(false);
 }
 
 void GlancesPresenter::deactivate()
@@ -97,4 +98,59 @@ void GlancesPresenter::requestGlanceList()
 {
     // Request app list for glances
     model->appGlancesUpdate();
+}
+
+void GlancesPresenter::requestHrHistory(uint16_t minutes)
+{
+    model->hrHistoryRequest(minutes);
+}
+
+void GlancesPresenter::onHrHistory(const B2GEvent::HrHistory &evt)
+{
+    view.showHrHistory(evt);
+}
+
+void GlancesPresenter::requestTrend(uint8_t kind, uint8_t view)
+{
+    model->trendRequest(kind, view);
+}
+
+void GlancesPresenter::requestSleepHrv(bool withHistory)
+{
+    model->sleepHrvRequest(withHistory);
+}
+
+void GlancesPresenter::requestSleepReport()
+{
+    model->sleepReportRequest();
+}
+
+bool GlancesPresenter::takeOpenSleepReport()
+{
+    return model->takeOpenSleepReport();
+}
+
+void GlancesPresenter::onSleepReport(const B2GEvent::SleepReport &evt)
+{
+    view.showSleepReport(evt);
+}
+
+void GlancesPresenter::onTrendBars(const B2GEvent::TrendBars &evt)
+{
+    view.showTrendBars(evt);
+}
+
+void GlancesPresenter::onBattHistory(const B2GEvent::BattHistory &evt)
+{
+    view.showBattHistory(evt);
+}
+
+void GlancesPresenter::onSleepHrv(const B2GEvent::SleepHrv &evt)
+{
+    view.showSleepHrv(evt);
+}
+
+bool GlancesPresenter::is12Hour()
+{
+    return model->getLocalSettings().clock.format == WatchSettingsLocal::Clock::FMT_12H;
 }

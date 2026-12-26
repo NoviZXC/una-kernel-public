@@ -24,8 +24,21 @@ public:
 
     enum Id {
         NOTIFICATION = 0,
+        SLEEP_HRV,
         COUNT
     };
+
+    /// What R1 opens on the selected glance. App glances carry only a name,
+    /// no app id, so they are told apart by it. APP: a utility app with the
+    /// glance's own name is installed, and R1 opens it (see selectedAppPid()).
+    enum class Kind : uint8_t { NONE, NOTIFICATION, SLEEP_HRV, HEART_RATE, STEPS, ACTIVITY, BATTERY, APP };
+    Kind selectedKind();
+
+    void setSleepHrv(uint16_t msX10, uint8_t valid, uint16_t asleepMin);
+
+    /// The identity of the built-in Sleep HRV row, next to
+    /// App::GlanceListOrder::kNotifications. No glance app has this PID.
+    static constexpr uint32_t kSleepHrvId = 0xFFFFFFFEu;
 
     /// How many notifications the list has, and the newest (nullptr if none).
     void setNotifications(uint32_t count, const std::shared_ptr<PhoneNotification> &latest);
@@ -78,6 +91,10 @@ public:
     /// GUI PID of the utility app with the selected glance's name
     /// (App::FindGuiPidByName()), or 0 if R1 has no app to open.
     uint32_t selectedAppPid();
+
+    /// The selected glance is a heart-rate one (its name has "HR" or
+    /// "Heart"). Glances come from apps and carry only a name, no app id.
+    bool isHeartRateSelected();
 
     void selectNextLastActivity();
 
@@ -147,6 +164,15 @@ protected:
     /// The names of the rows a scroll from @p fromRow passes.
     void loadOrbitNames(int16_t fromRow);
 
+    /// App::GlanceListOrder knows one built-in row, Notifications; this wheel
+    /// has a second, Sleep HRV. These map between the two.
+    int16_t findRow(const App::GlanceList *list, uint32_t id) const;
+    int16_t keepRow(const App::GlanceList *list, uint32_t id, int16_t oldRow) const;
+    uint32_t idAtRow(const App::GlanceList *list, int16_t row) const;
+
+    uint16_t mHrvMsX10 = 0;
+    uint8_t  mHrvValid = 0;
+    uint16_t mAsleepMin = 0;
     uint32_t mNotifCount = 0;
     std::shared_ptr<PhoneNotification> mNotifLatest;
 

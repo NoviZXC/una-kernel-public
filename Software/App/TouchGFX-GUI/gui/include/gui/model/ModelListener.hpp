@@ -141,6 +141,11 @@ public:
     }
     virtual void onMagCalProgress(uint8_t percent) { (void) percent; }
     virtual void onMagCalDone(bool completed, bool stored) { (void) completed; (void) stored; }
+    virtual void onHrHistory(const B2GEvent::HrHistory &evt) { (void) evt; }
+    virtual void onTrendBars(const B2GEvent::TrendBars &evt) { (void) evt; }
+    virtual void onBattHistory(const B2GEvent::BattHistory &evt) { (void) evt; }
+    virtual void onSleepHrv(const B2GEvent::SleepHrv &evt) { (void) evt; }
+    virtual void onSleepReport(const B2GEvent::SleepReport &evt) { (void) evt; }
 
     virtual void onDailyHealth(uint32_t steps, uint32_t floors, uint32_t activityMinutes) { }
     virtual void onHeartRate(uint32_t live, uint32_t avg, uint32_t rhr) { }

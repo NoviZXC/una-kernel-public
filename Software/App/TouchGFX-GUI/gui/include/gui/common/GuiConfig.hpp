@@ -164,7 +164,7 @@ namespace Top
  * the screen against a phone app that rings.
  */
 #ifndef FIND_PHONE_IN_TOP_MENU
-#define FIND_PHONE_IN_TOP_MENU 0
+#define FIND_PHONE_IN_TOP_MENU 1   // test builds: on, to try the screen
 #endif
 
 /**
@@ -305,6 +305,7 @@ enum Id {
     ID_CALLS,
     ID_OTHER,
     ID_SCREEN_TIME,
+    ID_LIGHT,
     ID_LAYOUT,
     ID_VOLUME,
     ID_PRIVACY,
