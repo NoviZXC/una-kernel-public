@@ -50,7 +50,13 @@ bool Backlight::on(uint32_t timeout)
     }
 
     if (timeout > 0) {
-        if(!mTimer.start(timeout)) {
+        // Whoever asked for the longest light wins: a button or the wrist
+        // gesture (Backlight timeout) must not end a notification's light
+        // (its own, usually longer, setting) before its time.
+        const bool restart = mHold.request(osKernelGetTickCount(),
+                pdMS_TO_TICKS(timeout), mTimer.isRunning());
+
+        if (restart && !mTimer.start(timeout)) {
             mPin.set(true); // fallback
             return false;
         }

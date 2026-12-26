@@ -15,6 +15,7 @@
 
 #include "IBacklight.hpp"
 #include "IGpio.hpp"
+#include "LightHold.hpp"
 #include "OS.hpp"
 
 class Backlight : public Interface::IBacklight {
@@ -71,6 +72,9 @@ private:
 
     // Auto off timer
     OS::Timer<Backlight> mTimer;
+
+    // A shorter request does not end a longer light early
+    LightHold mHold;
 
     void timCallback(void *arg);
 
