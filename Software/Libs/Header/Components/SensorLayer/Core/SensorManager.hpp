@@ -22,7 +22,7 @@ namespace Sensor
     class Manager {
     public:
         /// Upper bound on registered drivers. Every driver this kernel can
-        /// have is registered once, from Instance::SensorLayer::init(): 34
+        /// have is registered once, from Instance::SensorLayer::init(): 35
         /// of them with every hardware block present, plus the event-based
         /// test probe. The margin above that is deliberate headroom for a
         /// sensor added without revisiting this line - regDriver refuses

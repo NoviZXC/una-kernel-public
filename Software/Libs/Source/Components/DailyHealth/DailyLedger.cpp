@@ -204,12 +204,31 @@ DailyLedger::TickOutcome DailyLedger::onMinuteTick(const std::tm&  now,
         mCurrent.hrPerMinute[h][m] = newHr;
     }
 
+    // A finished HRV window is booked to the minute it was seen in, on
+    // the current (post-rollover) day, like the HR sample above. Windows
+    // finished while the clock was unset are not booked: their time of
+    // day is unknown (the baseline is not advanced there, so the latest
+    // one is booked late, at the first tick with a valid clock, which
+    // only shifts its minute).
+    bool hrvAdded = false;
+    if (s.hrvWindows != mLastHrvWindows) {
+        mLastHrvWindows = s.hrvWindows;
+        if (h >= 0 && h < 24 && m >= 0 && m < 60 &&
+            mCurrent.hrvWindowCount < DailyMetrics::kMaxHrvWindows) {
+            Hrv::HrvWindow w = s.lastHrv;
+            w.minuteOfDay = static_cast<uint16_t>(h * 60 + m);
+            w._pad        = 0;
+            mCurrent.hrvWindows[mCurrent.hrvWindowCount++] = w;
+            hrvAdded = true;
+        }
+    }
+
     // Dirty when the current day gained data worth a recovery flush: a
     // scalar delta booked to *this* day (so not on a rollover, where
     // the delta went to the now-archived day), or a fresh HR sample.
     const bool scalarMoved = (dSteps != 0u || dFloorsUp != 0u ||
                               dFloorsDown != 0u || dActivityMin != 0u);
-    if ((!rolled && scalarMoved) || hrChanged) {
+    if ((!rolled && scalarMoved) || hrChanged || hrvAdded) {
         mDirty = true;
     }
 
@@ -238,6 +257,7 @@ void DailyLedger::resetTo(const DailyDate& today, const Snapshot& s,
     mLastFloorsUp        = s.floorsUp;
     mLastFloorsDown      = s.floorsDown;
     mLastActivityMinutes = s.activityMinutes;
+    mLastHrvWindows      = s.hrvWindows;
 }
 
 DailyRecord DailyLedger::composeRecord(const std::tm& now) const

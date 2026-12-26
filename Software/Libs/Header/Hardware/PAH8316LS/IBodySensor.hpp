@@ -12,6 +12,8 @@
 
 #include <cstdint>
 
+#include "Hrv/RrStats.hpp"
+
 namespace Interface {
 
 /**
@@ -40,6 +42,14 @@ public:
          * @param trustLevel  Quality/trust level of the measurement.
          */
         virtual void onHeartRate(uint8_t hr, uint8_t trustLevel) {};
+
+        /**
+         * @brief Notification that an HRV window ended (the sensor left
+         *        OperateMode::HrvWindow).
+         * @param stats  Time-domain HRV of the window; stats.valid is false
+         *               when it had too few clean beats.
+         */
+        virtual void onHrvWindow(const Hrv::RrWindowStats& stats) {};
 
     protected:
         /**

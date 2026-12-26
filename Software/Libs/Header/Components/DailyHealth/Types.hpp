@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <ctime>
 
+#include "Hrv/RrStats.hpp"
+
 namespace DailyHealth
 {
 
@@ -91,6 +93,20 @@ struct DailyMetrics
 
     /// HR per minute, hour-major. 0 means "no valid sample for this slot".
     uint8_t  hrPerMinute[24][60];
+
+    // ---- HRV (appended after hrPerMinute: see JsonFileStorage::loadCurrent,
+    //      which still accepts a recovery file written without these) ----
+
+    /// Most HRV windows kept per day. The Activity FSM opens one at most
+    /// every 10 min, and only overnight (22:00-08:00), so 72 covers a
+    /// 10-hour night with room for windows that come back invalid.
+    static constexpr uint8_t kMaxHrvWindows = 72;
+    /// The limit of the first HRV build, kept to read its recovery file.
+    static constexpr uint8_t kMaxHrvWindowsV1 = 24;
+
+    /// HRV windows that ended today, in time order.
+    uint8_t       hrvWindowCount;
+    Hrv::HrvWindow hrvWindows[kMaxHrvWindows];
 };
 
 /**
@@ -107,6 +123,10 @@ struct DailyRecord
     uint16_t activityMinutes;
     uint8_t  restingHeartRate;
     uint8_t  averageHeartRate;
+    /// Median RMSSD of the valid HRV windows that ended between 00:00
+    /// and 12:00, in tenths of a ms; 0 when fewer than two. This is the
+    /// night that ended on this date.
+    uint16_t nightHrvRmssdX10;
 };
 
 /**

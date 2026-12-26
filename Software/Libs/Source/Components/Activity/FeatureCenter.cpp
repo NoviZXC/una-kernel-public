@@ -5,10 +5,13 @@
  */
 
 #include "Activity/FeatureCenter.hpp"
+#include "Activity/Fsm.hpp"
 
 #define LOG_MODULE_PRX      "Activity.Features"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
 #include "Logger.h"
+
+#include <ctime>
 
 namespace Activity
 {
@@ -16,6 +19,9 @@ namespace Activity
 FeatureCenter::FeatureCenter()
 {
     mMutex.init(LOG_MODULE_PRX);
+    // Test build 5: night windows only (22:00-08:00). Set to true for
+    // windows at any hour (see Fsm::setHrvTestMode).
+    Fsm::setHrvTestMode(false);
 }
 
 void FeatureCenter::attachTrigger(IFsmTrigger& trigger)
@@ -134,6 +140,31 @@ uint32_t FeatureCenter::nowMs() const
     return OS::GetTimeMs();
 }
 
+int32_t FeatureCenter::localMinuteOfDay() const
+{
+    const std::time_t utc = std::time(nullptr);
+    std::tm t{};
+    localtime_r(&utc, &t);
+    // After the RTC lost power it restarts at 2000-01-01 until the phone
+    // or GPS sets it; a time of day from that is meaningless.
+    if (t.tm_year + 1900 < 2024) {
+        return -1;
+    }
+    return t.tm_hour * 60 + t.tm_min;
+}
+
+uint32_t FeatureCenter::hrvWindowsSinceBoot() const
+{
+    OS::MutexCS cs(mMutex);
+    return mHrvWindows;
+}
+
+void FeatureCenter::onHrvWindow()
+{
+    OS::MutexCS cs(mMutex);
+    ++mHrvWindows;
+}
+
 uint32_t FeatureCenter::stepsLastMinute() const
 {
     OS::MutexCS cs(mMutex);
@@ -144,6 +175,13 @@ bool FeatureCenter::isHrValidLastMinute() const
 {
     OS::MutexCS cs(mMutex);
     return mHr.isValidLastMinute(OS::GetTimeMs());
+}
+
+size_t FeatureCenter::hrSamplesSince(uint32_t sinceMs, uint8_t* bpm,
+                                     uint8_t* tl, size_t cap) const
+{
+    OS::MutexCS cs(mMutex);
+    return mHr.copySince(sinceMs, bpm, tl, cap);
 }
 
 bool FeatureCenter::isActuallyTouched() const
@@ -162,6 +200,12 @@ bool FeatureCenter::isNoMotion(uint32_t sec) const
 {
     OS::MutexCS cs(mMutex);
     return mMotion.isNoMotion(sec, OS::GetTimeMs());
+}
+
+uint32_t FeatureCenter::motionMsSinceBoot() const
+{
+    OS::MutexCS cs(mMutex);
+    return mMotion.motionMsSinceBoot(OS::GetTimeMs());
 }
 
 bool FeatureCenter::touchRaw() const

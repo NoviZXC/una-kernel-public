@@ -22,6 +22,9 @@ void MotionTracker::onUpdate(bool detected, uint32_t tsMs)
     //
     // The first sample seeds the clock so a measurement taken right after
     // the sensor connects is anchored to that moment, not to time 0.
+    if (mSeeded && mDetected && !detected) {
+        mMotionMs += tsMs - mLastTsMs;   // a motion bout just ended
+    }
     if (!mSeeded || detected != mDetected) {
         mLastTsMs = tsMs;
     }
@@ -37,6 +40,11 @@ bool MotionTracker::isMotion(uint32_t sec, uint32_t nowMs) const
 bool MotionTracker::isNoMotion(uint32_t sec, uint32_t nowMs) const
 {
     return mDetected ? false : (nowMs - mLastTsMs) > (sec * 1000);
+}
+
+uint32_t MotionTracker::motionMsSinceBoot(uint32_t nowMs) const
+{
+    return (mSeeded && mDetected) ? mMotionMs + (nowMs - mLastTsMs) : mMotionMs;
 }
 
 } // namespace Activity

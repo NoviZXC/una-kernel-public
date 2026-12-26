@@ -38,6 +38,8 @@
 #include "DailyHealth/IClock.hpp"
 #include "DailyHealth/IDailyStorage.hpp"
 #include "DailyHealth/DailyLedger.hpp"
+#include "DailyHealth/MotionDay.hpp"
+#include "DailyHealth/SleepTracker.hpp"
 #include "Activity/IActivityDataSource.hpp"
 
 namespace DailyHealth
@@ -50,6 +52,11 @@ public:
     {
     public:
         virtual void onDailyValuesChange(DailyRecord record) { (void)record; }
+        /// The person got up after a night: the morning rest report, as
+        /// plain text (experimental). Called on the Daily Health worker.
+        virtual void onSleepReport(const char* title, const char* subTitle,
+                                   const char* body)
+        { (void)title; (void)subTitle; (void)body; }
     protected:
         virtual ~Callback() = default;
     };
@@ -92,6 +99,71 @@ public:
      *        "no valid sample for this minute".
      */
     void getCurrentHrSeries(DailyHrMatrix& out);
+
+    /**
+     * @brief Copy HRV windows (RAM-only, safe from any task): today's, or
+     *        with @p previousDay those of the day closed by the last day
+     *        rollover of this boot. The previous day is not reloaded from
+     *        its archive, so after a reboot it is empty until the next
+     *        midnight. @p dateOut receives the day the windows belong to.
+     * @return the number of windows copied (at most @p max).
+     */
+    uint8_t getHrvWindows(bool previousDay, Hrv::HrvWindow* out, uint8_t max,
+                          DailyDate& dateOut);
+
+    /// Last night in the sleep history and the 7 nights before it with HRV.
+    struct SleepSummary
+    {
+        bool     valid;          ///< false: no night yet
+        uint32_t dateKey;        ///< yyyymmdd of the morning
+        uint16_t onsetMinute;    ///< local minute of day
+        uint16_t wakeMinute;     ///< local minute of day
+        uint16_t asleepMin;
+        uint16_t rmssdX10;       ///< night HRV (first 4 h median), 0 = none
+        uint16_t nightHrX10;     ///< 0 = none
+        uint8_t  score;          ///< Sleep::kNoScore = none
+        uint16_t avgRmssdX10;    ///< mean of up to 7 earlier nights, 0 = none
+        uint8_t  avgNights;
+    };
+
+    /**
+     * @brief The latest night of the on-watch sleep history (RAM-only, safe
+     *        from any task). Empty until the history is read, which happens
+     *        within a minute of boot.
+     */
+    SleepSummary getLastSleep();
+
+    /// What the report screens show for the latest night of the history.
+    struct SleepReportData
+    {
+        bool     valid;           ///< false: no night yet
+        bool     hasDetail;       ///< band, HR curve, awake time: kept in RAM
+                                  ///< from the morning's report, lost by a reboot
+        uint32_t dateKey;         ///< yyyymmdd of the morning
+        uint16_t onsetMinute;     ///< local minute of day
+        uint16_t wakeMinute;
+        uint16_t asleepMin;
+        uint16_t awakeMin;
+        uint8_t  wakeups;
+        uint8_t  score;           ///< Sleep::kNoScore = learning
+        uint8_t  baseNights;      ///< earlier nights with HRV (60 days)
+        bool     hrvLow;
+        uint16_t rmssdX10;        ///< 0 = too few readings
+        uint16_t baseRmssdX10;    ///< 0 = no earlier night
+        int16_t  hrvDeltaPct;
+        uint16_t nightHrX10;      ///< 0 = none
+        uint16_t baseHrX10;       ///< 0 = no earlier night
+        uint8_t  band[Sleep::kBandBins];
+        uint8_t  hr[Sleep::kHrBins];
+        uint8_t  hrLowBin;        ///< Sleep::kNoBin = none
+        uint8_t  nightsMs[7];     ///< RMSSD of the 7 mornings ending on dateKey
+        uint8_t  nightsSleep5[7]; ///< minutes asleep / 5 of the same mornings, 0 = none
+        uint16_t baseAsleepMin;   ///< mean of the earlier nights (60 days), 0 = none
+        uint8_t  weekday;         ///< of dateKey, 0 = Sunday
+    };
+
+    /// Fill @p out for the latest night (RAM-only, safe from any task).
+    void getSleepReport(SleepReportData& out);
 
     /**
      * @brief Read a stored per-minute HR grid for a past date. Blocks
@@ -181,6 +253,41 @@ private:
     /// NOT a cache: the worker is the only writer/reader.
     DailyMetrics  mScratchMetrics{};
     DailyHrMatrix mScratchHr{};
+
+    /// HRV window count last written to hrv_live.json (worker-private).
+    uint8_t mLiveHrvCount = 0;
+
+    /// Seconds of motion per minute for today, for sleep detection
+    /// (worker-private). Saved to mpm_YYYYMMDD.bin every 10 min and when
+    /// the day ends.
+    MotionDay mMotionDay{};
+
+    // HRV windows of the day closed by the last rollover (guarded by
+    // mDataMutex), for the sleep-HRV glance: a night spans midnight.
+    Hrv::HrvWindow mPrevHrv[DailyMetrics::kMaxHrvWindows]{};
+    uint8_t        mPrevHrvCount{0};
+    DailyDate      mPrevHrvDate{};
+    void keepPrevHrv();
+    void tickMotionDay(bool clockValid, const std::tm& now);
+
+    // Sleep detection and the morning report (worker-private).
+    Sleep::History mSleepHist{};
+    bool           mSleepHistLoaded{false};
+    uint32_t       mSleepYesterdayHrKey{0};   ///< day held in mScratchHr for the night
+    struct SleepDetail
+    {
+        uint32_t dateKey;
+        uint16_t awakeMin;
+        uint8_t  wakeups;
+        uint8_t  band[Sleep::kBandBins];
+        uint8_t  hr[Sleep::kHrBins];
+        uint8_t  hrLowBin;
+    };
+    SleepDetail    mSleepDetail{};            ///< under mDataMutex
+    bool           mMsdActive{false};         ///< USB drive open: storage read-only
+    void tickSleep(bool clockValid, const std::tm& now);
+    void sleepReport(uint32_t todayKey, uint32_t yesterdayKey,
+                     const Sleep::Night& night, const std::tm& now);
 
     // ----- Async commands ----------------------------------------------
     struct Cmd

@@ -18,6 +18,7 @@
 #include "SDK/SensorLayer/DataParsers/SensorDataParserHeartRate.hpp"
 #include "SDK/SensorLayer/DataParsers/SensorDataParserMotionDetect.hpp"
 #include "SDK/SensorLayer/DataParsers/SensorDataParserTouch.hpp"
+#include "SDK/SensorLayer/DataParsers/SensorDataParserHeartRateVariability.hpp"
 #include "SensorLayer/Core/SensorManager.hpp"
 #include "SDK/SensorLayer/SensorDataBatch.hpp"
 
@@ -32,6 +33,7 @@ SensorPolicy::SensorPolicy(Activity::FeatureCenter& features)
     , mDriverHR(SDK::Sensor::Type::HEART_RATE, this)
     , mDriverMotion(SDK::Sensor::Type::MOTION_DETECT, this)
     , mDriverTouch(SDK::Sensor::Type::TOUCH_DETECT, this)
+    , mDriverHrv(SDK::Sensor::Type::HEART_RATE_VARIABILITY, this)
 {
     mDataMutex.init(LOG_MODULE_PRX);
 }
@@ -69,6 +71,24 @@ uint32_t SensorPolicy::activityMinutesSinceBoot() const
 {
     OS::MutexCS cs(mDataMutex);
     return mActivityMinutes;
+}
+
+uint32_t SensorPolicy::hrvWindowsSinceBoot(Hrv::HrvWindow& last) const
+{
+    OS::MutexCS cs(mDataMutex);
+    last = mLastHrv;
+    return mHrvWindows;
+}
+
+uint32_t SensorPolicy::motionMsSinceBoot() const
+{
+    return mFeatures.motionMsSinceBoot();
+}
+
+bool SensorPolicy::isWorn() const
+{
+    OS::MutexCS cs(mDataMutex);
+    return mWorn;
 }
 
 float SensorPolicy::currentAvgHr() const
@@ -150,6 +170,23 @@ void SensorPolicy::onSdlNewData(uint16_t                 handle,
 
         mFeatures.onMotionUpdate(detected, now);
     }
+    else if (mDriverHrv.matchesDriver(handle)) {
+        SDK::SensorDataParser::HeartRateVariability p(batch[0]);
+        if (p.isDataValid()) {
+            Hrv::HrvWindow w{};
+            // 0 RMSSD marks a window that ran but was too noisy to use.
+            const float rmssd = p.isWindowValid() ? p.getRmssd() : 0.0f;
+            w.rmssdX10 = static_cast<uint16_t>(rmssd * 10.0f + 0.5f);
+            w.meanRrMs = static_cast<uint16_t>(p.getMeanRr() + 0.5f);
+            w.keptPct  = static_cast<uint8_t>(p.getKeptPct() + 0.5f);
+            mLastHrv   = w;
+            ++mHrvWindows;
+            mFeatures.onHrvWindow();
+            LOG_INFO("HRV window: RMSSD %u.%u ms, kept %u%%, valid %u\n",
+                     w.rmssdX10 / 10u, w.rmssdX10 % 10u, w.keptPct,
+                     static_cast<unsigned>(p.isWindowValid()));
+        }
+    }
     else if (mDriverTouch.matchesDriver(handle)) {
         SDK::SensorDataParser::Touch p(batch[0]);
         LOG_DEBUG("Touch: %d\n", p.isTouched());
@@ -170,6 +207,7 @@ Sensor::Connection& SensorPolicy::driverFor(Activity::FsmSensor s)
         case Activity::FsmSensor::HR:       return mDriverHR;
         case Activity::FsmSensor::MOTION:   return mDriverMotion;
         case Activity::FsmSensor::TOUCH:    return mDriverTouch;
+        case Activity::FsmSensor::HRV:      return mDriverHrv;
         case Activity::FsmSensor::COUNT:
         default:
             break;

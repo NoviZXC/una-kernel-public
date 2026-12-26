@@ -21,6 +21,8 @@
 
 #include <cstdint>
 
+#include "Hrv/RrStats.hpp"
+
 namespace Activity
 {
 
@@ -49,6 +51,22 @@ public:
     /// that window, if the watch is not worn, or if the last valid
     /// sample is more than 10 min old.
     virtual float currentAvgHr() const = 0;
+
+    /// HRV windows finished since boot (monotonic), and the latest one
+    /// in @p last (its minuteOfDay is left for the daily ledger to set).
+    /// The default reports none, for sources without an optical sensor.
+    virtual uint32_t hrvWindowsSinceBoot(Hrv::HrvWindow& last) const
+    {
+        last = Hrv::HrvWindow{};
+        return 0;
+    }
+
+    /// Time spent in motion since boot, in ms (BMI270 motion interrupts,
+    /// so it costs no extra sensor time). Monotonic within one boot.
+    virtual uint32_t motionMsSinceBoot() const { return 0; }
+
+    /// Whether the activity FSM currently counts the watch as worn.
+    virtual bool isWorn() const { return false; }
 };
 
 } // namespace Activity

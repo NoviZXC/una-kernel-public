@@ -106,3 +106,30 @@ TEST(MotionTracker, FirstSampleSeedsTheClock)
     EXPECT_FALSE(m.isNoMotion(5, 14000));           // 4 s since seed
     EXPECT_TRUE (m.isNoMotion(5, 15001));           // just past 5 s since seed
 }
+
+// --- Motion time since boot (per-minute motion log for sleep detection) ---
+
+TEST(MotionTracker, MotionMsCountsFinishedAndOngoingBouts)
+{
+    MotionTracker m;
+    EXPECT_EQ(m.motionMsSinceBoot(0), 0u);
+    m.onUpdate(false, 0);
+    m.onUpdate(true, 10000);          // bout 1 starts
+    m.onUpdate(true, 15000);          // heartbeat: not an edge
+    EXPECT_EQ(m.motionMsSinceBoot(16000), 6000u);   // ongoing bout counted
+    m.onUpdate(false, 18000);         // bout 1: 8 s
+    EXPECT_EQ(m.motionMsSinceBoot(60000), 8000u);
+    m.onUpdate(false, 61000);         // repeated no-motion: not an edge
+    m.onUpdate(true, 70000);
+    m.onUpdate(false, 73500);         // bout 2: 3.5 s
+    EXPECT_EQ(m.motionMsSinceBoot(90000), 11500u);
+}
+
+TEST(MotionTracker, MotionMsStartsInMotion)
+{
+    MotionTracker m;
+    m.onUpdate(true, 5000);           // first sample already in motion
+    EXPECT_EQ(m.motionMsSinceBoot(7000), 2000u);
+    m.onUpdate(false, 9000);
+    EXPECT_EQ(m.motionMsSinceBoot(20000), 4000u);
+}

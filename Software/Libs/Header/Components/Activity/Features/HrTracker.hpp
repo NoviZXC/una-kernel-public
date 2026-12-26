@@ -20,6 +20,7 @@
 #ifndef COMPONENT_ACTIVITY_FEATURE_HR_TRACKER_HPP
 #define COMPONENT_ACTIVITY_FEATURE_HR_TRACKER_HPP
 
+#include <cstddef>
 #include <cstdint>
 
 #include "Activity/RingBuffer.hpp"
@@ -49,6 +50,12 @@ public:
     /// true between periodic probes while the watch is worn, and turns
     /// false once samples stop arriving (watch off the wrist, HR stopped).
     bool hasRecentValidSample(uint32_t nowMs) const;
+
+    /// Diagnostics: copy the raw samples (valid or not) with a timestamp
+    /// at or after @p sinceTsMs, oldest first, into @p bpm / @p tl.
+    /// @return number of samples copied (at most @p cap).
+    size_t copySince(uint32_t sinceTsMs, uint8_t* bpm, uint8_t* tl,
+                     size_t cap) const;
 
 private:
     struct Sample

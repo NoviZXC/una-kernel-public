@@ -13,7 +13,8 @@
  *   "developerMode":false,
  *   "notificationPrivacy":true,
  *   "notif":{"vibMsg":3,"vibCall":3,"vibOther":3,"sndMsg":0,"sndCall":0,
- *            "sndOther":0,"level":2,"screenTime":0,"moreText":false},
+ *            "sndOther":0,"level":2,"screenTime":0,"moreText":false,
+ *            "light":10},
  *   "sound":{
  *     "buttons":false,
  *     "msgCalls":false,
@@ -231,6 +232,14 @@ bool LocalManager::parse(const char*         buff,
         }
         // Absent in files written before it existed: the classic layout.
         r.get("notif.moreText", n.moreText);
+        // Absent in files written before it existed: the default.
+        if (r.get("notif.light", v)) {
+            for (uint8_t t : WatchSettingsLocal::NotifAlerts::kLightTimesS) {
+                if (t == v) {
+                    n.lightS = v;
+                }
+            }
+        }
     }
 
     r.get("sleep.schedule",         settings.sleep.schedule);
@@ -325,6 +334,7 @@ size_t LocalManager::create(const WatchSettingsLocal& settings,
         w.add("level", n.level);
         w.add("screenTime", n.screenTimeS);
         w.add("moreText", n.moreText);
+        w.add("light", n.lightS);
     }
 
     {

@@ -65,7 +65,9 @@ void JsonFileStorage::buildArchiveFilePath(int year, int mon, int mday)
 
 bool JsonFileStorage::writeRecordJson(const char* path,
                                       const DailyRecord& r,
-                                      const DailyHrMatrix& hr)
+                                      const DailyHrMatrix& hr,
+                                      const Hrv::HrvWindow* hrv,
+                                      uint8_t hrvCount)
 {
     mFile.setPath(path);
 
@@ -87,6 +89,27 @@ bool JsonFileStorage::writeRecordJson(const char* path,
     writer.add("dailyActivityMinutes", r.activityMinutes);
     writer.add("restingHeartRate",     r.restingHeartRate);
     writer.add("averageHeartRate",     r.averageHeartRate);
+    // HRV, in ms. nightHrvRmssd is 0 when the night had fewer than two
+    // valid windows. Each hrvWindows entry is
+    // [minute of day, RMSSD ms, mean R-R ms, % of beats kept]; an RMSSD
+    // of 0 marks a window that ran but was too noisy to use.
+    writer.add("nightHrvRmssd", static_cast<float>(r.nightHrvRmssdX10) / 10.0f);
+    writer.startArray("hrvWindows");
+    if (hrv == nullptr) {
+        hrvCount = 0;
+    } else if (hrvCount > DailyMetrics::kMaxHrvWindows) {
+        hrvCount = DailyMetrics::kMaxHrvWindows;
+    }
+    for (uint8_t i = 0; i < hrvCount; ++i) {
+        const Hrv::HrvWindow& w = hrv[i];
+        writer.startArray();
+        writer.add(w.minuteOfDay);
+        writer.add(static_cast<float>(w.rmssdX10) / 10.0f);
+        writer.add(w.meanRrMs);
+        writer.add(w.keptPct);
+        writer.endArray();
+    }
+    writer.endArray();
     // hrPerMinute is the last key so loadRecord can stop early when the
     // scalars it cares about have all been seen.
     writer.startArray("hrPerMinute");
@@ -156,6 +179,12 @@ bool JsonFileStorage::readRecordJson(const char* path, DailyRecord& out)
     r.get("dailyActivityMinutes", out.activityMinutes);
     r.get("restingHeartRate",     out.restingHeartRate);
     r.get("averageHeartRate",     out.averageHeartRate);
+    // Absent in archives written before HRV was recorded: stays 0.
+    out.nightHrvRmssdX10 = 0;
+    float nightHrv = 0.0f;
+    if (r.get("nightHrvRmssd", nightHrv) && nightHrv > 0.0f && nightHrv < 6553.5f) {
+        out.nightHrvRmssdX10 = static_cast<uint16_t>(nightHrv * 10.0f + 0.5f);
+    }
     return true;
 }
 
@@ -273,7 +302,9 @@ bool JsonFileStorage::loadHrSeries(std::tm date, DailyHrMatrix& out)
 
 bool JsonFileStorage::saveRecord(std::tm date,
                                  const DailyRecord& summary,
-                                 const DailyHrMatrix& hr)
+                                 const DailyHrMatrix& hr,
+                                 const Hrv::HrvWindow* hrv,
+                                 uint8_t hrvCount)
 {
     if (mReadOnly) {
         return false;
@@ -290,7 +321,182 @@ bool JsonFileStorage::saveRecord(std::tm date,
                          date.tm_mon + 1,
                          date.tm_mday);
 
-    return writeRecordJson(mBuffer, summary, hr);
+    return writeRecordJson(mBuffer, summary, hr, hrv, hrvCount);
+}
+
+// ============================================================================
+// Today's HRV windows: {mDirPath}hrv_live.json
+// {"date":"YYYYMMDD","hrvWindows":[[minute, rmssd, meanRr, keptPct], ...]}
+// Rewritten whenever a window is booked; the archive stays the record.
+// ============================================================================
+
+bool JsonFileStorage::saveHrvLive(std::tm date, const Hrv::HrvWindow* hrv,
+                                  uint8_t hrvCount)
+{
+    if (mReadOnly) {
+        return false;
+    }
+    if (hrv == nullptr) {
+        hrvCount = 0;
+    } else if (hrvCount > DailyMetrics::kMaxHrvWindows) {
+        hrvCount = DailyMetrics::kMaxHrvWindows;
+    }
+
+    std::snprintf(mBuffer, sizeof(mBuffer), "%shrv_live.json", mDirPath);
+    mFile.setPath(mBuffer);
+    if (!mFile.open(true, true)) {
+        LOG_ERROR("Failed to open hrv_live.json for write\n");
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+
+    char day[9];
+    std::snprintf(day, sizeof(day), "%04u%02u%02u",
+                  static_cast<unsigned>(date.tm_year + 1900) % 10000u,
+                  static_cast<unsigned>(date.tm_mon + 1) % 100u,
+                  static_cast<unsigned>(date.tm_mday) % 100u);
+
+    SDK::JsonStreamWriter writer(mBuffer, sizeof(mBuffer));
+    writer.startMap();
+    writer.add("date", day);
+    writer.startArray("hrvWindows");
+    for (uint8_t i = 0; i < hrvCount; ++i) {
+        const Hrv::HrvWindow& w = hrv[i];
+        writer.startArray();
+        writer.add(w.minuteOfDay);
+        writer.add(static_cast<float>(w.rmssdX10) / 10.0f);
+        writer.add(w.meanRrMs);
+        writer.add(w.keptPct);
+        writer.endArray();
+    }
+    writer.endArray();
+    writer.endMap();
+    if (writer.isError()) {
+        LOG_ERROR("Failed to serialise hrv_live.json\n");
+        return false;
+    }
+
+    size_t bw = 0;
+    return mFile.write(mBuffer, std::strlen(mBuffer), bw);
+}
+
+bool JsonFileStorage::appendHrvDebug(const char* text, size_t len)
+{
+    if (mReadOnly || text == nullptr || len == 0) {
+        return false;
+    }
+    // Start over past this size, so a forgotten test build cannot fill
+    // the disk. 4 MB holds several weeks; at 192 KB the file restarted
+    // about every two days and took the night's battery trace with it.
+    constexpr size_t kMaxSize = 4u * 1024u * 1024u;
+
+    std::snprintf(mBuffer, sizeof(mBuffer), "%shrv_debug.txt", mDirPath);
+    mFile.setPath(mBuffer);
+    if (!mFile.open(true, false)) {
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+    if (mFile.size() > kMaxSize) {
+        mFile.close();
+        if (!mFile.open(true, true)) {
+            return false;
+        }
+    } else if (!mFile.seek(mFile.size())) {
+        return false;
+    }
+    size_t bw = 0;
+    return mFile.write(text, len, bw);
+}
+
+namespace {
+void motionDayPath(char* buf, size_t len, const char* dir, const std::tm& d)
+{
+    std::snprintf(buf, len, "%smpm_%04u%02u%02u.bin", dir,
+                  static_cast<unsigned>(d.tm_year + 1900) % 10000u,
+                  static_cast<unsigned>(d.tm_mon + 1) % 100u,
+                  static_cast<unsigned>(d.tm_mday) % 100u);
+}
+} // namespace
+
+bool JsonFileStorage::saveMotionDay(std::tm date, const uint8_t* cells, size_t n)
+{
+    if (mReadOnly || cells == nullptr || n == 0) {
+        return false;
+    }
+    motionDayPath(mBuffer, sizeof(mBuffer), mDirPath, date);
+    mFile.setPath(mBuffer);
+    if (!mFile.open(true, true)) {
+        LOG_ERROR("Failed to open motion day for write\n");
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+    size_t bw = 0;
+    return mFile.write(reinterpret_cast<const char*>(cells), n, bw) && bw == n;
+}
+
+bool JsonFileStorage::loadMotionDay(std::tm date, uint8_t* cells, size_t n)
+{
+    if (cells == nullptr || n == 0) {
+        return false;
+    }
+    motionDayPath(mBuffer, sizeof(mBuffer), mDirPath, date);
+    mFile.setPath(mBuffer);
+    if (!mFile.open()) {
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+    if (mFile.size() != n) {
+        return false;
+    }
+    size_t br = 0;
+    return mFile.read(reinterpret_cast<char*>(cells), n, br) && br == n;
+}
+
+bool JsonFileStorage::saveSleepHistory(const uint8_t* buf, size_t n)
+{
+    if (mReadOnly || buf == nullptr || n == 0) {
+        return false;
+    }
+    std::snprintf(mBuffer, sizeof(mBuffer), "%ssleep_hist.bin", mDirPath);
+    mFile.setPath(mBuffer);
+    if (!mFile.open(true, true)) {
+        LOG_ERROR("Failed to open sleep history for write\n");
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+    size_t bw = 0;
+    return mFile.write(reinterpret_cast<const char*>(buf), n, bw) && bw == n;
+}
+
+bool JsonFileStorage::loadSleepHistory(uint8_t* buf, size_t cap, size_t& got)
+{
+    got = 0;
+    if (buf == nullptr || cap == 0) {
+        return false;
+    }
+    std::snprintf(mBuffer, sizeof(mBuffer), "%ssleep_hist.bin", mDirPath);
+    mFile.setPath(mBuffer);
+    if (!mFile.open()) {
+        return false;
+    }
+    auto sg = MakeScopeGuard([this]() {
+        mFile.close();
+    });
+    size_t n = mFile.size();
+    if (n > cap) {
+        n = cap;
+    }
+    return mFile.read(reinterpret_cast<char*>(buf), n, got) && got == n;
 }
 
 // ============================================================================
@@ -311,6 +517,25 @@ constexpr size_t kRecMetSize   = sizeof(DailyMetrics);
 constexpr size_t kRecCrcSize   = sizeof(uint32_t);
 constexpr size_t kRecPayloadSz = kRecDateSize + kRecMetSize;
 constexpr size_t kRecTotal     = kRecPayloadSz + kRecCrcSize;
+
+// Before the HRV fields were appended to DailyMetrics, it ended at
+// hrPerMinute, padded to its 4-byte alignment. A recovery file of that
+// size is still accepted after an update, with no HRV windows, so the
+// day in progress survives the first boot of the new firmware.
+constexpr size_t kLegacyMetSize   = (offsetof(DailyMetrics, hrvWindowCount) + 3u) & ~size_t{3u};
+constexpr size_t kLegacyPayloadSz = kRecDateSize + kLegacyMetSize;
+constexpr size_t kLegacyTotal     = kLegacyPayloadSz + kRecCrcSize;
+static_assert(kLegacyMetSize == 1452u, "Legacy DailyMetrics layout changed");
+
+// The first HRV build kept at most kMaxHrvWindowsV1 windows. Its recovery
+// file is accepted too, so the day in progress survives the update.
+constexpr size_t kV1MetSize =
+    (offsetof(DailyMetrics, hrvWindows)
+     + DailyMetrics::kMaxHrvWindowsV1 * sizeof(Hrv::HrvWindow) + 3u) & ~size_t{3u};
+constexpr size_t kV1PayloadSz = kRecDateSize + kV1MetSize;
+constexpr size_t kV1Total     = kV1PayloadSz + kRecCrcSize;
+static_assert(kV1Total != kRecTotal && kV1Total != kLegacyTotal,
+              "Recovery file sizes must tell the layouts apart");
 
 } // namespace
 
@@ -363,12 +588,18 @@ bool JsonFileStorage::loadCurrent(DailyMetrics& outMetrics, std::tm& outDate)
     mFile.setPath(mTmpFilePath);
 
     const size_t len = mFile.size();
-    if (len != kRecTotal) {
+    if (len != kRecTotal && len != kLegacyTotal && len != kV1Total) {
         LOG_WARNING("Recovery file size mismatch: have %u, expect %u\n",
                     static_cast<unsigned>(len),
                     static_cast<unsigned>(kRecTotal));
         return false;
     }
+    const bool   legacy    = (len == kLegacyTotal);
+    const bool   v1        = (len == kV1Total);
+    const size_t metSize   = legacy ? kLegacyMetSize
+                           : v1     ? kV1MetSize       : kRecMetSize;
+    const size_t payloadSz = legacy ? kLegacyPayloadSz
+                           : v1     ? kV1PayloadSz     : kRecPayloadSz;
 
     if (!mFile.open()) {
         LOG_ERROR("Failed to open recovery file\n");
@@ -380,16 +611,16 @@ bool JsonFileStorage::loadCurrent(DailyMetrics& outMetrics, std::tm& outDate)
     });
 
     size_t br = 0;
-    if (!mFile.read(mBuffer, len, br) || br != kRecTotal) {
+    if (!mFile.read(mBuffer, len, br) || br != len) {
         return false;
     }
 
     uint32_t storedCrc = 0;
-    std::memcpy(&storedCrc, &mBuffer[kRecPayloadSz], kRecCrcSize);
+    std::memcpy(&storedCrc, &mBuffer[payloadSz], kRecCrcSize);
 
     const uint32_t crc =
         CRC32::calculate(reinterpret_cast<const uint8_t*>(mBuffer),
-                         kRecPayloadSz);
+                         payloadSz);
     if (crc != storedCrc) {
         LOG_WARNING("Recovery file CRC mismatch\n");
         return false;
@@ -397,7 +628,19 @@ bool JsonFileStorage::loadCurrent(DailyMetrics& outMetrics, std::tm& outDate)
 
     DailyDate dd{};
     std::memcpy(&dd,         &mBuffer[0],            kRecDateSize);
-    std::memcpy(&outMetrics, &mBuffer[kRecDateSize], kRecMetSize);
+    outMetrics = DailyMetrics{};
+    std::memcpy(&outMetrics, &mBuffer[kRecDateSize], metSize);
+    if (legacy) {
+        // The padding copied over the start of the HRV fields is zero in
+        // a legacy file, but do not rely on it.
+        outMetrics.hrvWindowCount = 0;
+    }
+    if (v1 && outMetrics.hrvWindowCount > DailyMetrics::kMaxHrvWindowsV1) {
+        outMetrics.hrvWindowCount = DailyMetrics::kMaxHrvWindowsV1;
+    }
+    if (outMetrics.hrvWindowCount > DailyMetrics::kMaxHrvWindows) {
+        outMetrics.hrvWindowCount = DailyMetrics::kMaxHrvWindows;
+    }
     outDate = dd.toTm();
     return true;
 }

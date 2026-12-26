@@ -40,6 +40,11 @@ public:
         uint32_t floorsDown;
         uint32_t activityMinutes;
         float    avgHr;
+        /// HRV windows completed since boot (monotonic) and the latest
+        /// one. A tick that sees the count move books lastHrv to the
+        /// current minute; its minuteOfDay is filled in by the ledger.
+        uint32_t       hrvWindows;
+        Hrv::HrvWindow lastHrv;
     };
 
     /// Result of one minute tick.
@@ -183,6 +188,7 @@ private:
     uint32_t mLastFloorsUp{0};
     uint32_t mLastFloorsDown{0};
     uint32_t mLastActivityMinutes{0};
+    uint32_t mLastHrvWindows{0};
 
     // Just-closed-day handoff. Members rather than return-by-value to
     // keep the ~1.5 KB DailyMetrics off the owner's (worker) stack.

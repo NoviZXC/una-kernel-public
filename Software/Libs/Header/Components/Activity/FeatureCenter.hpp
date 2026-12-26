@@ -57,6 +57,8 @@ public:
     void onHrSample(uint8_t bpm, uint8_t tl, uint32_t tsMs);
     void onMotionUpdate(bool detected, uint32_t tsMs);
     void onTouchUpdate(bool touched, uint32_t tsMs);
+    /// An HRV window finished (valid or not).
+    void onHrvWindow();
 
     // Helper for the metrics-side consumer: keep its snapshot of HR in
     // sync with what the trackers say.
@@ -84,14 +86,22 @@ public:
     uint32_t nowMs()                    const override;
     uint32_t stepsLastMinute()          const override;
     bool     isHrValidLastMinute()      const override;
+    size_t   hrSamplesSince(uint32_t sinceMs, uint8_t* bpm, uint8_t* tl,
+                            size_t cap) const override;
     bool     isActuallyTouched()        const override;
     bool     isMotion(uint32_t sec)     const override;
     bool     isNoMotion(uint32_t sec)   const override;
     bool     touchRaw()                 const override;
     bool     motionRaw()                const override;
 
+    /// Time in motion since boot (ms), for the per-minute motion log.
+    uint32_t motionMsSinceBoot()        const;
+    int32_t  localMinuteOfDay()         const override;
+    uint32_t hrvWindowsSinceBoot()      const override;
+
 private:
     mutable OS::Mutex   mMutex;
+    uint32_t            mHrvWindows = 0;
     StepCounterTracker  mSteps;
     HrTracker           mHr;
     MotionTracker       mMotion;

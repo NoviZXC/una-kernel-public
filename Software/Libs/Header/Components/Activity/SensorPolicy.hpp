@@ -77,6 +77,9 @@ public:
     void     floorsSinceBoot(uint32_t& up, uint32_t& down) const override;
     uint32_t activityMinutesSinceBoot() const override;
     float    currentAvgHr() const override;
+    uint32_t hrvWindowsSinceBoot(Hrv::HrvWindow& last) const override;
+    uint32_t motionMsSinceBoot() const override;
+    bool     isWorn() const override;
 
 private:
     void onSdlNewData(uint16_t                 handle,
@@ -108,6 +111,11 @@ private:
     Sensor::Connection mDriverHR;
     Sensor::Connection mDriverMotion;
     Sensor::Connection mDriverTouch;
+    Sensor::Connection mDriverHrv;
+
+    /// HRV windows received since boot and the latest one.
+    uint32_t       mHrvWindows = 0;
+    Hrv::HrvWindow mLastHrv{};
 
     Sensor::Connection& driverFor(Activity::FsmSensor s);
 

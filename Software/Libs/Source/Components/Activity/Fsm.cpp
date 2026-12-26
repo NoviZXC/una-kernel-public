@@ -8,6 +8,8 @@
  */
 
 #include "Activity/Fsm.hpp"
+#include "Activity/Features/HrProbeTrace.hpp"
+#include "Hrv/DebugLog.hpp"
 
 #define LOG_MODULE_PRX      "Activity.Fsm"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
@@ -57,10 +59,20 @@ void Fsm::reset()
     mStateTimestamp         = mFeatures.nowMs();
     mStateInit              = true;
     mHRMeasurementStartTime = 0;
+    mHrvEverOpened          = false;
+    mHrvBlock               = 0xFF;
+    mHrConfirmedTime        = 0;
+    mHrEverConfirmed        = false;
 }
 
 void Fsm::tick()
 {
+    // Remember when the wrist was last confirmed by a valid HR reading.
+    if (mFeatures.isHrValidLastMinute()) {
+        mHrConfirmedTime = mFeatures.nowMs();
+        mHrEverConfirmed = true;
+    }
+
     // Run state handlers until the state stabilises. Cap iterations as
     // a safety net against any future logic that could ping-pong
     // between states inside a single tick.
@@ -74,7 +86,14 @@ void Fsm::tick()
             return;
         }
 
+        if (mState == State::STATIONARY) {
+            endHrvWindow();
+        }
+
         LOG_INFO("State transition: %s -> %s\n",
+                 kStateNames[static_cast<size_t>(mState)],
+                 kStateNames[static_cast<size_t>(newState)]);
+        Hrv::dbg("FSM %s -> %s",
                  kStateNames[static_cast<size_t>(mState)],
                  kStateNames[static_cast<size_t>(newState)]);
 
@@ -102,6 +121,7 @@ Fsm::State Fsm::stateIdle()
         mSensors.disconnect(FsmSensor::HR);
         mSensors.disconnect(FsmSensor::MOTION);
         mSensors.disconnect(FsmSensor::TOUCH);
+        mSensors.disconnect(FsmSensor::HRV);
     }
 
     return State::UNWORN;
@@ -172,20 +192,29 @@ Fsm::State Fsm::stateStationary()
         mSensors.disconnect(FsmSensor::FLOOR);
     }
 
+    // The HRV profile does not report touch and HR like the HR one, so
+    // while a window runs (and shortly after) these two checks would
+    // read a still wearer as an unworn watch. A window ends within
+    // skHrvWindowMaxMs; one taken off the wrist comes back invalid.
+    const bool hrvGrace = inHrvWearGrace();
+
     // No Touch
-    if (!mFeatures.isActuallyTouched() && isTimeInState(60)) {
+    if (!hrvGrace && !mFeatures.isActuallyTouched() && isTimeInState(60)) {
         LOG_DEBUG("Exit state STATIONARY. No touch\n");
+        Hrv::dbg("STATIONARY exit: no touch");
         return State::UNWORN;
     }
 
     // Touch without confirmation
     // 15 minutes for 2-3 attempts to check HR
-    if (mFeatures.touchRaw() &&
+    if (!hrvGrace &&
+        mFeatures.touchRaw() &&
         mFeatures.isNoMotion(15 * 60) &&
         steps == 0 &&
-        !mFeatures.isHrValidLastMinute())
+        isHrUnconfirmed())
     {
         LOG_DEBUG("Exit state STATIONARY. Touch without confirmation\n");
+        Hrv::dbg("STATIONARY exit: touch without HR");
         return State::UNWORN;
     }
 
@@ -193,10 +222,15 @@ Fsm::State Fsm::stateStationary()
     if (mFeatures.touchRaw() && (mFeatures.isMotion(30) || steps > 0)) {
         LOG_DEBUG("Exit state STATIONARY. Touch+ Motion detected %u, steps %u\n",
                   mFeatures.motionRaw(), steps);
+        Hrv::dbg("STATIONARY exit: motion, steps %u", static_cast<unsigned>(steps));
         return State::LIGHT_ACTIVE;
     }
 
-    tickHrProbe(skHrPeriodStationaryMs);
+    // The HRV window and the HR probe use different optical profiles:
+    // while a window is open the probe waits.
+    if (!tickHrvWindow()) {
+        tickHrProbe(skHrPeriodStationaryMs);
+    }
 
     return State::STATIONARY;
 }
@@ -235,6 +269,7 @@ Fsm::State Fsm::stateLightActive()
     // No Touch
     if (!mFeatures.isActuallyTouched() && isTimeInState(60)) {
         LOG_DEBUG("Exit state LIGHT_ACTIVE. No touch\n");
+        Hrv::dbg("LIGHT_ACTIVE exit: no touch");
         return State::UNWORN;
     }
 
@@ -245,6 +280,7 @@ Fsm::State Fsm::stateLightActive()
         !mFeatures.isHrValidLastMinute())
     {
         LOG_DEBUG("Exit state LIGHT_ACTIVE. Touch without confirmation\n");
+        Hrv::dbg("LIGHT_ACTIVE exit: touch without HR");
         return State::UNWORN;
     }
 
@@ -300,6 +336,7 @@ Fsm::State Fsm::stateActive()
     // No Touch
     if (!mFeatures.isActuallyTouched() && isTimeInState(60)) {
         LOG_DEBUG("Exit state ACTIVE. No touch\n");
+        Hrv::dbg("ACTIVE exit: no touch");
         return State::UNWORN;
     }
 
@@ -310,6 +347,7 @@ Fsm::State Fsm::stateActive()
         !mFeatures.isHrValidLastMinute())
     {
         LOG_DEBUG("Exit state ACTIVE. Touch without confirmation\n");
+        Hrv::dbg("ACTIVE exit: touch without HR");
         return State::UNWORN;
     }
 
@@ -327,6 +365,127 @@ Fsm::State Fsm::stateActive()
     return State::ACTIVE;
 }
 
+bool Fsm::isHrvNight(int32_t minuteOfDay)
+{
+    if (minuteOfDay < 0) {
+        return false;
+    }
+    if (sHrvTestMode) {
+        return true;
+    }
+    if (skHrvNightStartMin <= skHrvNightEndMin) {
+        return minuteOfDay >= skHrvNightStartMin && minuteOfDay < skHrvNightEndMin;
+    }
+    return minuteOfDay >= skHrvNightStartMin || minuteOfDay < skHrvNightEndMin;
+}
+
+bool Fsm::tickHrvWindow()
+{
+    const uint32_t now = mFeatures.nowMs();
+
+    if (mSensors.isConnected(FsmSensor::HRV)) {
+        const bool reported = mFeatures.hrvWindowsSinceBoot() != mHrvWindowsAtStart;
+        const bool tooLong  = (now - mHrvWindowStartTime) >= skHrvWindowMaxMs;
+        if (reported || tooLong) {
+            LOG_DEBUG("HRV window: stop (reported %u)\n", reported);
+            Hrv::dbg("HRV stop: %s", reported ? "reported" : "4 min cap, no report");
+            mSensors.disconnect(FsmSensor::HRV);
+            return false;
+        }
+        return true;
+    }
+
+    // Trace the reason a window is not opened, once per change.
+    auto block = [this](uint8_t why, const char* text) {
+        if (mHrvBlock != why) {
+            mHrvBlock = why;
+            Hrv::dbg("HRV wait: %s", text);
+        }
+        return false;
+    };
+    const int32_t minute = mFeatures.localMinuteOfDay();
+    if (!isHrvNight(minute)) {
+        return block(1, minute < 0 ? "clock not set" : "daytime");
+    }
+    if (mSensors.isConnected(FsmSensor::HR)) {
+        return false;   // the 5-minute HR probe; too frequent to trace
+    }
+    const uint32_t quietSec = sHrvTestMode ? skHrvTestQuietSec : skHrvQuietSec;
+    const uint32_t periodMs = sHrvTestMode ? skHrvTestPeriodMs : skHrvPeriodMs;
+    if (!mFeatures.isNoMotion(quietSec)) {
+        return block(3, "moved in the last few min");
+    }
+    if (mHrvEverOpened && (now - mHrvWindowStartTime) < periodMs) {
+        return block(4, "waiting since the last window");
+    }
+
+    LOG_DEBUG("HRV window: start\n");
+    mHrvBlock = 0;
+    Hrv::dbg("HRV start (minute %d)", static_cast<int>(minute));
+    mHrvWindowsAtStart  = mFeatures.hrvWindowsSinceBoot();
+    mHrvWindowStartTime = now;
+    mHrvEverOpened      = true;
+    mSensors.connect(FsmSensor::HRV);
+    return true;
+}
+
+bool Fsm::isHrUnconfirmed() const
+{
+    return !mHrEverConfirmed ||
+           (mFeatures.nowMs() - mHrConfirmedTime) > skHrUnconfirmedMs;
+}
+
+bool Fsm::inHrvWearGrace() const
+{
+    if (mSensors.isConnected(FsmSensor::HRV)) {
+        return true;
+    }
+    return mHrvEverOpened &&
+           (mFeatures.nowMs() - mHrvWindowStartTime) < skHrvWearGraceMs;
+}
+
+void Fsm::endHrvWindow()
+{
+    if (mSensors.isConnected(FsmSensor::HRV)) {
+        LOG_DEBUG("HRV window: stop (left STATIONARY)\n");
+        Hrv::dbg("HRV stop: left STATIONARY");
+        mSensors.disconnect(FsmSensor::HRV);
+    }
+}
+
+namespace {
+
+/// Log what the HR algorithm reported during the probe that is ending:
+/// one summary line always, and the samples one by one when the probe
+/// looks odd (see HrProbeTrace). Diagnostics only.
+void traceHrProbe(const IFeatureSource& features, uint32_t probeStartMs)
+{
+    // Static: only the Activity task runs the FSM, and this keeps the
+    // trace off its stack.
+    static uint8_t bpm[64];
+    static uint8_t tl[64];
+    static char    line[96];
+
+    const size_t n = features.hrSamplesSince(probeStartMs, bpm, tl, sizeof(bpm));
+    if (n == 0) {
+        return;     // "valid 0" on the stop line already says so
+    }
+
+    const HrProbeTrace::Stats st = HrProbeTrace::summarize(bpm, tl, n);
+    HrProbeTrace::formatSummary(st, line, sizeof(line));
+    Hrv::dbg("HR smp %s", line);
+
+    if (!st.odd) {
+        return;
+    }
+    for (size_t i = 0; i < n; ) {
+        i = HrProbeTrace::formatSeq(bpm, tl, n, i, line, sizeof(line));
+        Hrv::dbg("HR seq %s", line);
+    }
+}
+
+} // namespace
+
 void Fsm::tickHrProbe(uint32_t periodMs)
 {
     const uint32_t now = mFeatures.nowMs();
@@ -339,6 +498,7 @@ void Fsm::tickHrProbe(uint32_t periodMs)
         const bool periodElapsed = (now - mHRMeasurementStartTime) > periodMs;
         if (firstRun || periodElapsed) {
             LOG_DEBUG("HR probe: start\n");
+            Hrv::dbg("HR probe start");
             mSensors.connect(FsmSensor::HR);
             mHRMeasurementStartTime = now;
         }
@@ -357,6 +517,10 @@ void Fsm::tickHrProbe(uint32_t periodMs)
     if (reachedMax || (reachedMin && mFeatures.isHrValidLastMinute())) {
         LOG_DEBUG("HR probe: stop (elapsed %u ms, valid %u)\n",
                   elapsed, mFeatures.isHrValidLastMinute());
+        Hrv::dbg("HR probe stop %us valid %u",
+                 static_cast<unsigned>(elapsed / 1000u),
+                 static_cast<unsigned>(mFeatures.isHrValidLastMinute()));
+        traceHrProbe(mFeatures, mHRMeasurementStartTime);
         mSensors.disconnect(FsmSensor::HR);
     }
 }

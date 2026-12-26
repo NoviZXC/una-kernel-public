@@ -17,6 +17,7 @@
 #include "SensorLayer/Sensors/Body/BodySubSensorHeartRate.hpp"
 #include "SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.hpp"
 #include "SensorLayer/Sensors/Body/BodySubSensorTouch.hpp"
+#include "SensorLayer/Sensors/Body/BodySubSensorHrv.hpp"
 #include "PAH8316LS.hpp"
 #include "IBodySensor.hpp"
 #include "SwTimer.hpp"
@@ -40,6 +41,7 @@ namespace Sensor
         
         Sensor::Driver& getDriverHeartRate();
         Sensor::Driver& getDriverHeartRateEx();
+        Sensor::Driver& getDriverHrv();
         Sensor::Driver& getDriverTouch();
 
         /**
@@ -77,9 +79,11 @@ namespace Sensor
         enum class OperateMode : uint8_t {
           DISABLE = 0,
           AUTO,
-          TOUCH_ONLY
+          TOUCH_ONLY,
+          HRV_WINDOW
         };
 
+        bool mLastHrvWanted = false;  // trace only
         uint8_t getActiveCount();
 
         Sensor::ISubSensor* getSubSensor(Sensor::Driver* drive);
@@ -88,6 +92,7 @@ namespace Sensor
 
         void onTouch(bool val)                                    override;
         void onHeartRate(uint8_t hr, uint8_t trustLevel)          override;
+        void onHrvWindow(const Hrv::RrWindowStats& stats)         override;
         void onAccRequest(uint32_t                startTimestamp,
                           uint32_t                endTimestamp,
                           uint32_t                minSamples,
@@ -144,6 +149,7 @@ namespace Sensor
         Sensor::BodySubSensorHeartRate   mHeartRate;
         Sensor::BodySubSensorHeartRateEx mHeartRateEx;
         Sensor::BodySubSensorTouch       mTouch;
+        Sensor::BodySubSensorHrv         mHrv;
         Sensor::HrSourceArbiter          mArbiter;
         OS::Mutex                        mHrMutex;
         // Wrist-contact state; read by publishHr (gate) on the arbiter thread,
@@ -168,7 +174,7 @@ namespace Sensor
         Sensor::Connection             mAccelRaw;
         OS::Queue<xl, kXLRate * 4>     mXLData;
 
-        std::array<Sensor::ISubSensor*, 3> mSubSensors;
+        std::array<Sensor::ISubSensor*, 4> mSubSensors;
 
         OperateMode mMode;
 

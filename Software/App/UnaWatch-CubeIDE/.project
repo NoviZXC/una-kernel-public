@@ -364,6 +364,21 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/HeapStackMonitor.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/Hrv</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Hrv/DebugLog.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Hrv/DebugLog.hpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/Hrv/RrStats.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/Hrv/RrStats.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/AppSurface.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/AppSurface.hpp</locationURI>
@@ -1037,6 +1052,21 @@
 			<name>Libs/Source/Components/HeapStackMonitor.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/HeapStackMonitor.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Hrv</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Hrv/DebugLog.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Hrv/DebugLog.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/Hrv/RrStats.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/Hrv/RrStats.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/AppSurface.cpp</name>
@@ -2604,6 +2634,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Hardware/PAH8316LS/PixArtHrSession.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Hardware/PAH8316LS/PixArtHrvSession.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Hardware/PAH8316LS/PixArtHrvSession.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Interfaces/Components/IBacklight.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Interfaces/Components/IBacklight.hpp</locationURI>
@@ -3064,9 +3099,19 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/DailyHealth/JsonFileStorage.cpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Source/Components/DailyHealth/MotionDay.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/DailyHealth/MotionDay.cpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Source/Components/DailyHealth/Service.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/DailyHealth/Service.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/DailyHealth/SleepTracker.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/DailyHealth/SleepTracker.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/External/BLE</name>
@@ -3432,6 +3477,11 @@
 			<name>Libs/Source/Hardware/PAH8316LS/PixArtHrSession.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Hardware/PAH8316LS/PixArtHrSession.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Hardware/PAH8316LS/PixArtHrvSession.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Hardware/PAH8316LS/PixArtHrvSession.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Hardware/PAH8316LS/PixArtPort.cpp</name>
@@ -5519,6 +5569,11 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorHrv.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/BodySubSensorHrv.hpp</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SensorLayer/Sensors/Body/HrSourceArbiter.hpp</locationURI>
@@ -5822,6 +5877,11 @@
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.cpp</name>
 			<type>1</type>
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHeartRateEx.cpp</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHrv.cpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Source/Components/SensorLayer/Sensors/Body/BodySubSensorHrv.cpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Body/HrSourceArbiter.cpp</name>

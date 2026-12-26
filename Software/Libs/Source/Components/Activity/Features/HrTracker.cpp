@@ -114,6 +114,22 @@ bool HrTracker::hasRecentValidSample(uint32_t nowMs) const
     return (nowMs - mLastValidTsMs) <= skMaxAgeMs;
 }
 
+size_t HrTracker::copySince(uint32_t sinceTsMs, uint8_t* bpm, uint8_t* tl,
+                            size_t cap) const
+{
+    if (bpm == nullptr || tl == nullptr) return 0;
+
+    size_t n = 0;
+    for (size_t i = 0; i < mWindow.size() && n < cap; ++i) {
+        const Sample& s = mWindow[i];
+        if (s.tsMs < sinceTsMs) continue;
+        bpm[n] = s.bpm;
+        tl[n]  = s.tl;
+        ++n;
+    }
+    return n;
+}
+
 float HrTracker::avgLastMinute() const
 {
     if (mWindow.empty())     return 0.0f;

@@ -293,6 +293,11 @@ struct WatchSettingsLocal {
         uint8_t snd[KINDS] = {0, 0, 0};
         uint8_t level = 2;          ///< Buzzer level, 1..3.
         uint8_t screenTimeS = 0;
+        /// Seconds the backlight stays on when a notification alerts; 0 = it
+        /// stays off. It was a fixed second, too short to read a message in
+        /// the dark.
+        static constexpr uint8_t kLightTimesS[] = {0, 1, 5, 10, 15, 20};
+        uint8_t lightS = 10;
         /// Message layout: false = classic (icon on top, sender, app and
         /// time, four lines of text); true = more text (six lines).
         bool moreText = false;
@@ -317,7 +322,7 @@ struct WatchSettingsLocal {
                 }
             }
             return level == o.level && screenTimeS == o.screenTimeS &&
-                    moreText == o.moreText;
+                    lightS == o.lightS && moreText == o.moreText;
         }
         bool operator!=(const NotifAlerts &o) const { return !(*this == o); }
     };

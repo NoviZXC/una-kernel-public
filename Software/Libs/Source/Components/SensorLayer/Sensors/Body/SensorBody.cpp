@@ -10,6 +10,7 @@
 
 #define LOG_MODULE_PRX      "SensorBody"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
+#include "Hrv/DebugLog.hpp"
 #include "Logger/Logger.h"
 
 #include "SensorLayer/Sensors/Body/SensorBody.hpp"
@@ -28,6 +29,7 @@ Body::Body(Hardware::PAH8316LS& bodySensor)
     , mHeartRate(*this)
     , mHeartRateEx(*this)
     , mTouch(*this)
+    , mHrv(*this)
     , mArbiter()
     , mHrMutex()
     , mModeMutex()
@@ -35,7 +37,7 @@ Body::Body(Hardware::PAH8316LS& bodySensor)
     , mAccelRaw(SDK::Sensor::Type::ACCELEROMETER_RAW, this,
                 1000.0f / kXLRate, kXLLatency)
     , mXLData()
-    , mSubSensors{ { &mHeartRate, &mHeartRateEx, &mTouch } }
+    , mSubSensors{ { &mHeartRate, &mHeartRateEx, &mTouch, &mHrv } }
     , mMode(Body::OperateMode::DISABLE)
 {
     mHrMutex.init(LOG_MODULE_PRX);
@@ -58,6 +60,11 @@ Sensor::Driver& Body::getDriverHeartRateEx()
 Sensor::Driver& Body::getDriverTouch()
 {
     return mTouch.getDriver();
+}
+
+Sensor::Driver& Body::getDriverHrv()
+{
+    return mHrv.getDriver();
 }
 
 float Body::sdcStart(Sensor::Driver* driver, float period)
@@ -140,8 +147,17 @@ void Body::updateBodySensorMode()
     const bool hrConsumed = mHeartRate.isActive() || mHeartRateEx.isActive();
     const bool opticalHrWanted = hrConsumed && !mExternalOnly.load();
 
+    // HRV uses a different optical profile from HR, so the two cannot run
+    // together: HR wins (a workout must never lose its heart rate), and an
+    // HRV consumer simply gets no windows until HR is released.
+    // TEST BUILD: the HRV window wins over HR. The first test night showed
+    // a watch face or app holding HR all night, so no window ever ran. The
+    // Activity FSM opens a window only when the wearer has been still for
+    // minutes and closes it within 4 min, so HR consumers pause briefly.
     Sensor::Body::OperateMode newMode;
-    if (opticalHrWanted) {
+    if (mHrv.isActive()) {
+        newMode = Body::OperateMode::HRV_WINDOW;
+    } else if (opticalHrWanted) {
         newMode = Body::OperateMode::AUTO;
     } else if (mTouch.isActive()) {
         newMode = Body::OperateMode::TOUCH_ONLY;
@@ -160,14 +176,30 @@ void Body::updateBodySensorMode()
     }
 
     if (newMode == mMode) {
+        if (mHrv.isActive() != mLastHrvWanted) {
+            Hrv::dbg("Body keeps %u (hrv %u, hr consumed %u)",
+                     static_cast<unsigned>(mMode), static_cast<unsigned>(mHrv.isActive()),
+                     static_cast<unsigned>(hrConsumed));
+        }
+        mLastHrvWanted = mHrv.isActive();
         return;
     }
+    mLastHrvWanted = mHrv.isActive();
 
     if (mMode == Body::OperateMode::DISABLE) {
         LOG_INFO("start the body sensor chip\n");
     }
 
     mMode = newMode;
+    {
+        static const char* const kModeNames[] = { "OFF", "HR", "TOUCH", "HRV" };
+        const unsigned m = static_cast<unsigned>(mMode);
+        Hrv::dbg("Body mode %s (hr consumed %u, external %u, hrv %u, touch %u)",
+                 m < 4u ? kModeNames[m] : "?", static_cast<unsigned>(hrConsumed),
+                 static_cast<unsigned>(mExternalOnly.load()),
+                 static_cast<unsigned>(mHrv.isActive()),
+                 static_cast<unsigned>(mTouch.isActive()));
+    }
 
     switch (mMode) {
     case Body::OperateMode::AUTO:
@@ -180,6 +212,16 @@ void Body::updateBodySensorMode()
         mBodySensor.registerCallback(this);
         mBodySensor.registerAccReqCallback(this);
         mBodySensor.enable(Hardware::PAH8316LS::OperateMode::Auto);
+        break;
+
+    case Body::OperateMode::HRV_WINDOW:
+        LOG_INFO("set HRV_WINDOW mode\n");
+        // No motion compensation in the HRV profile: the windows are
+        // only opened when the wearer is still.
+        mBodySensor.registerCallback(this);
+        mBodySensor.registerAccReqCallback(nullptr);
+        mBodySensor.enable(Hardware::PAH8316LS::OperateMode::HrvWindow);
+        mAccelRaw.disconnect();
         break;
 
     case Body::OperateMode::TOUCH_ONLY:
@@ -221,6 +263,11 @@ void Body::onTouch(bool value)
         OS::MutexCS lock(mHrMutex);
         publishHr(::Driver::System::GetTimeMs());
     }
+}
+
+void Body::onHrvWindow(const Hrv::RrWindowStats& stats)
+{
+    mHrv.setWindow(stats);
 }
 
 void Body::onHeartRate(uint8_t hr, uint8_t trustLevel)

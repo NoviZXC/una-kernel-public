@@ -35,6 +35,7 @@
 #include "IGps.hpp"
 
 #include "FileSystemGuard.hpp"
+#include "TrendLog.hpp"
 
 #include "Components/ModuleInfo/ModuleInfoStorage.hpp"
 
@@ -592,6 +593,18 @@ private:
     void guiHandler(const G2BEvent::NotificationGlance &evt);
     void guiHandler(const G2BEvent::MagCalStart &evt);
     void guiHandler(const G2BEvent::MagCalCancel &evt);
+    void guiHandler(const G2BEvent::HrHistoryRequest &evt);
+    void guiHandler(const G2BEvent::TrendRequest &evt);
+    void guiHandler(const G2BEvent::SleepHrvRequest &evt);
+    void guiHandler(const G2BEvent::SleepReportRequest &evt);
+
+    // Glance details: 48 h of steps, active minutes and battery in 10-min
+    // slots (TrendLog.hpp), ticked once a minute on this thread and saved
+    // to TREND_FILE_PATH whenever a slot closes.
+    TrendLog mTrend{};
+    bool     mTrendLoaded = false;
+    void trendTick();
+    void trendSave();
 
     // Compass::Listener - a bearing for the compass screen, while it has the
     // feed on. Arrives on the sensor layer's thread.
@@ -697,6 +710,8 @@ private:
 
      // Daily Health
      virtual void onDailyValuesChange(DailyHealth::DailyRecord record) override;
+     virtual void onSleepReport(const char* title, const char* subTitle,
+                                const char* body) override;
 
      // USB
      virtual void onHostConfigured() override;

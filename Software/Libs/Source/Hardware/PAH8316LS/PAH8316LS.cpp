@@ -8,6 +8,7 @@
  */
 
 #include "PAH8316LS.hpp"
+#include "Hrv/DebugLog.hpp"
 #define LOG_MODULE_PRX      "PAH8316LS"
 #define LOG_MODULE_LEVEL    LOG_LEVEL_INFO
 #include "Logger.h"
@@ -281,6 +282,10 @@ void PAH8316LS::extiHandler(Interface::IExti *pExti, Interface::IExti::Edge edge
 
 void PAH8316LS::start(OperateMode mode)
 {
+    // A new START drops any HRV window still open, whatever the new mode:
+    // a window cut short is not reported.
+    finishHrvWindow(/*report*/ false);
+    mHrvWindowReported = false;
     mMode = mode;
     powerUp(mode);
 
@@ -321,15 +326,24 @@ void PAH8316LS::powerUp(OperateMode mode)
 
     setAccRange(mAccRange); // Make sure that range is set
 
-    pah831x_operate_mode operateMode = static_cast<pah831x_operate_mode>(mode);
-
     mHrSession.close();
 
     #if defined(INTERRUPT_DRIVEN)
-    pah831x_sensor_start(PAH831X_WORK_DRI , operateMode,
-                         PAH831X_PPG_REG_SETTING_1,
-                         PAH831X_ECG_REG_SETTING_IDLE,
-                         skPpgWatermark, (float)skSamplePeriod);
+    if (mode == OperateMode::HrvWindow) {
+        Hrv::dbg("Optical start: HRV profile");
+        // The HRV profile needs the PPG streaming for the whole window,
+        // so it always runs; touch is still reported with each batch.
+        pah831x_sensor_start(PAH831X_WORK_DRI, PAH831X_INIT_ALWAYS_RUN,
+                             PAH831X_PPG_REG_SETTING_3,
+                             PAH831X_ECG_REG_SETTING_IDLE,
+                             skHrvPpgWatermark, (float)skHrvSamplePeriod);
+    } else {
+        pah831x_operate_mode operateMode = static_cast<pah831x_operate_mode>(mode);
+        pah831x_sensor_start(PAH831X_WORK_DRI , operateMode,
+                             PAH831X_PPG_REG_SETTING_1,
+                             PAH831X_ECG_REG_SETTING_IDLE,
+                             skPpgWatermark, (float)skSamplePeriod);
+    }
 #else
     pah831x_sensor_start(PAH831X_WORK_POLLING,
                          PAH831X_INIT_AUTO_MODE,
@@ -374,6 +388,7 @@ void PAH8316LS::watchdogCheck()
     bool wedge = false;
     const bool expectPeriodicData =
             (mMode == OperateMode::AlwaysRun) ||
+            (mMode == OperateMode::HrvWindow) ||
             (mMode == OperateMode::Auto && mTouched);
 
     if (mId == 0) {
@@ -545,6 +560,7 @@ void PAH8316LS::stop()
         pah_sensor_stop();
     }
     mHrSession.close();
+    finishHrvWindow(/*report*/ false);
 
     mpLedEn->set(false);
     mpSensEn->set(false);
@@ -570,7 +586,26 @@ void PAH8316LS::processAlgo()
 
     pah831x_sensor_task();
 
-    if (get_ppg_data_ready()) {
+    if (get_ppg_data_ready() && mMode == OperateMode::HrvWindow && mHrvWindowReported) {
+        // One window per START: drop the batches that arrive between the
+        // report and the consumer's stop.
+        clear_ppg_data_ready();
+    } else if (get_ppg_data_ready() && mMode == OperateMode::HrvWindow) {
+        // HRV window: the batch goes straight to the HRV algorithm. No
+        // accelerometer alignment and no heart rate in this mode.
+        _ppg_data_out_alg = get_ppg_data_out();
+        mHrvSession.process(reinterpret_cast<const uint32_t *>(_ppg_data_out_alg.ppg_raw_data),
+                            _ppg_data_out_alg.sample_num_per_ch,
+                            _ppg_data_out_alg.ch_num,
+                            _ppg_data_out_alg.is_touched);
+        clear_ppg_data_ready();
+        // Report the full window. One window per START: the Activity FSM
+        // stops the sensor once it sees the report.
+        if (mHrvSession.seconds() >= skHrvWindowSeconds) {
+            finishHrvWindow(/*report*/ true);
+            mHrvWindowReported = true;
+        }
+    } else if (get_ppg_data_ready()) {
         _ppg_data_out_alg = get_ppg_data_out();
 
         // Save new data
@@ -680,6 +715,9 @@ void PAH8316LS::processAlgo()
 
     if (touchChanged) {
         LOG_DEBUG("Touch: %u\n", mTouched);
+        if (mMode == OperateMode::HrvWindow) {
+            Hrv::dbg("Optical touch %u in HRV mode", static_cast<unsigned>(mTouched));
+        }
         if (mpCallback) {
             mpCallback->onTouch(mTouched);
         }
@@ -690,6 +728,20 @@ void PAH8316LS::processAlgo()
         if (mpCallback) {
             mpCallback->onHeartRate(mHr, mTrustLevel);
         }
+    }
+}
+
+void PAH8316LS::finishHrvWindow(bool report)
+{
+    if (!mHrvSession.isOpen()) {
+        return;
+    }
+    if (!report) {
+        Hrv::dbg("HRV window dropped after %us", static_cast<unsigned>(mHrvSession.seconds()));
+    }
+    const Hrv::RrWindowStats stats = mHrvSession.finish();
+    if (report && mpCallback) {
+        mpCallback->onHrvWindow(stats);
     }
 }
 

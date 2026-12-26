@@ -190,6 +190,71 @@ private:
     /// keep it in mind if the cadence is ever changed.
     static constexpr uint32_t skHrProbeMinMs = 20u * 1000u;
     static constexpr uint32_t skHrProbeMaxMs = 45u * 1000u;
+
+public:
+    /**
+     * Overnight HRV windows (STATIONARY only). A window opens when:
+     *  - the local time is in [skHrvNightStartMin, skHrvNightEndMin),
+     *  - there has been no motion for skHrvQuietSec,
+     *  - no HR probe is running (the two use different optical profiles),
+     *  - and skHrvPeriodMs has passed since the last window opened.
+     * It closes when the kernel reports the window (one per 3 min of
+     * PPG), after skHrvWindowMaxMs at the latest, or when the state is
+     * left. While it is open the 5-minute HR probe is paused.
+     */
+    static constexpr int32_t  skHrvNightStartMin = 22 * 60;
+    static constexpr int32_t  skHrvNightEndMin   = 8 * 60;
+    // One window per 10 min, as on the test night of 6-7 Dec, which gave
+    // valid windows through the night (3 min still then). 5 min still
+    // keeps a short pause while awake in bed from opening one.
+    static constexpr uint32_t skHrvQuietSec      = 5u * 60u;
+    static constexpr uint32_t skHrvPeriodMs      = 10u * 60u * 1000u;
+    static constexpr uint32_t skHrvWindowMaxMs   = 4u * 60u * 1000u;
+    /// After a window opens, the wear checks that rely on optical touch
+    /// and HR are suspended this long: the HRV profile reports neither
+    /// the way the HR profile does. Movement still ends the window.
+    static constexpr uint32_t skHrvWearGraceMs   = 6u * 60u * 1000u;
+
+    /// True if @p minuteOfDay (-1 = clock not set) is in the night range.
+    /// In test mode any set time counts.
+    static bool isHrvNight(int32_t minuteOfDay);
+
+    /**
+     * TEST BUILD: windows at any hour once the clock is set, after
+     * skHrvTestQuietSec still, at most one per skHrvTestPeriodMs - so a
+     * window can be checked during the day, sitting at a desk.
+     */
+    static void setHrvTestMode(bool on) { sHrvTestMode = on; }
+    static constexpr uint32_t skHrvTestQuietSec  = 3u * 60u;
+    static constexpr uint32_t skHrvTestPeriodMs  = 10u * 60u * 1000u;
+
+private:
+    /// Open or close the overnight HRV window; called from STATIONARY.
+    /// Returns true while a window is open.
+    bool tickHrvWindow();
+    /// Close the HRV window if one is open (leaving STATIONARY).
+    void endHrvWindow();
+
+    uint32_t mHrvWindowStartTime = 0;
+    bool     mHrvEverOpened      = false;
+    uint32_t mHrvWindowsAtStart  = 0;
+    static inline bool sHrvTestMode = false;
+    /// Why the last tick did not open a window (trace only).
+    uint8_t  mHrvBlock           = 0xFF;
+
+    /// True while a window is open or skHrvWearGraceMs after it opened.
+    bool inHrvWearGrace() const;
+
+    /// Test build 8. Time of the last tick that saw a valid HR. The
+    /// fake-touch exit of STATIONARY used isHrValidLastMinute(), which is
+    /// false from one minute after each 5-minute probe: a wearer who lay
+    /// still for 15 min was read as an unworn watch even though every
+    /// probe was valid (seen two or three times a night). It now needs
+    /// skHrUnconfirmedMs without any valid probe, i.e. three in a row.
+    static constexpr uint32_t skHrUnconfirmedMs = 15u * 60u * 1000u;
+    uint32_t mHrConfirmedTime = 0;
+    bool     mHrEverConfirmed = false;
+    bool     isHrUnconfirmed() const;
 };
 
 } // namespace Activity

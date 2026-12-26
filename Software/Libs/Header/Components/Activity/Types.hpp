@@ -29,6 +29,7 @@ enum class FsmSensor : uint8_t
     HR,
     MOTION,
     TOUCH,
+    HRV,
     COUNT
 };
 

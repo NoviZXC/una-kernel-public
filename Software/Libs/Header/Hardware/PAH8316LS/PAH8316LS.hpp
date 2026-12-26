@@ -18,6 +18,7 @@
 #include "OS.hpp"
 #include "Sink/PushFileWriter.hpp"
 #include "PixArtHrSession.hpp"
+#include "PixArtHrvSession.hpp"
 
 extern "C" {
 #include "pah_plat.h"
@@ -41,7 +42,13 @@ public:
       Idle = 0,
       Auto,
       AlwaysRun,
-      TouchOnly
+      TouchOnly,
+      /// Beat-to-beat profile (PAH831X_PPG_REG_SETTING_3, one green LED,
+      /// 25 Hz) for HRV. No heart rate is reported meanwhile. Each
+      /// skHrvWindowSeconds the window's statistics go to
+      /// Callback::onHrvWindow() and a new window starts; leaving the
+      /// mode drops a window cut short.
+      HrvWindow
     };
 
     /// Default I2C address
@@ -140,6 +147,12 @@ private:
     static constexpr uint16_t skSamplePeriod = 50;
     /// Samples per batch: one second at the HR profile's 20 Hz
     static constexpr uint16_t skPpgWatermark = 20;
+    /// HRV profile: 25 Hz, one second per batch
+    static constexpr uint16_t skHrvSamplePeriod = 40;
+    static constexpr uint16_t skHrvPpgWatermark = 25;
+    /// Length of one HRV window. Short-term HRV is defined over 5 min;
+    /// 3 min is the usual wearable compromise between battery and noise.
+    static constexpr uint32_t skHrvWindowSeconds = 180;
     static constexpr uint32_t skQueueTimeout = 10;
 
     /// Bounded queue-wait: the worker wakes at least this often (even with no
@@ -285,6 +298,14 @@ private:
     Sink::PushFileWriter mLogToFile;
 
     PixArtHrSession mHrSession {*this};
+    PixArtHrvSession mHrvSession;
+    /// Set once this START's window has been reported: later batches are
+    /// discarded until the next START, so no second window opens in the
+    /// second or so before the consumer stops the sensor.
+    bool mHrvWindowReported = false;
+
+    /// Close the HRV window, if one is open, and report it if @p report.
+    void finishHrvWindow(bool report);
 
 };
 

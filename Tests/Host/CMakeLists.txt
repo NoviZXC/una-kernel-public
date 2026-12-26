@@ -24,7 +24,12 @@ include(${CMAKE_CURRENT_LIST_DIR}/cmake/FetchGoogleTest.cmake)
 set(KERNEL_LIB_SOURCES
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Sensors/Cadence/CadenceEstimator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/DailyLedger.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/MotionDay.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/SleepTracker.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/DailyHealth/HealthCalculator.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Hrv/RrStats.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Hrv/DebugLog.cpp"
+    "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/Activity/Fsm.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/SensorLayer/Sensors/Grade/GradeEstimator.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Hardware/MS5837.cpp"
     "${UNA_KERNEL_ROOT}/Software/Libs/Source/Components/External/Barometer/BaroMs5837.cpp"
@@ -150,6 +155,8 @@ add_executable(una-host-tests
     kernel/ConnParamNegotiation_test.cpp
     kernel/CurrentTimeService_test.cpp
     kernel/DailyLedger_test.cpp
+    kernel/RrStats_test.cpp
+    kernel/FsmHrvWindow_test.cpp
     kernel/DualAppCommOwnership_test.cpp
     kernel/DualAppCommPushTimeout_test.cpp
     kernel/EpoParser_test.cpp
@@ -178,11 +185,13 @@ add_executable(una-host-tests
     kernel/NotificationApps_test.cpp
     kernel/GuardPath_test.cpp
     kernel/HrSourceArbiter_test.cpp
+    kernel/HrProbeTrace_test.cpp
     kernel/HrTracker_test.cpp
     kernel/ImuFifoLatency_test.cpp
     kernel/ImuTimeBase_test.cpp
     kernel/LatencyAggregate_test.cpp
     kernel/LogThrottle_test.cpp
+    kernel/LightHold_test.cpp
     kernel/MagBosch_test.cpp
     kernel/MagCalibrationSession_test.cpp
     kernel/MagCalibrationStoreRtc_test.cpp
@@ -200,6 +209,8 @@ add_executable(una-host-tests
     kernel/MessageManagerSweep_test.cpp
     kernel/MessagePool_test.cpp
     kernel/MotionTracker_test.cpp
+    kernel/MotionDay_test.cpp
+    kernel/SleepTracker_test.cpp
     kernel/MS5837_test.cpp
     kernel/NotificationVibration_test.cpp
     kernel/NowPlayingTracker_test.cpp

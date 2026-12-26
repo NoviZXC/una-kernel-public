@@ -287,6 +287,19 @@ struct MagCalStart { uint32_t seconds; };
 // End this screen's run early. Answered by MagCalDone: from the run, or at once
 // when this screen has no run to end.
 struct MagCalCancel {};
+// The glance detail asks for the heart rate of the last 'minutes' (60 or
+// 240) minutes. Answered by B2GEvent::HrHistory.
+struct HrHistoryRequest { uint16_t minutes; };
+// Glance details for steps, activity minutes and battery. 'kind' is a
+// TrendKind; 'view' 0 = short (4 h for steps/activity, 12 h battery),
+// 1 = long (today for steps/activity, 24 h battery). Answered by
+// B2GEvent::TrendBars (steps/activity) or B2GEvent::BattHistory.
+enum TrendKind : uint8_t { TREND_STEPS = 0, TREND_ACTIVITY = 1, TREND_BATTERY = 2 };
+struct TrendRequest { uint8_t kind; uint8_t view; };
+// The sleep-HRV glance and its detail. Answered by B2GEvent::SleepHrv.
+struct SleepHrvRequest { bool withHistory; };
+// The morning rest report screens. Answered by B2GEvent::SleepReport.
+struct SleepReportRequest {};
 struct AccessoryForget { uint8_t index; };
 struct AccessoryRemember {
     char     name[24];
@@ -403,6 +416,10 @@ using Data = std::variant<
         MagFeedStop,
         MagCalStart,
         MagCalCancel,
+        HrHistoryRequest,
+        TrendRequest,
+        SleepHrvRequest,
+        SleepReportRequest,
         NotificationGlance,
 
         WatchFaceStopped,
@@ -697,10 +714,133 @@ struct MagCalDone {
     bool stored;      // the fit was good enough to keep, and was kept
 };
 
+// Heart rate of the last 'minutes' minutes, read from the per-minute series
+// that DailyHealth already keeps (today in RAM, yesterday from its file), in
+// kBuckets equal slices, oldest first. v[] is the mean of the per-minute values
+// in a slice, 0 when the slice has none. lo/hi/avg cover the whole window
+// (0 if it has no value). 'rest' is today's resting heart rate so far (0 if
+// none yet). 'endMinute' is the local minute of the day (0..1439) of the
+// newest slice's last minute, so the screen can mark the hours.
+struct HrHistory {
+    static constexpr uint16_t kBuckets = 60;
+    uint8_t  v[kBuckets];
+    uint8_t  lo;
+    uint8_t  hi;
+    uint8_t  avg;
+    uint8_t  rest;
+    uint16_t minutes;
+    uint16_t endMinute;
+};
+
+// Steps or active minutes in kBars equal slices, oldest first: 10-min slices
+// over the last 4 h (view 0) or one slice per hour of today (view 1).
+// 'total' is the window total (today's: the day's count from DailyHealth).
+// 'firstMinute' is the local minute of day where slice 0 starts (view 0) and
+// 'nowBar' the slice holding the current minute. 'recorded' is false when
+// the log has nothing yet for the window (a fresh install).
+struct TrendBars {
+    static constexpr uint8_t kBars = 24;
+    uint16_t v[kBars];
+    uint32_t total;
+    uint16_t firstMinute;
+    uint8_t  kind;
+    uint8_t  view;
+    uint8_t  nowBar;
+    bool     recorded;
+};
+
+// Battery over the last 12 h (view 0) or 24 h (view 1): kPoints points, oldest
+// first, the last at the current 10-min slot. pct 0..100, or kNone where the
+// watch was off or nothing was logged. flags: kUsb a cable was in, kExercise an
+// activity app was open. 'ratePerHourX10' is the drop per hour over the last
+// 6 h with no cable (0 if not known); 'firstMinute' the local minute of day of
+// point 0, 'stepMinutes' the minutes between points.
+struct BattHistory {
+    static constexpr uint8_t kPoints = 72;
+    static constexpr uint8_t kNone = 0xFF;
+    static constexpr uint8_t kUsb = 0x01;
+    static constexpr uint8_t kExercise = 0x02;
+    uint8_t  pct[kPoints];
+    uint8_t  flags[kPoints];
+    uint16_t firstMinute;
+    uint16_t stepMinutes;
+    int16_t  ratePerHourX10;
+    uint8_t  view;
+    uint8_t  now;
+};
+
+// HRV windows of the night (22:00 yesterday to 10:00 today), in kSlots
+// 20-minute slots from 22:00: the mean RMSSD (ms, capped at 255) of the valid
+// windows in each, 0 = none. nightMs is today's night value as DailyHealth
+// computes it (median, windows ending 00:00-12:00; 0 = fewer than two);
+// weekMs the mean of the earlier nights' values over the last 7 days that
+// have one, weekNights how many. Experimental.
+struct SleepHrv {
+    static constexpr uint8_t kSlots = 36;
+    uint8_t  slot[kSlots];
+    uint16_t nightMsX10;
+    uint16_t weekMsX10;
+    uint8_t  weekNights;
+    uint8_t  windows;
+    uint8_t  valid;
+    uint16_t firstMinute;
+    uint16_t lastMinute;
+    uint16_t asleepMin;      // this morning's night from the sleep report, 0 = none
+    bool     withHistory;
+};
+
+static_assert(sizeof(TrendBars) <= sizeof(AccessoryConfig), "TrendBars too big");
+static_assert(sizeof(BattHistory) <= sizeof(AccessoryConfig), "BattHistory too big");
+static_assert(sizeof(SleepHrv) <= sizeof(AccessoryConfig), "SleepHrv too big");
+
+// The latest night of the on-watch sleep history, for the rest report
+// screens (experimental). Minutes are local minutes of day. band: kBand
+// slices from onset to wake, state in the low 2 bits (0 none, 1 asleep,
+// 2 awake, 3 unworn), mean motion s/min in the upper 6. hr: kHr slices,
+// mean bpm, 0 = none; hrLowBin the slice of the lowest 30 min (0xFF none).
+// hasDetail is false after a reboot (band, hr and awake time are RAM-only).
+// nightsMs: RMSSD of the 7 mornings ending today, oldest first, 0 = none.
+// score 255 = still learning (fewer than 3 earlier nights with HRV).
+struct SleepReport {
+    static constexpr uint8_t kBand = 48;
+    static constexpr uint8_t kHr = 24;
+    static constexpr uint8_t kNights = 7;
+    static constexpr uint8_t kNoScore = 255;
+    static constexpr uint8_t kNoBin = 0xFF;
+    bool     valid;
+    bool     hasDetail;
+    bool     hrvLow;
+    uint8_t  score;
+    uint8_t  baseNights;
+    uint8_t  wakeups;
+    uint8_t  weekday;
+    uint8_t  hrLowBin;
+    uint32_t dateKey;
+    uint16_t onsetMinute;
+    uint16_t wakeMinute;
+    uint16_t asleepMin;
+    uint16_t awakeMin;
+    uint16_t rmssdX10;
+    uint16_t baseRmssdX10;
+    int16_t  hrvDeltaPct;
+    uint16_t nightHrX10;
+    uint16_t baseHrX10;
+    uint8_t  band[kBand];
+    uint8_t  hr[kHr];
+    uint8_t  nightsMs[kNights];
+    uint8_t  nightsSleep5[kNights];  // minutes asleep / 5, oldest first, 0 = none
+    uint16_t baseAsleepMin;          // mean of the earlier nights, 0 = none
+};
+static_assert(sizeof(SleepReport) <= sizeof(AccessoryConfig), "SleepReport too big");
+
 // Delivers the current home-screen widget state to the GUI (see HomeWidgetData).
 struct HomeWidget {
     HomeWidgetData data;
 };
+
+// HrHistory must not make every queued event bigger than it already is.
+static_assert(sizeof(HrHistory) <= sizeof(AccessoryConfig),
+              "HrHistory would grow the Backend-to-GUI queue items");
 
 // Define the data types that can be sent from Backend to GUI
 using Data = std::variant<
@@ -762,6 +902,11 @@ using Data = std::variant<
         MagAzimuth,
         MagCalProgress,
         MagCalDone,
+        HrHistory,
+        TrendBars,
+        BattHistory,
+        SleepHrv,
+        SleepReport,
 
         HomeWidget,
 

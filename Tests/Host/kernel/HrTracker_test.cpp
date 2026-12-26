@@ -102,3 +102,64 @@ TEST(HrTracker, InvalidSamplesDoNotRefreshAStaleReading)
     feed(t, 0, last + kMinuteMs, kMaxAgeMs);
     EXPECT_FALSE(t.hasRecentValidSample(last + kMaxAgeMs + kMinuteMs));
 }
+
+// --- copySince: the raw samples of one probe, for the probe trace ----------
+
+TEST(HrTracker, CopySinceReturnsOnlyTheSamplesOfTheProbe)
+{
+    HrTracker t;
+    feed(t, 60, 1000, 5000);                 // an earlier probe: 1000..5000
+    feed(t, 112, 300000, 3000, 2);           // this probe: 3 low-trust doubles
+    t.onSample(0, 0, 303000);                // a "no reading" sample counts too
+    feed(t, 57, 304000, 2000);               // then it settles
+
+    uint8_t bpm[16] = {};
+    uint8_t tl[16]  = {};
+    const size_t n = t.copySince(300000, bpm, tl, 16);
+
+    ASSERT_EQ(n, 6u);
+    EXPECT_EQ(bpm[0], 112); EXPECT_EQ(tl[0], 2);
+    EXPECT_EQ(bpm[2], 112);
+    EXPECT_EQ(bpm[3], 0);   EXPECT_EQ(tl[3], 0);
+    EXPECT_EQ(bpm[4], 57);  EXPECT_EQ(tl[4], kGoodTl);
+    EXPECT_EQ(bpm[5], 57);
+}
+
+TEST(HrTracker, CopySinceStopsAtTheCapAndKeepsTheOldest)
+{
+    HrTracker t;
+    for (uint32_t i = 0; i < 10; ++i) {
+        t.onSample(static_cast<uint8_t>(50 + i), kGoodTl, 1000u * (i + 1u));
+    }
+    uint8_t bpm[4] = {};
+    uint8_t tl[4]  = {};
+    ASSERT_EQ(t.copySince(0, bpm, tl, 4), 4u);
+    EXPECT_EQ(bpm[0], 50);
+    EXPECT_EQ(bpm[3], 53);
+}
+
+TEST(HrTracker, CopySinceIsEmptyWithoutSamplesOrBuffers)
+{
+    HrTracker t;
+    uint8_t bpm[4] = {};
+    uint8_t tl[4]  = {};
+    EXPECT_EQ(t.copySince(0, bpm, tl, 4), 0u);
+
+    feed(t, 60, 1000, 3000);
+    EXPECT_EQ(t.copySince(10000, bpm, tl, 4), 0u);    // nothing that recent
+    EXPECT_EQ(t.copySince(0, nullptr, tl, 4), 0u);
+    EXPECT_EQ(t.copySince(0, bpm, nullptr, 4), 0u);
+    EXPECT_EQ(t.copySince(0, bpm, tl, 0), 0u);
+}
+
+TEST(HrTracker, CopySinceDoesNotChangeTheAverage)
+{
+    HrTracker t;
+    feed(t, 64, 1000, 20000);
+    const float before = t.avgLastMinute();
+    uint8_t bpm[32] = {};
+    uint8_t tl[32]  = {};
+    t.copySince(0, bpm, tl, 32);
+    EXPECT_FLOAT_EQ(t.avgLastMinute(), before);
+    EXPECT_TRUE(t.hasRecentValidSample(21000));
+}

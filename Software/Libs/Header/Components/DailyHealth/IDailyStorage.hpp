@@ -54,12 +54,13 @@ public:
     /**
      * @brief Persist the finalised day (called on day rollover).
      *
-     * Writes both the scalar summary and the HR grid into the same
-     * archive file as a single atomic save - consumers that only need
-     * one of the two never see a partial file.
+     * Writes the scalar summary, the HR grid and the day's HRV windows
+     * into the same archive file as a single atomic save - consumers
+     * that only need one of them never see a partial file.
      */
     virtual bool saveRecord(std::tm date, const DailyRecord& summary,
-                            const DailyHrMatrix& hr) = 0;
+                            const DailyHrMatrix& hr,
+                            const Hrv::HrvWindow* hrv, uint8_t hrvCount) = 0;
 
     /**
      * @brief Persist the in-progress per-day metrics for crash recovery.
@@ -69,6 +70,26 @@ public:
      * to compress these writes (only when the data changed, etc.).
      */
     virtual bool saveCurrent(std::tm date, const DailyMetrics& m) = 0;
+
+    /**
+     * @brief Publish the HRV windows booked so far today, so a phone can
+     *        read last night's windows in the morning instead of waiting
+     *        for the day's archive at midnight. Optional.
+     */
+    virtual bool saveHrvLive(std::tm /*date*/, const Hrv::HrvWindow* /*hrv*/,
+                             uint8_t /*hrvCount*/) { return false; }
+
+    /// Append @p len bytes of trace text to hrv_debug.txt (test builds).
+    virtual bool appendHrvDebug(const char* /*text*/, size_t /*len*/) { return false; }
+
+    /// Seconds of motion per minute for one day (MotionDay cells), kept in
+    /// DailyHealth/mpm_YYYYMMDD.bin. Default: not supported.
+    virtual bool saveMotionDay(std::tm /*date*/, const uint8_t* /*cells*/, size_t /*n*/) { return false; }
+    virtual bool loadMotionDay(std::tm /*date*/, uint8_t* /*cells*/, size_t /*n*/) { return false; }
+    /// Sleep history (DailyHealth/sleep_hist.bin): raw bytes, see SleepTracker.
+    virtual bool saveSleepHistory(const uint8_t* /*buf*/, size_t /*n*/) { return false; }
+    /// Reads up to @p cap bytes into @p buf; @p got receives the count.
+    virtual bool loadSleepHistory(uint8_t* /*buf*/, size_t /*cap*/, size_t& got) { got = 0; return false; }
 
     /**
      * @brief Restore the most recently persisted in-progress metrics.

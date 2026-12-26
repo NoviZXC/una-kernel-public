@@ -13,6 +13,7 @@
 #ifndef COMPONENT_ACTIVITY_FSM_INTERFACES_HPP
 #define COMPONENT_ACTIVITY_FSM_INTERFACES_HPP
 
+#include <cstddef>
 #include <cstdint>
 
 #include "Activity/Types.hpp"
@@ -43,6 +44,20 @@ public:
 
     virtual bool     touchRaw() const = 0;
     virtual bool     motionRaw() const = 0;
+
+    /// Local time of day in minutes (0..1439), or -1 while the wall
+    /// clock is not set. Gates the overnight HRV windows.
+    virtual int32_t  localMinuteOfDay() const { return -1; }
+
+    /// HRV windows finished since boot (monotonic). The FSM ends its
+    /// HRV window once this moves.
+    virtual uint32_t hrvWindowsSinceBoot() const { return 0; }
+
+    /// Diagnostics: raw HR samples (bpm, trust level) received at or
+    /// after @p sinceMs, oldest first. Returns how many were copied.
+    virtual size_t   hrSamplesSince(uint32_t /*sinceMs*/, uint8_t* /*bpm*/,
+                                    uint8_t* /*tl*/, size_t /*cap*/) const
+    { return 0; }
 };
 
 /**

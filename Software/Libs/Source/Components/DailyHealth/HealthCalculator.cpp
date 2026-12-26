@@ -16,6 +16,12 @@
 namespace DailyHealth
 {
 
+namespace {
+/// Windows ending in [00:00, 12:00) belong to the night that ended today.
+constexpr uint16_t kNightFromMinute = 0;
+constexpr uint16_t kNightToMinute   = 12u * 60u;
+} // namespace
+
 DailyRecord HealthCalculator::compute(const DailyMetrics& m,
                                       std::tm             date,
                                       bool                upToNow)
@@ -72,6 +78,8 @@ DailyRecord HealthCalculator::compute(const DailyMetrics& m,
     r.activityMinutes  = m.activityMinutes;
     r.averageHeartRate = ahr;
     r.restingHeartRate = rhr;
+    r.nightHrvRmssdX10 = Hrv::nightRmssdX10(m.hrvWindows, m.hrvWindowCount,
+                                            kNightFromMinute, kNightToMinute);
     return r;
 }
 

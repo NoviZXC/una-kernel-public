@@ -55,8 +55,16 @@ public:
     bool loadRecord(std::tm date, DailyRecord& out)                override;
     bool loadHrSeries(std::tm date, DailyHrMatrix& out)            override;
     bool saveRecord(std::tm date, const DailyRecord& summary,
-                    const DailyHrMatrix& hr)                       override;
+                    const DailyHrMatrix& hr,
+                    const Hrv::HrvWindow* hrv, uint8_t hrvCount)   override;
     bool saveCurrent(std::tm date, const DailyMetrics& m)          override;
+    bool saveHrvLive(std::tm date, const Hrv::HrvWindow* hrv,
+                     uint8_t hrvCount)                             override;
+    bool appendHrvDebug(const char* text, size_t len)              override;
+    bool saveMotionDay(std::tm date, const uint8_t* cells, size_t n) override;
+    bool loadMotionDay(std::tm date, uint8_t* cells, size_t n) override;
+    bool saveSleepHistory(const uint8_t* buf, size_t n) override;
+    bool loadSleepHistory(uint8_t* buf, size_t cap, size_t& got) override;
     bool loadCurrent(DailyMetrics& outMetrics, std::tm& outDate)   override;
     bool eraseCurrent()                                            override;
     bool eraseAll()                                                override;
@@ -72,7 +80,7 @@ private:
     /// Sized to fit the worst-case archive JSON (~150 B of scalars +
     /// "hrPerMinute":[...] with 1440 three-digit entries =~ 5.9 KB)
     /// with comfortable slack.
-    static constexpr size_t kBufferSize = 8192;
+    static constexpr size_t kBufferSize = 12288;   // archive JSON: 1440 HR cells + 72 HRV windows
 
     const char* mDirPath;
     const char* mTmpFilePath;
@@ -89,7 +97,8 @@ private:
 
     bool writeRecordJson(const char* path,
                          const DailyRecord& r,
-                         const DailyHrMatrix& hr);
+                         const DailyHrMatrix& hr,
+                         const Hrv::HrvWindow* hrv, uint8_t hrvCount);
     bool readRecordJson(const char* path, DailyRecord& out);
     bool readHrSeriesJson(const char* path, DailyHrMatrix& out);
 };

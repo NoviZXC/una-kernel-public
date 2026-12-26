@@ -39,6 +39,7 @@
 #include "Time/TimePorting.hpp"
 #include "Time/CivilTime.hpp"
 #include "Time/PhoneTime.hpp"
+#include "File.hpp"
 
 #include "Instances/InstanceI2C.hpp"
 #include "Instances/InstanceSensorLayer.hpp"
@@ -793,6 +794,7 @@ void Backend::guiHandler(const G2BEvent::Shutdown &evt)
     App::Manager::GetInstance().stopAll();
 
     // Persist the in-progress day before the watch loses power.
+    trendSave();
     Instance::DailyHealthService::getInstance().getService().flush();
     Instance::DailyHealthService::getInstance().getService().deinit();
 
@@ -902,9 +904,23 @@ void Backend::guiHandler(const G2BEvent::BleStopFCC &evt)
     mBleMonitorTimer.start(skBleMonitorPeriodMs);
 }
 
+namespace {
+// The morning sleep report is posted as a notification made on the watch.
+// Its uid sits far from the small, incrementing ids phones use.
+constexpr uint32_t skLocalUidMask = 0xFFFF0000u;
+constexpr uint32_t skSleepUidBase = 0x5EE90000u;
+bool isLocalNotification(const std::shared_ptr<PhoneNotification>& n)
+{
+    return n && (n->getUid() & skLocalUidMask) == skSleepUidBase;
+}
+} // namespace
+
 void Backend::guiHandler(const G2BEvent::PhoneNotificationPositiveAction &evt)
 {
     LOG_DEBUG("PhoneNotificationPositiveAction\n");
+    if (isLocalNotification(evt.notification)) {
+        return;   // no phone behind it
+    }
     if (pBleNotificationService) {
         pBleNotificationService->positiveAction(evt.notification);
     }
@@ -913,6 +929,11 @@ void Backend::guiHandler(const G2BEvent::PhoneNotificationPositiveAction &evt)
 void Backend::guiHandler(const G2BEvent::PhoneNotificationNegativeAction &evt)
 {
     LOG_DEBUG("PhoneNotificationNegativeAction\n");
+    if (isLocalNotification(evt.notification)) {
+        // A phone would confirm the clear with a removal; do it ourselves.
+        sendEventToGui(B2GEvent::PhoneNotificationRemove {evt.notification->getUid(), false});
+        return;
+    }
     if (pBleNotificationService) {
         pBleNotificationService->negativeAction(evt.notification);
     }
@@ -1186,6 +1207,7 @@ void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
     releaseStoppedSleepHolds();
     applySleepHolds();
     applySleepSchedule();
+    trendTick();
 
     // A change the GUI's queue refused earlier: show the current state now.
     if (mSleepGuiStale) {
@@ -2238,6 +2260,395 @@ void Backend::guiHandler(const G2BEvent::MagCalStart &evt)
         // Refused: answered with the same event that ends a real run.
         sendEventToGui(B2GEvent::MagCalDone{false, false});
     }
+}
+
+// ============================================================================
+// Glance details: steps, active minutes, battery (TrendLog) and sleep HRV
+// ============================================================================
+
+static constexpr const char* skTrendPath = "2:/DailyHealth/trend.bin";
+
+namespace {
+uint32_t trendSlotOf(const std::tm& t)
+{
+    return TrendLog::slotOf(t.tm_year + 1900, static_cast<uint32_t>(t.tm_mon + 1),
+                            static_cast<uint32_t>(t.tm_mday),
+                            static_cast<uint32_t>(t.tm_hour * 60 + t.tm_min));
+}
+} // namespace
+
+void Backend::trendSave()
+{
+    if (!mTrendLoaded || mMsdOpen) {
+        return;     // the volume belongs to the PC while it is open
+    }
+    FS::File f(skTrendPath);
+    if (!f.open(true, true)) {
+        LOG_WARNING("trend: cannot open for write\n");
+        return;
+    }
+    size_t bw = 0;
+    f.write(reinterpret_cast<const char*>(mTrend.raw()), TrendLog::rawSize(), bw);
+    f.close();
+}
+
+void Backend::trendTick()
+{
+    Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+    DailyHealth::Service &dh = Instance::DailyHealthService::getInstance().getService();
+    if (!rtc.isTimeSet() || !dh.isInitialized()) {
+        return;
+    }
+
+    if (!mTrendLoaded) {
+        if (mMsdOpen) {
+            return;     // read it once the PC lets go of the volume
+        }
+        static uint8_t buf[TrendLog::rawSize()];
+        FS::File f(skTrendPath);
+        if (f.open()) {
+            size_t br = 0;
+            if (f.size() == sizeof(buf) && f.read(reinterpret_cast<char*>(buf), sizeof(buf), br) &&
+                    br == sizeof(buf) && mTrend.restore(buf, sizeof(buf))) {
+                LOG_INFO("trend: restored\n");
+            }
+            f.close();
+        }
+        mTrendLoaded = true;
+    }
+
+    const std::time_t now = time(nullptr);
+    std::tm tm{};
+    localtime_r(&now, &tm);
+
+    bool exercise = false;
+    for (App::Application* app : App::Manager::GetInstance().findAllActive()) {
+        if (app != nullptr && app->isType(App::Type::kActivity)) {
+            exercise = true;
+            break;
+        }
+    }
+
+    const DailyHealth::DailyRecord r = dh.getCurrentRecord();
+    const bool opened = mTrend.tick(trendSlotOf(tm), r.steps, r.activityMinutes,
+                                    Power::GetInstance().getBatteryLevel(),
+                                    Power::GetInstance().isUsbDetected(), exercise);
+    if (opened) {
+        trendSave();
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::TrendRequest &evt)
+{
+    Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+    DailyHealth::Service &dh = Instance::DailyHealthService::getInstance().getService();
+    const std::time_t now = time(nullptr);
+    std::tm tm{};
+    localtime_r(&now, &tm);
+    const uint32_t nowSlot = trendSlotOf(tm);
+    const bool ready = rtc.isTimeSet() && dh.isInitialized();
+
+    if (evt.kind == G2BEvent::TREND_BATTERY) {
+        B2GEvent::BattHistory out{};
+        constexpr uint8_t kN = B2GEvent::BattHistory::kPoints;
+        out.view = evt.view;
+        const uint8_t per = evt.view == 0 ? 1 : 2;      // slots per point
+        out.stepMinutes = static_cast<uint16_t>(per * 10);
+        const uint32_t first = nowSlot - (kN * per - 1);
+        out.firstMinute = static_cast<uint16_t>(((first * 10u) % 1440u));
+        out.now = static_cast<uint8_t>(Power::GetInstance().getBatteryLevel() + 0.5f);
+        for (uint8_t i = 0; i < kN; i++) {
+            out.pct[i] = B2GEvent::BattHistory::kNone;
+            out.flags[i] = 0;
+            if (!ready) {
+                continue;
+            }
+            for (uint8_t k = 0; k < per; k++) {
+                const TrendLog::Slot* s = mTrend.find(first + i * per + k);
+                if (s == nullptr) {
+                    continue;
+                }
+                if (s->pctX2 != TrendLog::kNoPct) {
+                    out.pct[i] = static_cast<uint8_t>(s->pctX2 / 2);
+                }
+                if (s->flags & TrendLog::kUsb) {
+                    out.flags[i] |= B2GEvent::BattHistory::kUsb;
+                }
+                if (s->flags & TrendLog::kExercise) {
+                    out.flags[i] |= B2GEvent::BattHistory::kExercise;
+                }
+            }
+        }
+        // Drop per hour over the last 6 h, from the latest stretch without
+        // a cable that ends now.
+        if (ready) {
+            const TrendLog::Slot* last = mTrend.find(nowSlot);
+            const TrendLog::Slot* early = nullptr;
+            uint32_t earlyId = 0;
+            if (last != nullptr && last->pctX2 != TrendLog::kNoPct && !(last->flags & TrendLog::kUsb)) {
+                for (uint32_t k = 1; k <= 36; k++) {
+                    const TrendLog::Slot* s = mTrend.find(nowSlot - k);
+                    if (s == nullptr || s->pctX2 == TrendLog::kNoPct) {
+                        continue;
+                    }
+                    if (s->flags & TrendLog::kUsb) {
+                        break;
+                    }
+                    early = s;
+                    earlyId = nowSlot - k;
+                }
+            }
+            if (early != nullptr && nowSlot - earlyId >= 12) {   // 2 h at least
+                const int32_t dropX2 = static_cast<int32_t>(early->pctX2) - last->pctX2;
+                const int32_t mins = static_cast<int32_t>(nowSlot - earlyId) * 10;
+                out.ratePerHourX10 = static_cast<int16_t>(dropX2 * 10 * 60 / 2 / mins);
+            }
+        }
+        sendEventToGui(out);
+        return;
+    }
+
+    B2GEvent::TrendBars out{};
+    constexpr uint8_t kN = B2GEvent::TrendBars::kBars;
+    out.kind = evt.kind;
+    out.view = evt.view;
+    const bool steps = (evt.kind == G2BEvent::TREND_STEPS);
+    if (!ready) {
+        sendEventToGui(out);
+        return;
+    }
+    const DailyHealth::DailyRecord r = dh.getCurrentRecord();
+    uint32_t sum = 0;
+    if (evt.view == 0) {
+        // Last 4 h, 10 min a bar.
+        const uint32_t first = nowSlot - (kN - 1);
+        out.firstMinute = static_cast<uint16_t>((first * 10u) % 1440u);
+        out.nowBar = kN - 1;
+        for (uint8_t i = 0; i < kN; i++) {
+            const TrendLog::Slot* s = mTrend.find(first + i);
+            if (s != nullptr) {
+                out.v[i] = steps ? s->steps : s->active;
+                sum += out.v[i];
+                out.recorded = true;
+            }
+        }
+        out.total = sum;
+    } else {
+        // Today, an hour a bar.
+        const uint32_t midnight = TrendLog::slotOf(tm.tm_year + 1900,
+                static_cast<uint32_t>(tm.tm_mon + 1), static_cast<uint32_t>(tm.tm_mday), 0);
+        out.firstMinute = 0;
+        out.nowBar = static_cast<uint8_t>(tm.tm_hour);
+        for (uint8_t h = 0; h <= tm.tm_hour && h < kN; h++) {
+            uint32_t v = 0;
+            for (uint8_t k = 0; k < 6; k++) {
+                const TrendLog::Slot* s = mTrend.find(midnight + h * 6u + k);
+                if (s != nullptr) {
+                    v += steps ? s->steps : s->active;
+                    out.recorded = true;
+                }
+            }
+            out.v[h] = static_cast<uint16_t>(v > 0xFFFFu ? 0xFFFFu : v);
+        }
+        out.total = steps ? r.steps : r.activityMinutes;
+    }
+    sendEventToGui(out);
+}
+
+void Backend::guiHandler(const G2BEvent::SleepReportRequest &evt)
+{
+    (void)evt;
+    B2GEvent::SleepReport out{};
+    out.score = B2GEvent::SleepReport::kNoScore;
+    out.hrLowBin = B2GEvent::SleepReport::kNoBin;
+    DailyHealth::Service &dh = Instance::DailyHealthService::getInstance().getService();
+    if (dh.isInitialized()) {
+        static DailyHealth::Service::SleepReportData d;
+        dh.getSleepReport(d);
+        static_assert(sizeof(out.band) == sizeof(d.band) && sizeof(out.hr) == sizeof(d.hr) &&
+                      sizeof(out.nightsMs) == sizeof(d.nightsMs) &&
+                      sizeof(out.nightsSleep5) == sizeof(d.nightsSleep5), "sleep report sizes");
+        out.valid        = d.valid;
+        out.hasDetail    = d.hasDetail;
+        out.hrvLow       = d.hrvLow;
+        out.score        = d.score;
+        out.baseNights   = d.baseNights;
+        out.wakeups      = d.wakeups;
+        out.weekday      = d.weekday;
+        out.hrLowBin     = d.hrLowBin;
+        out.dateKey      = d.dateKey;
+        out.onsetMinute  = d.onsetMinute;
+        out.wakeMinute   = d.wakeMinute;
+        out.asleepMin    = d.asleepMin;
+        out.awakeMin     = d.awakeMin;
+        out.rmssdX10     = d.rmssdX10;
+        out.baseRmssdX10 = d.baseRmssdX10;
+        out.hrvDeltaPct  = d.hrvDeltaPct;
+        out.nightHrX10   = d.nightHrX10;
+        out.baseHrX10    = d.baseHrX10;
+        std::memcpy(out.band, d.band, sizeof(out.band));
+        std::memcpy(out.hr, d.hr, sizeof(out.hr));
+        std::memcpy(out.nightsMs, d.nightsMs, sizeof(out.nightsMs));
+        std::memcpy(out.nightsSleep5, d.nightsSleep5, sizeof(out.nightsSleep5));
+        out.baseAsleepMin = d.baseAsleepMin;
+    }
+    sendEventToGui(out);
+}
+
+void Backend::guiHandler(const G2BEvent::SleepHrvRequest &evt)
+{
+    B2GEvent::SleepHrv out{};
+    out.withHistory = evt.withHistory;
+    out.firstMinute = 22 * 60;
+    DailyHealth::Service &dh = Instance::DailyHealthService::getInstance().getService();
+    Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+    if (!dh.isInitialized() || !rtc.isTimeSet()) {
+        sendEventToGui(out);
+        return;
+    }
+    const std::time_t now = time(nullptr);
+    std::tm tm{};
+    localtime_r(&now, &tm);
+    const DailyHealth::DailyDate today = DailyHealth::DailyDate::fromTm(tm);
+    std::tm ytm = tm;
+    ytm.tm_mday -= 1;
+    ytm.tm_hour = 12;
+    mktime(&ytm);
+    const DailyHealth::DailyDate yday = DailyHealth::DailyDate::fromTm(ytm);
+
+    // Night = 22:00 yesterday .. 10:00 today, as minutes from 22:00.
+    uint16_t sum[B2GEvent::SleepHrv::kSlots]{};
+    uint8_t  cnt[B2GEvent::SleepHrv::kSlots]{};
+    static Hrv::HrvWindow w[DailyHealth::DailyMetrics::kMaxHrvWindows];
+    int16_t lastRel = -1;
+    for (int pass = 0; pass < 2; pass++) {
+        DailyHealth::DailyDate d{};
+        const uint8_t n = dh.getHrvWindows(pass == 0, w, DailyHealth::DailyMetrics::kMaxHrvWindows, d);
+        const DailyHealth::DailyDate& want = pass == 0 ? yday : today;
+        if (!d.sameDay(want)) {
+            continue;
+        }
+        for (uint8_t i = 0; i < n; i++) {
+            int32_t rel = pass == 0 ? static_cast<int32_t>(w[i].minuteOfDay) - 22 * 60
+                                    : static_cast<int32_t>(w[i].minuteOfDay) + 120;
+            if (rel < 0 || rel >= B2GEvent::SleepHrv::kSlots * 20) {
+                continue;
+            }
+            out.windows++;
+            if (w[i].rmssdX10 == 0) {
+                continue;
+            }
+            out.valid++;
+            const uint8_t k = static_cast<uint8_t>(rel / 20);
+            const uint16_t ms = static_cast<uint16_t>((w[i].rmssdX10 + 5) / 10);
+            sum[k] = static_cast<uint16_t>(sum[k] + ms);
+            cnt[k]++;
+            if (rel > lastRel) {
+                lastRel = static_cast<int16_t>(rel);
+            }
+        }
+    }
+    for (uint8_t k = 0; k < B2GEvent::SleepHrv::kSlots; k++) {
+        const uint16_t m = cnt[k] ? static_cast<uint16_t>(sum[k] / cnt[k]) : 0;
+        out.slot[k] = static_cast<uint8_t>(m > 255 ? 255 : m);
+    }
+    out.lastMinute = lastRel < 0 ? 0 : static_cast<uint16_t>((22 * 60 + lastRel) % 1440);
+    // The night value comes from the on-watch sleep report when it has
+    // this morning's night: the median of the first 4 h after the detected
+    // onset, the same figure the report shows. Otherwise DailyHealth's own
+    // night value (median of the windows ending 00:00-12:00). Both are read
+    // from RAM: no file reads on this thread.
+    const DailyHealth::Service::SleepSummary sl = dh.getLastSleep();
+    const uint32_t todayKey = static_cast<uint32_t>(tm.tm_year + 1900) * 10000u +
+                              static_cast<uint32_t>(tm.tm_mon + 1) * 100u +
+                              static_cast<uint32_t>(tm.tm_mday);
+    if (sl.valid && sl.dateKey == todayKey) {
+        out.asleepMin = sl.asleepMin;
+    }
+    if (sl.valid && sl.dateKey == todayKey && sl.rmssdX10 != 0) {
+        out.nightMsX10 = sl.rmssdX10;
+    } else {
+        out.nightMsX10 = dh.getCurrentRecord().nightHrvRmssdX10;
+    }
+    if (sl.valid && sl.avgNights > 0) {
+        out.weekMsX10 = sl.avgRmssdX10;
+        out.weekNights = sl.avgNights;
+    }
+    sendEventToGui(out);
+}
+
+void Backend::guiHandler(const G2BEvent::HrHistoryRequest &evt)
+{
+    // Only reads what DailyHealth already keeps: the per-minute heart rate of
+    // today (RAM) and of yesterday (its file, through the service's one-day
+    // cache). Nothing new is measured or stored.
+    B2GEvent::HrHistory out{};
+    constexpr uint16_t kBuckets = B2GEvent::HrHistory::kBuckets;
+    uint16_t minutes = evt.minutes;
+    if (minutes < kBuckets || minutes > 720) {
+        minutes = 240;
+    }
+    minutes = static_cast<uint16_t>((minutes / kBuckets) * kBuckets);
+    out.minutes = minutes;
+
+    DailyHealth::Service &dh = Instance::DailyHealthService::getInstance().getService();
+    Driver::Rtc &rtc = Driver::Rtc::GetInstance();
+    if (!dh.isInitialized() || !rtc.isTimeSet()) {
+        sendEventToGui(out);
+        return;
+    }
+
+    out.rest = static_cast<uint8_t>(dh.getCurrentRecord().restingHeartRate);
+
+    const uint16_t perBucket = static_cast<uint16_t>(minutes / kBuckets);
+    const std::time_t now = time(nullptr);
+    uint8_t row[60]{};
+    int rowYear = -1, rowYday = -1, rowHour = -1;
+    uint16_t sum[kBuckets]{};   // at most 12 minutes x 255 per slice
+    uint8_t  cnt[kBuckets]{};
+    uint32_t total = 0;
+    uint32_t n = 0;
+    uint8_t  lo = 0;
+    uint8_t  hi = 0;
+
+    for (uint16_t k = 0; k < minutes; k++) {
+        const std::time_t t = now - static_cast<std::time_t>(minutes - 1 - k) * 60;
+        std::tm tm{};
+        localtime_r(&t, &tm);
+        if (k == minutes - 1) {
+            out.endMinute = static_cast<uint16_t>(tm.tm_hour * 60 + tm.tm_min);
+        }
+        if (tm.tm_year != rowYear || tm.tm_yday != rowYday || tm.tm_hour != rowHour) {
+            rowYear = tm.tm_year;
+            rowYday = tm.tm_yday;
+            rowHour = tm.tm_hour;
+            dh.getStoredHrSeries(tm, row);
+        }
+        const uint8_t v = row[tm.tm_min];
+        if (v == 0) {
+            continue;
+        }
+        const uint16_t b = static_cast<uint16_t>(k / perBucket);
+        sum[b] = static_cast<uint16_t>(sum[b] + v);
+        cnt[b]++;
+        total += v;
+        n++;
+        if (lo == 0 || v < lo) {
+            lo = v;
+        }
+        if (v > hi) {
+            hi = v;
+        }
+    }
+
+    for (uint16_t b = 0; b < kBuckets; b++) {
+        out.v[b] = cnt[b] ? static_cast<uint8_t>((sum[b] + cnt[b] / 2) / cnt[b]) : 0;
+    }
+    out.lo  = lo;
+    out.hi  = hi;
+    out.avg = n ? static_cast<uint8_t>((total + n / 2) / n) : 0;
+
+    sendEventToGui(out);
 }
 
 void Backend::guiHandler(const G2BEvent::MagCalCancel &evt)
@@ -3549,6 +3960,30 @@ bool Backend::onSleepModeRequest(App::Application *app, bool on)
 }
 
 // Daily Health
+void Backend::onSleepReport(const char* title, const char* subTitle, const char* body)
+{
+    // Runs on the Daily Health worker, like onDailyValuesChange.
+    const std::time_t now = time(nullptr);
+    std::tm tm{};
+    localtime_r(&now, &tm);
+    const uint32_t day = static_cast<uint32_t>(tm.tm_yday) & 0xFFFFu;
+    // A short card: the report itself is a screen of its own, which R1 on
+    // this notification opens (PhoneNotificationView).
+    (void)subTitle;
+    (void)body;
+    auto n = std::make_shared<PhoneNotification>(
+            OS::GetTimeMs(), PhoneNotification::Platform::IOS,
+            skSleepUidBase | day, PhoneNotification::Category::UNSPECIFIED, tm,
+            "Good morning", title, "Your sleep report is ready. Press R1 to open it.",
+            "una.sleep", "", "");
+    if (!n) {
+        LOG_ERROR("Sleep report: no memory\n");
+        return;
+    }
+    LOG_INFO("Sleep report: %s, %s\n%s\n", title, subTitle, body);
+    sendEventToGui(B2GEvent::PhoneNotificationAdd {n, true});
+}
+
 void Backend::onDailyValuesChange(DailyHealth::DailyRecord record)
 {
     B2GEvent::DailyHealth dh {};
