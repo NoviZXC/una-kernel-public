@@ -80,9 +80,7 @@ void TopMenuPresenter::requestIconWindow(const uint64_t *appIds, uint8_t count)
 
 void TopMenuPresenter::saveMuteAlerts(bool muted)
 {
-    WatchSettingsLocal sett = model->getLocalSettings();
-    sett.alertMutedFlag = muted;
-    model->saveLocalSettings(sett);
+    model->setAlertMute(muted);
 }
 
 void TopMenuPresenter::setSleep(bool on)

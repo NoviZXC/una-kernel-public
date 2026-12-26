@@ -116,9 +116,29 @@ struct SleepModeSet {
     bool on;
 };
 
+/// Mute or unmute alerts by hand (the top menu). Sent on its own because a
+/// SettingsLocal save keeps the backend's mute: sleep mode sets it too.
+/// The backend applies it and answers with SettingsLocal.
+struct AlertMuteSet {
+    bool muted;
+};
+
 /// Not from the GUI: the backend's minute timer posts it so the sleep schedule
 /// is looked at on the backend thread, which owns the settings.
 struct SleepScheduleCheck {};
+
+/// Not from the GUI: an app took (on) or released (off) its hold on sleep
+/// mode (REQUEST_SLEEP_MODE_SET), posted from the app's own thread.
+struct SleepHold {
+    uint64_t appId;
+    bool on;
+};
+
+/// Not from the GUI: an app holding sleep mode stopped a process. The backend
+/// releases the hold once neither the app's service nor its GUI runs.
+struct SleepHoldCheck {
+    uint64_t appId;
+};
 
 // Request to get the list of apps
 struct UserAppListReq {
@@ -344,7 +364,10 @@ using Data = std::variant<
         Settings,
         SettingsLocal,
         SleepModeSet,
+        AlertMuteSet,
         SleepScheduleCheck,
+        SleepHold,
+        SleepHoldCheck,
 
         UserAppListReq,
         UserAppIdsReq,

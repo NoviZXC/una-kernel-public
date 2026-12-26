@@ -214,6 +214,7 @@ add_executable(una-host-tests
     kernel/SessionFiles_test.cpp
     kernel/SettingsLocalManager_test.cpp
     kernel/SettingsManagerBase_test.cpp
+    kernel/SleepHolds_test.cpp
     kernel/SleepSchedule_test.cpp
     kernel/SourceStepTrack_test.cpp
     kernel/SourceTick_test.cpp

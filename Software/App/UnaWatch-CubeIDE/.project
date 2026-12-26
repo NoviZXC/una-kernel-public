@@ -254,6 +254,16 @@
 			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Application/Backend.hpp</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Application/Components</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Application/Components/CLIUtils</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Application/Debug</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -287,6 +297,11 @@
 			<name>Libs/Header/Components/SleepMode</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Header/Components/SleepMode/SleepHolds.hpp</name>
+			<type>1</type>
+			<locationURI>PARENT-2-PROJECT_LOC/Libs/Header/Components/SleepMode/SleepHolds.hpp</locationURI>
 		</link>
 		<link>
 			<name>Libs/Header/Components/DailyHealth</name>
@@ -4144,6 +4159,11 @@
 			<locationURI>virtual:/virtual</locationURI>
 		</link>
 		<link>
+			<name>Libs/Header/Components/SensorLayer/Sensors/Magnetometer</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
 			<name>Libs/Header/Components/SensorLayer/Sensors/Barometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
@@ -4455,6 +4475,11 @@
 		</link>
 		<link>
 			<name>Libs/Source/Components/SensorLayer/Sensors/Imu</name>
+			<type>2</type>
+			<locationURI>virtual:/virtual</locationURI>
+		</link>
+		<link>
+			<name>Libs/Source/Components/SensorLayer/Sensors/Magnetometer</name>
 			<type>2</type>
 			<locationURI>virtual:/virtual</locationURI>
 		</link>

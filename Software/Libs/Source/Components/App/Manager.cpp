@@ -1173,6 +1173,11 @@ void Manager::onWidgetStop(App::Application *app)
     }
 }
 
+bool Manager::onSleepModeRequest(App::Application *app, bool on)
+{
+    return mLifeCycleCb && mLifeCycleCb->onSleepModeRequest(app, on);
+}
+
 void Manager::onGuiStart(App::Application *app)
 {
     if (mLifeCycleCb) {

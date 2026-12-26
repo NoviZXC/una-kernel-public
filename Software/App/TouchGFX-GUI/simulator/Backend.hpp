@@ -65,6 +65,9 @@ public:
                     LOG_DEBUG("Backend. Sleep mode %s\n", value.on ? "on" : "off");
                     SleepMode::set(mLocalSettings, value.on);
                     sendToGui(B2GEvent::SettingsLocal {mLocalSettings});
+                } else if constexpr (std::is_same_v<T, G2BEvent::AlertMuteSet>) {
+                    mLocalSettings.alertMutedFlag = value.muted;
+                    sendToGui(B2GEvent::SettingsLocal {mLocalSettings});
                 } else  if constexpr (std::is_same_v<T, G2BEvent::BleStartPairing>) {
                     LOG_DEBUG("Backend. Start pairing\n");
                     mBlePairingWait = true;
@@ -757,6 +760,8 @@ private:
                 { 3, 0xA19C2A7E4F8B6D31ULL, "Alarm"     },
                 { 4, 0xA159B1C005CFD2A5ULL, "Stopwatch" },
                 { 1, 0xA1D74A3F0CFF98D3ULL, "Timer"     },
+                { 2, 0xA1BCDF96716387D9ULL, "ABC"       },
+                { 7, 0xA1CC7ACA5B341467ULL, "Nap"       },
             };
 
             const char *pinnedName = nullptr;
@@ -946,13 +951,14 @@ private:
 
     // APPs
     static constexpr uint64_t skAppIdBase = 0x1000;
-    // Six, not two, and three of them carrying the uapp ids the top menu pins
-    // to fixed places -- Alarm first, Stopwatch and Timer just after Settings.
+    // Eight, not two, and five of them carrying the uapp ids the top menu pins
+    // to fixed places -- Alarm first; Stopwatch, Timer, ABC and Nap just after
+    // Settings.
     // With ids the order does not recognise, the stub never put an app and a
     // fixed entry next to each other, so nothing here exercised the interleave
     // and two bugs in it reached hardware: the restored position was thrown
     // away, and the alerts mute state was lost on every open.
-    std::vector<App::Item> mApps { 6 };
+    std::vector<App::Item> mApps { 8 };
     std::vector<App::IconSet> mAppIcons {};
     App::IconRef mIconWindow[App::kIconWindowMax];
     uint8_t      mIconWindowCount = 0;

@@ -299,8 +299,11 @@ void Backend::thread()
     // kept in sync afterwards wherever heartRateZones can change.
     applyActivityHrThreshold();
 
-    // A window may have started or ended while the watch was off. Then
-    // lift-to-wake, which needs the sensor layer up.
+    // No app runs yet, so no app holds sleep mode: one that only app holds
+    // kept on before the restart goes back off. Then a window may have
+    // started or ended while the watch was off. Then lift-to-wake, which
+    // needs the sensor layer up.
+    applySleepHolds();
     applySleepSchedule();
     updateLiftToWake();
 
@@ -444,14 +447,67 @@ void Backend::applySleepSchedule()
     WatchSettingsLocal settings = slm.getSettings();
 
     const uint16_t minute = static_cast<uint16_t>(localTime.tm_hour * 60 + localTime.tm_min);
-    if (!SleepMode::evaluate(settings, SleepMode::dayFromTmWday(localTime.tm_wday), minute)) {
+    if (!SleepMode::evaluate(settings, SleepMode::dayFromTmWday(localTime.tm_wday), minute,
+                             mSleepHolds.any())) {
         return;
     }
 
-    LOG_INFO("Sleep schedule: %s\n", settings.sleep.active ? "asleep" : "awake");
+    LOG_INFO("Sleep schedule: %s%s\n", settings.sleep.active ? "asleep" : "awake",
+             settings.sleep.heldByApps ? " (held by an app until it lets go)" : "");
     slm.saveSettings(settings);
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
     updateLiftToWake();
+}
+
+void Backend::applySleepHolds()
+{
+    mSleepHoldCount.store(mSleepHolds.count());
+
+    // While the volume is open to a PC the settings file is the PC's; the
+    // holds are kept, and the first minute after it closes applies them.
+    if (mMsdOpen) {
+        return;
+    }
+
+    Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
+    WatchSettingsLocal settings = slm.getSettings();
+
+    if (!SleepMode::applyHolds(settings, mSleepHolds.any())) {
+        return;
+    }
+
+    LOG_INFO("Sleep mode %s (%u app hold%s)\n", settings.sleep.active ? "on" : "off",
+             static_cast<unsigned>(mSleepHolds.count()), mSleepHolds.count() == 1 ? "" : "s");
+    slm.saveSettings(settings);
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
+    updateLiftToWake();
+}
+
+bool Backend::releaseStoppedSleepHolds()
+{
+    if (!mSleepHolds.any()) {
+        return false;
+    }
+
+    // An app that stopped while its stop report was dropped, or between the
+    // report and now, still holds: look at what actually runs.
+    const uint8_t released = mSleepHolds.releaseStopped(&Backend::isAppRunning);
+
+    if (released != 0) {
+        LOG_INFO("Sleep mode: %u hold%s released, app stopped\n",
+                 static_cast<unsigned>(released), released == 1 ? "" : "s");
+    }
+    return released != 0;
+}
+
+bool Backend::isAppRunning(uint64_t appId)
+{
+    for (const App::Application *app : App::Manager::GetInstance().findAllActive()) {
+        if (app->getAppID() == appId && (app->isSrvRun() || app->isGuiRun())) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Backend::updateLiftToWake()
@@ -1080,28 +1136,91 @@ void Backend::guiHandler(const G2BEvent::SettingsLocal &evt)
     }
 }
 
+void Backend::guiHandler(const G2BEvent::AlertMuteSet &evt)
+{
+    LOG_INFO("Alerts %s by hand\n", evt.muted ? "muted" : "unmuted");
+
+    Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
+    WatchSettingsLocal settings = slm.getSettings();
+    if (settings.alertMutedFlag != evt.muted) {
+        settings.alertMutedFlag = evt.muted;
+        slm.saveSettings(settings);
+    }
+
+    // Answered even when nothing changed, so the GUI's copy ends up matching.
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
+}
+
 void Backend::guiHandler(const G2BEvent::SleepModeSet &evt)
 {
     LOG_INFO("Sleep mode %s by hand\n", evt.on ? "on" : "off");
+
+    // Off by hand is the user's word over any app: it ends every hold, so
+    // sleep mode goes off now and an app's later release changes nothing.
+    if (!evt.on && mSleepHolds.any()) {
+        LOG_INFO("Sleep mode off by hand ends %u app hold%s\n",
+                 static_cast<unsigned>(mSleepHolds.count()), mSleepHolds.count() == 1 ? "" : "s");
+        mSleepHolds.clear();
+        mSleepHoldCount.store(0);
+    }
 
     Settings::LocalManager &slm = Settings::LocalManager::GetInstance();
     WatchSettingsLocal settings = slm.getSettings();
 
     // Only the state: what the schedule last asked for is left alone, so the
     // change holds until the schedule next changes its mind.
-    if (SleepMode::set(settings, evt.on)) {
+    if (SleepMode::setWanted(settings, evt.on, mSleepHolds.any())) {
         slm.saveSettings(settings);
     }
 
     // Answered even when nothing changed, so the GUI's copy ends up matching.
-    sendEventToGui(B2GEvent::SettingsLocal {settings});
+    mSleepGuiStale = !sendEventToGui(B2GEvent::SettingsLocal {settings});
     updateLiftToWake();
 }
 
 void Backend::guiHandler(const G2BEvent::SleepScheduleCheck &evt)
 {
     (void)evt;
+    // Once a minute: catches a hold whose app's stop report was dropped, and
+    // holds that changed while the volume was open.
+    releaseStoppedSleepHolds();
+    applySleepHolds();
     applySleepSchedule();
+
+    // A change the GUI's queue refused earlier: show the current state now.
+    if (mSleepGuiStale) {
+        mSleepGuiStale = !sendEventToGui(
+                B2GEvent::SettingsLocal {Settings::LocalManager::GetInstance().getSettings()});
+    }
+}
+
+void Backend::guiHandler(const G2BEvent::SleepHold &evt)
+{
+    if (evt.on) {
+        // The request waited in the queue: an app that stopped meanwhile
+        // found no hold to check on its way out, so it must not take one now.
+        if (!isAppRunning(evt.appId)) {
+            LOG_INFO("Sleep mode hold ignored: the app stopped before it was taken\n");
+            return;
+        }
+        if (!mSleepHolds.add(evt.appId)) {
+            LOG_WARNING("Sleep mode hold refused: %u apps already hold it\n",
+                        static_cast<unsigned>(SleepMode::Holds::kMax));
+        }
+    } else {
+        (void)mSleepHolds.remove(evt.appId);
+    }
+    applySleepHolds();
+}
+
+void Backend::guiHandler(const G2BEvent::SleepHoldCheck &evt)
+{
+    if (!mSleepHolds.contains(evt.appId)) {
+        return;
+    }
+    if (releaseStoppedSleepHolds()) {
+        applySleepHolds();
+    }
 }
 
 void Backend::guiHandler(const G2BEvent::UserAppIdsReq &evt)
@@ -3216,9 +3335,25 @@ void Backend::onGuiStart(App::Application *app)
 
 }
 
+void Backend::onSrvStop(App::Application *app)
+{
+    // On the stopping app's thread. Only when some app holds sleep mode, so
+    // the queue does not carry a check for every app that stops.
+    if (mSleepHoldCount.load() != 0) {
+        (void)sendEventToBackend(G2BEvent::SleepHoldCheck {app->getAppID()});
+    }
+
+    // Its image slot may be free now, for a glance that was refused.
+    postGlanceRetry();
+}
+
 void Backend::onGuiStop(App::Application *app)
 {
     LOG_DEBUG("App: %s, PID 0x%08X\n", app->getName(), app->getGuiPID());
+
+    if (mSleepHoldCount.load() != 0) {
+        (void)sendEventToBackend(G2BEvent::SleepHoldCheck {app->getAppID()});
+    }
 
     // A user app stopping does not decide anything here: what a watch face
     // does depends on which screen is up, and the home screen says so itself
@@ -3250,12 +3385,6 @@ void Backend::onGuiStop(App::Application *app)
             mAccelBleLogger.stop();
         }
     }
-}
-
-void Backend::onSrvStop(App::Application *app)
-{
-    (void)app;
-    postGlanceRetry();
 }
 
 void Backend::postGlanceRetry()
@@ -3404,6 +3533,19 @@ void Backend::onWidgetStop(App::Application *app)
     B2GEvent::HomeWidget w {};
     w.data.active = false;
     sendEventToGui(w);
+}
+
+bool Backend::onSleepModeRequest(App::Application *app, bool on)
+{
+    LOG_INFO("Sleep mode hold %s by '%s'\n", on ? "taken" : "released", app->getName());
+    // Called on the app's thread. The holds and the settings belong to the
+    // backend thread, so the request is carried there. A dropped release is
+    // not lost for good: the hold also goes when the app stops.
+    if (!sendEventToBackend(G2BEvent::SleepHold {app->getAppID(), on})) {
+        LOG_WARNING("Sleep mode request dropped: queue full\n");
+        return false;
+    }
+    return true;
 }
 
 // Daily Health

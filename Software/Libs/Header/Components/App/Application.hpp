@@ -216,6 +216,15 @@ public:
      */
     virtual void onWidgetStop(App::Application *app) {}
 
+    /**
+     * @brief   Called when an app takes (on) or releases (off) its hold on
+     *          sleep mode. Called from the app's own thread.
+     * @param   app: pointer to the Application.
+     * @param   on: take the hold, or release it.
+     * @retval  'true' when the request was queued to be applied.
+     */
+    virtual bool onSleepModeRequest(App::Application *app, bool on) { return false; }
+
 protected:
 
     /**

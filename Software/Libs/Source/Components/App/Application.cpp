@@ -1821,6 +1821,22 @@ void AppInstance::appMsgHandler(SDK::MessageBase* msg)
             mMessageMgr.signalCompletion(msg, SDK::MessageResult::SUCCESS);
         } break;
 
+        // An app the user asked to keep the watch quiet, such as a nap timer,
+        // takes or releases its hold on sleep mode. The holds are the
+        // backend's, on its own thread; it also releases this app's hold when
+        // the app stops, so the app need not remember what it found.
+        case SDK::MessageType::REQUEST_SLEEP_MODE_SET: {
+            auto* sleepMsg = static_cast<SDK::Message::RequestSleepModeSet*>(msg);
+            LOG_DEBUG("[%s] Sleep mode hold %s\n", mInfo.name, sleepMsg->on ? "on" : "off");
+
+            // FAIL when the backend queue would not take it, so the app does
+            // not count on a change that will never be made.
+            const bool queued = mLifeCycleCb && mBase &&
+                    mLifeCycleCb->onSleepModeRequest(mBase, sleepMsg->on);
+            mMessageMgr.signalCompletion(msg, queued ? SDK::MessageResult::SUCCESS
+                                                     : SDK::MessageResult::FAIL);
+        } break;
+
         // Not gated on alertMutedFlag: muting covers alerts the watch raises at
         // the user (phone notifications, calls, low battery), not feedback an
         // app produces as part of a session the user deliberately started.

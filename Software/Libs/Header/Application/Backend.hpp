@@ -52,6 +52,7 @@
 #include "RtcAltitudeStorage/RtcAltitudeStorage.hpp"
 #include "ErrorMonitor.hpp"
 #include "Compass/Compass.hpp"
+#include "SleepMode/SleepHolds.hpp"
 
 #include "Loggers/BatteryLogger.hpp"
 #include "Time/TimeZoneTable.hpp"
@@ -241,6 +242,16 @@ private:
     /// the GUI if it changed anything. Does nothing until the clock is set.
     void applySleepSchedule();
 
+    /// Sleep mode after a change in the app holds: save, tell the GUI.
+    void applySleepHolds();
+
+    /// Release the holds of apps that are no longer running.
+    /// @retval 'true' if any was released.
+    bool releaseStoppedSleepHolds();
+
+    /// Whether an app with this id has its service or GUI running.
+    static bool isAppRunning(uint64_t appId);
+
     /// Connect lift-to-wake when the Gesture setting is on and sleep mode is
     /// off, disconnect it otherwise.
     void updateLiftToWake();
@@ -317,7 +328,10 @@ private:
     void guiHandler(const G2BEvent::Settings &evt);
     void guiHandler(const G2BEvent::SettingsLocal &evt);
     void guiHandler(const G2BEvent::SleepModeSet &evt);
+    void guiHandler(const G2BEvent::AlertMuteSet &evt);
     void guiHandler(const G2BEvent::SleepScheduleCheck &evt);
+    void guiHandler(const G2BEvent::SleepHold &evt);
+    void guiHandler(const G2BEvent::SleepHoldCheck &evt);
 
     void guiHandler(const G2BEvent::UserAppListReq &evt);
     void guiHandler(const G2BEvent::UserAppIdsReq &evt);
@@ -428,6 +442,15 @@ private:
     /// An AppsIdle is in the queue and not yet handled. Set by whichever app
     /// thread posts it, cleared by the Backend thread as it starts the sweep.
     std::atomic<bool> mAppsIdlePending {false};
+
+    /// Apps holding sleep mode on (REQUEST_SLEEP_MODE_SET). Backend thread
+    /// only; mSleepHoldCount mirrors its size so app threads can tell whether
+    /// an app stopping needs looking at.
+    SleepMode::Holds mSleepHolds;
+    std::atomic<uint8_t> mSleepHoldCount {0};
+    /// The GUI's queue refused the last sleep mode change, so the top menu
+    /// may show a stale state. Backend thread only; resent once a minute.
+    bool mSleepGuiStale = false;
 
     /// When a new glance list is built, see App::GlanceListSignal. Glance
     /// apps report on their own threads, the Backend builds, and the GUI
@@ -656,9 +679,9 @@ private:
      virtual void onGpsLocation(Interface::IGps::LocationInfo location) override;
 
      // App LifeCycleCallback
+     virtual void onSrvStop(App::Application *app) override;
      virtual void onGuiStart(App::Application *app) override;
      virtual void onGuiStop(App::Application *app) override;
-     virtual void onSrvStop(App::Application *app) override;
      virtual void onIdle(App::Application *app) override;
      virtual void onGlanceUpdate(App::Application *app) override;
      virtual void onGuiResume(App::Application *app) override;
@@ -670,6 +693,7 @@ private:
      virtual void onWidgetStart(App::Application *app) override;
      virtual void onWidgetUpdate(App::Application *app, const App::WidgetContent &content) override;
      virtual void onWidgetStop(App::Application *app) override;
+     virtual bool onSleepModeRequest(App::Application *app, bool on) override;
 
      // Daily Health
      virtual void onDailyValuesChange(DailyHealth::DailyRecord record) override;
